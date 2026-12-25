@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Calendar, Check, Flag, Mic } from 'lucide-react';
-import type { EventPrepJourney, UserProfile } from '../../contracts/types';
+import type { EventPrepJourney, SupportedLanguageCode, UserProfile } from '../../contracts/types';
+import { LANGUAGE_OPTIONS, normalizeLanguageCode } from '../../lib/i18n';
 import { ModalShell } from '../common/ModalShell';
 
 export interface Stage2PersonalizeSheetProps {
@@ -16,14 +17,6 @@ const SPLIT_OPTIONS = [
   'HYROX Hybrid',
   'My Own Flow',
 ] as const;
-
-const VOICE_LANGUAGES: Array<{ code: string; label: string }> = [
-  { code: 'en-IN', label: 'English (India)' },
-  { code: 'hi-IN', label: 'Hindi / Hinglish' },
-  { code: 'ta-IN', label: 'Tamil' },
-  { code: 'mr-IN', label: 'Marathi' },
-  { code: 'bn-IN', label: 'Bengali' },
-];
 
 const EVENT_PRESETS: Array<{ name: string; daysAhead: number; targetSessions: number }> = [
   { name: 'HYROX Mumbai Prep', daysAhead: 42, targetSessions: 20 },
@@ -51,7 +44,9 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
   const [selectedSplit, setSelectedSplit] = useState<string>(
     profile.preferredSplit ?? 'Upper / Lower',
   );
-  const [selectedLang, setSelectedLang] = useState<string>(profile.voiceLanguage || 'en-IN');
+  const [selectedLang, setSelectedLang] = useState<SupportedLanguageCode>(() =>
+    normalizeLanguageCode(profile.voiceLanguage),
+  );
   const [eventEnabled, setEventEnabled] = useState<boolean>(Boolean(profile.activeEventPrep));
   const [eventName, setEventName] = useState<string>(
     profile.activeEventPrep?.name ?? 'HYROX Mumbai Prep',
@@ -255,7 +250,7 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
             </p>
           </div>
           <div className="mt-2.5 flex flex-wrap gap-2">
-            {VOICE_LANGUAGES.map((lang) => {
+            {LANGUAGE_OPTIONS.map((lang) => {
               const active = selectedLang === lang.code;
               return (
                 <button
@@ -272,7 +267,9 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
                     borderColor: active ? 'var(--brand-primary)' : 'var(--border-subtle)',
                   }}
                 >
-                  {lang.label}
+                  {lang.code === 'en-IN'
+                    ? lang.englishLabel
+                    : `${lang.nativeLabel} (${lang.englishLabel})`}
                 </button>
               );
             })}

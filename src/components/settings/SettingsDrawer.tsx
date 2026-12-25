@@ -2,16 +2,26 @@ import React, { useEffect, useState } from 'react';
 import {
   Check,
   Download,
+  Globe,
   HardDrive,
+  Headphones,
+  Mic,
   Palette,
   RotateCcw,
   SlidersHorizontal,
+  Sparkles,
   Trash2,
   Volume2,
 } from 'lucide-react';
 import { HONEST_V1_ROADMAP_NOTE } from '../../config/brand';
-import type { OtaThemeManifest, SeasonThemeId, UserProfile } from '../../contracts/types';
+import type {
+  OtaThemeManifest,
+  SeasonThemeId,
+  SupportedLanguageCode,
+  UserProfile,
+} from '../../contracts/types';
 import { exportLocalLogsJson, getVaultStorageStats } from '../../lib/db';
+import { LANGUAGE_OPTIONS, getCopy, normalizeLanguageCode } from '../../lib/i18n';
 import { ModalShell } from '../common/ModalShell';
 
 export interface SettingsDrawerProps {
@@ -19,12 +29,28 @@ export interface SettingsDrawerProps {
   manifest: OtaThemeManifest;
   onClose: () => void;
   onSelectTheme: (id: SeasonThemeId) => void;
+  onSelectLanguage?: (code: SupportedLanguageCode) => void;
+  onOpenVoicePartner?: () => void;
+  onOpenContentStudio?: () => void;
   onReplayOnboarding: () => void;
   onTestCheer: () => Promise<void>;
   onClearPhotos: () => Promise<void>;
   onResetDemo: () => Promise<void>;
   onOpenStage2: () => void;
 }
+
+const SARVAM_PRODUCTS_LIST: ReadonlyArray<{ name: string; role: string }> = [
+  { name: 'Saaras v3 (Speech-to-Text)', role: 'Hands-free workout logging in 10 Indian languages' },
+  { name: "Bulbul / Sarvam's latest TTS model", role: 'Warm multilingual milestone voice cheers' },
+  { name: 'Sarvam-M (LLM)', role: 'Workout parsing, readiness check-in, and coaching' },
+  { name: 'Sarvam Vision', role: 'Training split photo and PDF extraction' },
+  { name: 'Mayura / Sarvam-Translate', role: '1-tap Club post translation across 11 languages' },
+  { name: 'Sarvam Dictation', role: 'Spoken workout reflection cleanup' },
+  { name: 'Sarvam Journey Wrap', role: 'Calm weekly and milestone summary cards' },
+  { name: 'Sarvam Voice Agents', role: 'Conversational Voice Partner check-ins' },
+  { name: 'Sarvam Content Studio', role: 'Milestone audio dubbing and multilingual voices' },
+  { name: 'Sarvam Indic Language Stack', role: 'Unified English + 10 Indian languages across UI & audio' },
+];
 
 const THEME_ORDER: SeasonThemeId[] = [
   'winter_christmas',
@@ -39,12 +65,17 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   manifest,
   onClose,
   onSelectTheme,
+  onSelectLanguage,
+  onOpenVoicePartner,
+  onOpenContentStudio,
   onReplayOnboarding,
   onTestCheer,
   onClearPhotos,
   onResetDemo,
   onOpenStage2,
 }) => {
+  const activeLanguage = normalizeLanguageCode(profile.voiceLanguage);
+  const copy = getCopy(activeLanguage);
   const [vaultStats, setVaultStats] = useState<{ count: number; mbLabel: string }>({
     count: 0,
     mbLabel: '0.00 MB',
@@ -160,6 +191,47 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           </div>
         </section>
 
+        {/* Language (10 Indian Languages + English) */}
+        <section>
+          <div className="flex items-center gap-2">
+            <Globe size={17} className="text-[var(--brand-primary)]" />
+            <h3 className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
+              Language (10 Indian Languages + English)
+            </h3>
+          </div>
+          <p className="mt-0.5 text-[12px] font-medium text-[var(--ink-muted)]">
+            Updates app copy, voice logging, cheers, and club translations instantly.
+          </p>
+
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="App language">
+            {LANGUAGE_OPTIONS.map((option) => {
+              const isSelected = activeLanguage === option.code;
+              return (
+                <button
+                  key={option.code}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() => onSelectLanguage?.(option.code)}
+                  className="larch-flow-btn min-h-[44px] rounded-full border px-3.5 text-[13px] font-bold transition-colors"
+                  style={{
+                    backgroundColor: isSelected
+                      ? 'var(--brand-primary)'
+                      : 'var(--bg-surface-alt)',
+                    color: isSelected
+                      ? 'var(--brand-primary-ink)'
+                      : 'var(--ink-primary)',
+                    borderColor: isSelected ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                  }}
+                >
+                  {option.code === 'en-IN'
+                    ? option.englishLabel
+                    : `${option.nativeLabel} · ${option.englishLabel}`}
+                </button>
+              );
+            })}
+          </div>
+        </section>
+
         {/* Profile & Preferences */}
         <section className="flex flex-col gap-2.5">
           <h3 className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
@@ -174,6 +246,28 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             <span className="flex items-center gap-2.5">
               <SlidersHorizontal size={17} className="text-[var(--brand-primary)]" />
               Edit Split, Voice &amp; Event Prep
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenVoicePartner?.()}
+            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-between rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 text-[14px] font-bold text-[var(--ink-primary)]"
+          >
+            <span className="flex items-center gap-2.5">
+              <Mic size={17} className="text-[var(--brand-primary)]" />
+              {copy.voicePartnerBtn} (Voice Agents)
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenContentStudio?.()}
+            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-between rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 text-[14px] font-bold text-[var(--ink-primary)]"
+          >
+            <span className="flex items-center gap-2.5">
+              <Headphones size={17} className="text-[var(--brand-primary)]" />
+              {copy.contentStudioBtn} (Content Studio)
             </span>
           </button>
 
@@ -319,6 +413,31 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               </div>
             )}
           </div>
+        </section>
+
+        {/* 10 Sarvam AI Products powering Larch */}
+        <section className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4">
+          <div className="flex items-center gap-2">
+            <Sparkles size={16} className="text-[var(--brand-primary)]" />
+            <h3 className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
+              Powered by 10 Sarvam AI Products
+            </h3>
+          </div>
+          <ul className="mt-2.5 flex flex-col gap-1.5">
+            {SARVAM_PRODUCTS_LIST.map((item, idx) => (
+              <li
+                key={item.name}
+                className="flex items-baseline justify-between gap-2 text-[12px] leading-snug"
+              >
+                <span className="font-bold text-[var(--ink-primary)]">
+                  {idx + 1}. {item.name}
+                </span>
+                <span className="text-right font-medium text-[var(--ink-muted)]">
+                  {item.role}
+                </span>
+              </li>
+            ))}
+          </ul>
         </section>
 
         {/* Honest v1 Roadmap Note */}

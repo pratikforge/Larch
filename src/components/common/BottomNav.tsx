@@ -1,23 +1,31 @@
 import React from 'react';
 import { Compass, PlusCircle, Users } from 'lucide-react';
-import type { TabId } from '../../contracts/types';
+import type { SupportedLanguageCode, TabId } from '../../contracts/types';
+import { getCopy } from '../../lib/i18n';
 
 export interface BottomNavProps {
   activeTab: TabId;
   onSelect: (tab: TabId) => void;
+  languageCode?: SupportedLanguageCode;
 }
 
 const NAV_ITEMS: Array<{
   id: TabId;
-  label: string;
+  copyKey: 'tabYou' | 'tabLog' | 'tabClub';
   Icon: React.ComponentType<{ className?: string; size?: number; strokeWidth?: number }>;
 }> = [
-  { id: 'you', label: 'You', Icon: Compass },
-  { id: 'log', label: 'Log', Icon: PlusCircle },
-  { id: 'club', label: 'Club', Icon: Users },
+  { id: 'you', copyKey: 'tabYou', Icon: Compass },
+  { id: 'log', copyKey: 'tabLog', Icon: PlusCircle },
+  { id: 'club', copyKey: 'tabClub', Icon: Users },
 ];
 
-export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelect }) => {
+export const BottomNav: React.FC<BottomNavProps> = ({
+  activeTab,
+  onSelect,
+  languageCode = 'en-IN',
+}) => {
+  const copy = getCopy(languageCode);
+
   return (
     <nav
       role="navigation"
@@ -33,8 +41,9 @@ export const BottomNav: React.FC<BottomNavProps> = ({ activeTab, onSelect }) => 
         aria-label="Larch sections"
         className="grid h-[68px] grid-cols-3 items-center px-2"
       >
-        {NAV_ITEMS.map(({ id, label, Icon }) => {
+        {NAV_ITEMS.map(({ id, copyKey, Icon }) => {
           const isActive = activeTab === id;
+          const label = copy[copyKey];
           return (
             <button
               key={id}
