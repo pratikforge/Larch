@@ -1,15 +1,28 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Camera, Flag, Loader2, Lock, Plus, Sparkles, Trash2 } from 'lucide-react';
-import { PRIVACY_VAULT_NOTE } from '../../config/brand';
+import {
+  ArrowRight,
+  CalendarCheck2,
+  Camera,
+  Flag,
+  Images,
+  Loader2,
+  Lock,
+  Plus,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import type {
+  CoworkPlanResponse,
+  CoworkPlannedSession,
   JourneyWrapResponse,
   LocalProgressPhoto,
   MuscleGroup,
+  SupportedLanguageCode,
   UserProfile,
   WorkoutCheckpoint,
 } from '../../contracts/types';
-import { normalizeLanguageCode } from '../../lib/i18n';
-import { fetchJourneyWrap } from '../../lib/sarvamClient';
+import { getCopy, normalizeLanguageCode } from '../../lib/i18n';
+import { fetchCoworkWeeklyPlan, fetchJourneyWrap } from '../../lib/sarvamClient';
 import { aggregateMuscleIntensity, computeDaysOut } from '../../lib/workoutLogic';
 import { ModalShell } from '../common/ModalShell';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
@@ -23,7 +36,277 @@ export interface DeepJourneyViewProps {
   onDeletePhoto?: (photoId: string) => Promise<void>;
   onCreateStory?: (checkpointId: string) => void;
   onOpenStage2?: () => void;
+  onLoadCoworkSession?: (session: CoworkPlannedSession) => void;
+  onSeedDemoPhotos?: () => Promise<void>;
 }
+
+interface JourneyCopy {
+  modalTitle: string;
+  subtitleSuffix: string;
+  cumulativeProgress: string;
+  checkpoints: string;
+  weeklyWrapTitle: string;
+  weeklyWrapSub: string;
+  generateWrapBtn: string;
+  writingBtn: string;
+  coworkTitle: string;
+  coworkSub: string;
+  askCoworkBtn: string;
+  planningBtn: string;
+  loadIntoLogBtn: string;
+  muscleBalanceTitle: string;
+  eventPrepTitle: string;
+  visualVaultTitle: string;
+  addPhotoBtn: string;
+  savingBtn: string;
+  previewDemoBtn: string;
+  creatingDemoBtn: string;
+}
+
+const JOURNEY_COPY: Record<SupportedLanguageCode, JourneyCopy> = {
+  'en-IN': {
+    modalTitle: 'My Journey',
+    subtitleSuffix: 'progress reflection',
+    cumulativeProgress: 'Cumulative Progress',
+    checkpoints: 'Checkpoints',
+    weeklyWrapTitle: 'Weekly Consistency Wrap',
+    weeklyWrapSub: 'Powered by Sarvam Token Factory',
+    generateWrapBtn: 'Generate Weekly Wrap',
+    writingBtn: 'Writing...',
+    coworkTitle: 'Weekly Cowork Coach',
+    coworkSub: 'Powered by Sarvam Cowork',
+    askCoworkBtn: 'Ask Cowork Coach',
+    planningBtn: 'Planning...',
+    loadIntoLogBtn: 'Load into Log',
+    muscleBalanceTitle: 'Muscle Balance',
+    eventPrepTitle: 'Event Prep Timeline',
+    visualVaultTitle: 'Visual Progress Vault',
+    addPhotoBtn: 'Add Local Progress Photo',
+    savingBtn: 'Saving...',
+    previewDemoBtn: 'Preview Before/After Demo',
+    creatingDemoBtn: 'Creating...',
+  },
+  'hi-IN': {
+    modalTitle: 'मेरी यात्रा',
+    subtitleSuffix: 'प्रगति समीक्षा',
+    cumulativeProgress: 'कुल प्रगति',
+    checkpoints: 'चेकपॉइंट',
+    weeklyWrapTitle: 'साप्ताहिक निरंतरता सारांश',
+    weeklyWrapSub: 'Sarvam Token Factory द्वारा संचालित',
+    generateWrapBtn: 'साप्ताहिक सारांश बनाएं',
+    writingBtn: 'लिख रहे हैं...',
+    coworkTitle: 'साप्ताहिक कोवर्क कोच',
+    coworkSub: 'Sarvam Cowork द्वारा संचालित',
+    askCoworkBtn: 'कोवर्क कोच से पूछें',
+    planningBtn: 'योजना बन रही है...',
+    loadIntoLogBtn: 'लॉग में लोड करें',
+    muscleBalanceTitle: 'मांसपेशी संतुलन',
+    eventPrepTitle: 'इवेंट तैयारी समयरेखा',
+    visualVaultTitle: 'विजुअल प्रोग्रेस वॉल्ट',
+    addPhotoBtn: 'लोकल फोटो जोड़ें',
+    savingBtn: 'सहेजा जा रहा है...',
+    previewDemoBtn: 'पहले/बाद डेमो देखें',
+    creatingDemoBtn: 'तैयार हो रहा है...',
+  },
+  'ta-IN': {
+    modalTitle: 'என் பயணம்',
+    subtitleSuffix: 'முன்னேற்றப் பார்வை',
+    cumulativeProgress: 'மொத்த முன்னேற்றம்',
+    checkpoints: 'படிகள்',
+    weeklyWrapTitle: 'வாராந்திர தொடர்ச்சி சுருக்கம்',
+    weeklyWrapSub: 'Sarvam Token Factory மூலம்',
+    generateWrapBtn: 'வாராந்திர சுருக்கம்',
+    writingBtn: 'எழுதுகிறது...',
+    coworkTitle: 'வாராந்திர கோவொர்க் பயிற்சியாளர்',
+    coworkSub: 'Sarvam Cowork மூலம்',
+    askCoworkBtn: 'கோவொர்க் பயிற்சியாளரைக் கேளுங்கள்',
+    planningBtn: 'திட்டமிடுகிறது...',
+    loadIntoLogBtn: 'பதிவில் ஏற்றுக',
+    muscleBalanceTitle: 'தசை சமநிலை',
+    eventPrepTitle: 'நிகழ்வு தயாரிப்பு காலவரிசை',
+    visualVaultTitle: 'காட்சி முன்னேற்றப் பெட்டகம்',
+    addPhotoBtn: 'உள்ளூர் புகைப்படம் சேர்',
+    savingBtn: 'சேமிக்கிறது...',
+    previewDemoBtn: 'முன்/பின் டெமோ பார்க்கவும்',
+    creatingDemoBtn: 'உருவாக்குகிறது...',
+  },
+  'te-IN': {
+    modalTitle: 'నా ప్రయాణం',
+    subtitleSuffix: 'పురోగతి సమీక్ష',
+    cumulativeProgress: 'మొత్తం పురోగతి',
+    checkpoints: 'చెక్‌పాయింట్లు',
+    weeklyWrapTitle: 'వారపు నిలకడ సారాంశం',
+    weeklyWrapSub: 'Sarvam Token Factory ద్వారా',
+    generateWrapBtn: 'వారపు సారాంశం రూపొందించు',
+    writingBtn: 'రాస్తోంది...',
+    coworkTitle: 'వారపు కోవర్క్ కోచ్',
+    coworkSub: 'Sarvam Cowork ద్వారా',
+    askCoworkBtn: 'కోవర్క్ కోచ్‌ను అడగండి',
+    planningBtn: 'ప్లాన్ చేస్తోంది...',
+    loadIntoLogBtn: 'లాగ్‌లో లోడ్ చేయండి',
+    muscleBalanceTitle: 'కండరాల సమతుల్యత',
+    eventPrepTitle: 'ఈవెంట్ ప్రిపరేషన్ టైమ్‌లైన్',
+    visualVaultTitle: 'విజువల్ ప్రోగ్రెస్ వాల్ట్',
+    addPhotoBtn: 'లోకల్ ఫోటో జోడించండి',
+    savingBtn: 'సేవ్ చేస్తోంది...',
+    previewDemoBtn: 'ముందు/తర్వాత డెమో చూడండి',
+    creatingDemoBtn: 'సిద్ధం చేస్తోంది...',
+  },
+  'kn-IN': {
+    modalTitle: 'ನನ್ನ ಪಯಣ',
+    subtitleSuffix: 'ಪ್ರಗತಿ ಅವಲೋಕನ',
+    cumulativeProgress: 'ಒಟ್ಟು ಪ್ರಗತಿ',
+    checkpoints: 'ಚೆಕ್‌ಪಾಯಿಂಟ್‌ಗಳು',
+    weeklyWrapTitle: 'ವಾರದ ನಿರಂತರತೆ ಸಾರಾಂಶ',
+    weeklyWrapSub: 'Sarvam Token Factory ಮೂಲಕ',
+    generateWrapBtn: 'ವಾರದ ಸಾರಾಂಶ ರಚಿಸಿ',
+    writingBtn: 'ಬರೆಯುತ್ತಿದೆ...',
+    coworkTitle: 'ವಾರದ ಕೋವರ್ಕ್ ಕೋಚ್',
+    coworkSub: 'Sarvam Cowork ಮೂಲಕ',
+    askCoworkBtn: 'ಕೋವರ್ಕ್ ಕೋಚ್ ಕೇಳಿ',
+    planningBtn: 'ಯೋಜಿಸುತ್ತಿದೆ...',
+    loadIntoLogBtn: 'ಲಾಗ್‌ಗೆ ಲೋಡ್ ಮಾಡಿ',
+    muscleBalanceTitle: 'ಸ್ನಾಯು ಸಮತೋಲನ',
+    eventPrepTitle: 'ಈವೆಂಟ್ ಸಿದ್ಧತೆ ವೇಳಾಪಟ್ಟಿ',
+    visualVaultTitle: 'ವಿಷುಯಲ್ ಪ್ರೋಗ್ರೆಸ್ ವಾಲ್ಟ್',
+    addPhotoBtn: 'ಸ್ಥಳೀಯ ಫೋಟೋ ಸೇರಿಸಿ',
+    savingBtn: 'ಉಳಿಸಲಾಗುತ್ತಿದೆ...',
+    previewDemoBtn: 'ಮೊದಲು/ನಂತರ ಡೆಮೊ ನೋಡಿ',
+    creatingDemoBtn: 'ರಚಿಸಲಾಗುತ್ತಿದೆ...',
+  },
+  'ml-IN': {
+    modalTitle: 'എന്റെ യാത്ര',
+    subtitleSuffix: 'പുരോഗതി വിലയിരുത്തൽ',
+    cumulativeProgress: 'ആകെ പുരോഗതി',
+    checkpoints: 'ചെക്ക്‌പോയിന്റുകൾ',
+    weeklyWrapTitle: 'പ്രതിവാര തുടർച്ചാ സംഗ്രഹം',
+    weeklyWrapSub: 'Sarvam Token Factory പിന്തുണയോടെ',
+    generateWrapBtn: 'പ്രതിവാര സംഗ്രഹം',
+    writingBtn: 'എഴുതുന്നു...',
+    coworkTitle: 'പ്രതിവാര കോവർക്ക് കോച്ച്',
+    coworkSub: 'Sarvam Cowork പിന്തുണയോടെ',
+    askCoworkBtn: 'കോവർക്ക് കോച്ചിനോട് ചോദിക്കൂ',
+    planningBtn: 'പ്ലാൻ ചെയ്യുന്നു...',
+    loadIntoLogBtn: 'ലോഗിലേക്ക് ലോഡ് ചെയ്യൂ',
+    muscleBalanceTitle: 'പേശി സന്തുലനം',
+    eventPrepTitle: 'ഇവന്റ് തയ്യാറെടുപ്പ് ടൈംലൈൻ',
+    visualVaultTitle: 'വിഷ്വൽ പ്രോഗ്രസ് വോൾട്ട്',
+    addPhotoBtn: 'ലോക്കൽ ഫോട്ടോ ചേർക്കുക',
+    savingBtn: 'സേവ് ചെയ്യുന്നു...',
+    previewDemoBtn: 'മുമ്പ്/ശേഷം ഡെമോ കാണുക',
+    creatingDemoBtn: 'തയ്യാറാക്കുന്നു...',
+  },
+  'mr-IN': {
+    modalTitle: 'माझा प्रवास',
+    subtitleSuffix: 'प्रगती आढावा',
+    cumulativeProgress: 'एकूण प्रगती',
+    checkpoints: 'चेकपॉइंट्स',
+    weeklyWrapTitle: 'साप्ताहिक सातत्य सारांश',
+    weeklyWrapSub: 'Sarvam Token Factory द्वारे',
+    generateWrapBtn: 'साप्ताहिक सारांश तयार करा',
+    writingBtn: 'लिहित आहे...',
+    coworkTitle: 'साप्ताहिक कोवर्क कोच',
+    coworkSub: 'Sarvam Cowork द्वारे',
+    askCoworkBtn: 'कोवर्क कोचला विचारा',
+    planningBtn: 'नियोजन सुरू आहे...',
+    loadIntoLogBtn: 'लॉगमध्ये लोड करा',
+    muscleBalanceTitle: 'स्नायू संतुलन',
+    eventPrepTitle: 'इव्हेंट तयारी वेळापत्रक',
+    visualVaultTitle: 'व्हिज्युअल प्रोग्रेस व्हॉल्ट',
+    addPhotoBtn: 'लोकल फोटो जोडा',
+    savingBtn: 'सेव्ह होत आहे...',
+    previewDemoBtn: 'आधी/नंतर डेमो पहा',
+    creatingDemoBtn: 'तयार होत आहे...',
+  },
+  'bn-IN': {
+    modalTitle: 'আমার যাত্রা',
+    subtitleSuffix: 'অগ্রগতির প্রতিফলন',
+    cumulativeProgress: 'মোট অগ্রগতি',
+    checkpoints: 'চেকপয়েন্ট',
+    weeklyWrapTitle: 'সাপ্তাহিক ধারাবাহিকতা সারাংশ',
+    weeklyWrapSub: 'Sarvam Token Factory দ্বারা চালিত',
+    generateWrapBtn: 'সাপ্তাহিক সারাংশ তৈরি করুন',
+    writingBtn: 'লিখছে...',
+    coworkTitle: 'সাপ্তাহিক কোওয়ার্ক কোচ',
+    coworkSub: 'Sarvam Cowork দ্বারা চালিত',
+    askCoworkBtn: 'কোওয়ার্ক কোচকে জিজ্ঞাসা করুন',
+    planningBtn: 'পরিকল্পনা করছে...',
+    loadIntoLogBtn: 'লগে লোড করুন',
+    muscleBalanceTitle: 'পেশির ভারসাম্য',
+    eventPrepTitle: 'ইভেন্ট প্রস্তুতি সময়রেখা',
+    visualVaultTitle: 'ভিজ্যুয়াল প্রগ্রেস ভল্ট',
+    addPhotoBtn: 'লোকাল ফটো যোগ করুন',
+    savingBtn: 'সংরক্ষণ হচ্ছে...',
+    previewDemoBtn: 'আগে/পরে ডেমো দেখুন',
+    creatingDemoBtn: 'তৈরি হচ্ছে...',
+  },
+  'gu-IN': {
+    modalTitle: 'મારી સફર',
+    subtitleSuffix: 'પ્રગતિ સમીક્ષા',
+    cumulativeProgress: 'કુલ પ્રગતિ',
+    checkpoints: 'ચેકપોઇન્ટ્સ',
+    weeklyWrapTitle: 'સાપ્તાહિક સાતત્ય સારાંશ',
+    weeklyWrapSub: 'Sarvam Token Factory દ્વારા',
+    generateWrapBtn: 'સાપ્તાહિક સારાંશ બનાવો',
+    writingBtn: 'લખી રહ્યું છે...',
+    coworkTitle: 'સાપ્તાહિક કોવર્ક કોચ',
+    coworkSub: 'Sarvam Cowork દ્વારા',
+    askCoworkBtn: 'કોવર્ક કોચને પૂછો',
+    planningBtn: 'આયોજન ચાલુ છે...',
+    loadIntoLogBtn: 'લોગમાં લોડ કરો',
+    muscleBalanceTitle: 'સ્નાયુ સંતુલન',
+    eventPrepTitle: 'ઇવેન્ટ તૈયારી સમયરેખા',
+    visualVaultTitle: 'વિઝ્યુઅલ પ્રોગ્રેસ વોલ્ટ',
+    addPhotoBtn: 'લોકલ ફોટો ઉમેરો',
+    savingBtn: 'સાચવી રહ્યું છે...',
+    previewDemoBtn: 'પહેલાં/પછી ડેમો જુઓ',
+    creatingDemoBtn: 'બનાવી રહ્યું છે...',
+  },
+  'pa-IN': {
+    modalTitle: 'ਮੇਰਾ ਸਫ਼ਰ',
+    subtitleSuffix: 'ਤਰੱਕੀ ਸਮੀਖਿਆ',
+    cumulativeProgress: 'ਕੁੱਲ ਤਰੱਕੀ',
+    checkpoints: 'ਚੈੱਕਪੁਆਇੰਟ',
+    weeklyWrapTitle: 'ਹਫ਼ਤਾਵਾਰੀ ਨਿਰੰਤਰਤਾ ਸਾਰ',
+    weeklyWrapSub: 'Sarvam Token Factory ਦੁਆਰਾ',
+    generateWrapBtn: 'ਹਫ਼ਤਾਵਾਰੀ ਸਾਰ ਬਣਾਓ',
+    writingBtn: 'ਲਿਖ ਰਿਹਾ ਹੈ...',
+    coworkTitle: 'ਹਫ਼ਤਾਵਾਰੀ ਕੋਵਰਕ ਕੋਚ',
+    coworkSub: 'Sarvam Cowork ਦੁਆਰਾ',
+    askCoworkBtn: 'ਕੋਵਰਕ ਕੋਚ ਨੂੰ ਪੁੱਛੋ',
+    planningBtn: 'ਯੋਜਨਾ ਬਣ ਰਹੀ ਹੈ...',
+    loadIntoLogBtn: 'ਲੌਗ ਵਿੱਚ ਲੋਡ ਕਰੋ',
+    muscleBalanceTitle: 'ਮਾਸਪੇਸ਼ੀ ਸੰਤੁਲਨ',
+    eventPrepTitle: 'ਇਵੈਂਟ ਤਿਆਰੀ ਸਮਾਂਰੇਖਾ',
+    visualVaultTitle: 'ਵਿਜ਼ੂਅਲ ਪ੍ਰੋਗਰੈਸ ਵਾਲਟ',
+    addPhotoBtn: 'ਲੋਕਲ ਫੋਟੋ ਜੋੜੋ',
+    savingBtn: 'ਸੁਰੱਖਿਅਤ ਹੋ ਰਿਹਾ ਹੈ...',
+    previewDemoBtn: 'ਪਹਿਲਾਂ/ਬਾਅਦ ਡੈਮੋ ਦੇਖੋ',
+    creatingDemoBtn: 'ਤਿਆਰ ਹੋ ਰਿਹਾ ਹੈ...',
+  },
+  'od-IN': {
+    modalTitle: 'ମୋର ଯାତ୍ରା',
+    subtitleSuffix: 'ପ୍ରଗତି ସମୀକ୍ଷା',
+    cumulativeProgress: 'ମୋଟ ପ୍ରଗତି',
+    checkpoints: 'ଚେକପଏଣ୍ଟ',
+    weeklyWrapTitle: 'ସାପ୍ତାହିକ ନିରନ୍ତରତା ସାରାଂଶ',
+    weeklyWrapSub: 'Sarvam Token Factory ଦ୍ୱାରା',
+    generateWrapBtn: 'ସାପ୍ତାହିକ ସାରାଂଶ ତିଆରି କରନ୍ତୁ',
+    writingBtn: 'ଲେଖୁଛି...',
+    coworkTitle: 'ସାପ୍ତାହିକ କୋୱାର୍କ କୋଚ୍',
+    coworkSub: 'Sarvam Cowork ଦ୍ୱାରା',
+    askCoworkBtn: 'କୋୱାର୍କ କୋଚ୍‌ଙ୍କୁ ପଚାରନ୍ତୁ',
+    planningBtn: 'ଯୋଜନା ହେଉଛି...',
+    loadIntoLogBtn: 'ଲଗ୍‌ରେ ଲୋଡ୍ କରନ୍ତୁ',
+    muscleBalanceTitle: 'ମାଂସପେଶୀ ସନ୍ତୁଳନ',
+    eventPrepTitle: 'ଇଭେଣ୍ଟ ପ୍ରସ୍ତୁତି ସମୟସାରଣୀ',
+    visualVaultTitle: 'ଭିଜୁଆଲ୍ ପ୍ରୋଗ୍ରେସ୍ ଭଲ୍ଟ',
+    addPhotoBtn: 'ଲୋକାଲ୍ ଫଟୋ ଯୋଡ଼ନ୍ତୁ',
+    savingBtn: 'ସଞ୍ଚୟ ହେଉଛି...',
+    previewDemoBtn: 'ପୂର୍ବ/ପରେ ଡେମୋ ଦେଖନ୍ତୁ',
+    creatingDemoBtn: 'ପ୍ରସ୍ତୁତ ହେଉଛି...',
+  },
+};
 
 export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
   profile,
@@ -34,13 +317,23 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
   onDeletePhoto,
   onCreateStory,
   onOpenStage2,
+  onLoadCoworkSession,
+  onSeedDemoPhotos,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [sliderPct, setSliderPct] = useState(50);
   const [isUploading, setIsUploading] = useState(false);
+  const [seedingDemo, setSeedingDemo] = useState(false);
   const [wrapLoading, setWrapLoading] = useState(false);
   const [wrapData, setWrapData] = useState<JourneyWrapResponse | null>(null);
   const [wrapError, setWrapError] = useState<string | null>(null);
+  const [coworkLoading, setCoworkLoading] = useState(false);
+  const [coworkData, setCoworkData] = useState<CoworkPlanResponse | null>(null);
+  const [coworkError, setCoworkError] = useState<string | null>(null);
+
+  const languageCode = normalizeLanguageCode(profile.voiceLanguage);
+  const copy = getCopy(languageCode);
+  const journeyCopy = JOURNEY_COPY[languageCode] ?? JOURNEY_COPY['en-IN'];
 
   const sortedPhotos = useMemo(
     () => [...photos].sort((a, b) => a.createdAt - b.createdAt),
@@ -109,7 +402,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
         topMuscles,
         eventPrepName: eventPrep?.name,
         daysOut: daysOut ?? undefined,
-        languageCode: normalizeLanguageCode(profile.voiceLanguage),
+        languageCode,
       });
       setWrapData(res);
     } catch {
@@ -119,10 +412,43 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
     }
   };
 
+  const handleAskCowork = async () => {
+    if (coworkLoading) return;
+    setCoworkLoading(true);
+    setCoworkError(null);
+    try {
+      const res = await fetchCoworkWeeklyPlan({
+        userName: profile.name,
+        totalCheckpoints: checkpoints.length,
+        weeklyDone,
+        weeklyRhythm: profile.weeklyRhythm,
+        topMuscles,
+        eventPrepName: eventPrep?.name,
+        daysOut: daysOut ?? undefined,
+        languageCode,
+      });
+      setCoworkData(res);
+    } catch {
+      setCoworkError('Could not reach Cowork Coach right now.');
+    } finally {
+      setCoworkLoading(false);
+    }
+  };
+
+  const handleSeedDemo = async () => {
+    if (!onSeedDemoPhotos || seedingDemo) return;
+    setSeedingDemo(true);
+    try {
+      await onSeedDemoPhotos();
+    } finally {
+      setSeedingDemo(false);
+    }
+  };
+
   return (
     <ModalShell
-      title="My Journey"
-      subtitle={`${profile.name}'s progress reflection`}
+      title={journeyCopy.modalTitle}
+      subtitle={`${profile.name} · ${journeyCopy.subtitleSuffix}`}
       onClose={onClose}
       variant="full"
     >
@@ -133,13 +459,15 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
           style={{ backgroundColor: 'var(--brand-primary)' }}
         >
           <p className="text-[12px] font-bold uppercase tracking-[0.06em] opacity-80">
-            Cumulative Progress
+            {journeyCopy.cumulativeProgress}
           </p>
           <div className="mt-2 flex items-baseline gap-2">
             <span className="num-tabular font-display text-[44px] leading-none font-extrabold tracking-[-0.03em]">
               {checkpoints.length}
             </span>
-            <span className="font-display text-[18px] font-bold">Checkpoints</span>
+            <span className="font-display text-[18px] font-bold">
+              {journeyCopy.checkpoints}
+            </span>
           </div>
           <p className="mt-2 text-[14px] leading-snug font-medium opacity-90">
             We showed up {weeklyDone} of {profile.weeklyRhythm} days this week. Checkpoints stay permanent, even after busy seasons.
@@ -159,16 +487,16 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
 
         {/* Weekly Consistency Wrap (Sarvam Token Factory) */}
         <section
-          aria-label="Weekly Consistency Wrap"
+          aria-label={journeyCopy.weeklyWrapTitle}
           className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
         >
           <div className="flex items-center justify-between gap-2">
             <div>
               <h3 className="font-display text-[17px] font-bold text-[var(--ink-primary)]">
-                Weekly Consistency Wrap
+                {journeyCopy.weeklyWrapTitle}
               </h3>
               <p className="text-[12px] font-semibold text-[var(--ink-muted)]">
-                Powered by Sarvam Token Factory
+                {journeyCopy.weeklyWrapSub}
               </p>
             </div>
             <button
@@ -182,7 +510,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
               ) : (
                 <Sparkles size={14} />
               )}
-              <span>{wrapLoading ? 'Writing...' : 'Generate Weekly Wrap'}</span>
+              <span>{wrapLoading ? journeyCopy.writingBtn : journeyCopy.generateWrapBtn}</span>
             </button>
           </div>
 
@@ -217,11 +545,109 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
           )}
         </section>
 
+        {/* Weekly Cowork Coach (Sarvam Cowork) */}
+        <section
+          aria-label={journeyCopy.coworkTitle}
+          className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-[17px] font-bold text-[var(--ink-primary)]">
+                {journeyCopy.coworkTitle}
+              </h3>
+              <p className="text-[12px] font-semibold text-[var(--ink-muted)]">
+                {journeyCopy.coworkSub}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={coworkLoading}
+              onClick={() => void handleAskCowork()}
+              className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-primary-soft)] px-3.5 text-[12px] font-bold text-[var(--brand-primary)]"
+            >
+              {coworkLoading ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <CalendarCheck2 size={14} />
+              )}
+              <span>{coworkLoading ? journeyCopy.planningBtn : journeyCopy.askCoworkBtn}</span>
+            </button>
+          </div>
+
+          {coworkError && (
+            <p className="mt-2.5 rounded-xl bg-[var(--state-warning-bg)] px-3 py-2 text-[12px] font-semibold text-[var(--state-warning-ink)]">
+              {coworkError}
+            </p>
+          )}
+
+          {coworkData && (
+            <div aria-live="polite" className="mt-3 flex flex-col gap-3">
+              <div className="rounded-2xl bg-[var(--bg-surface)] p-3.5">
+                <p className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
+                  {coworkData.coachHeadline}
+                </p>
+                <p className="mt-1 text-[13px] leading-relaxed font-medium text-[var(--ink-muted)]">
+                  {coworkData.encouragement}
+                </p>
+                <p className="num-tabular mt-2 text-[11px] font-semibold text-[var(--ink-muted)]">
+                  {coworkData.modelUsed} · {coworkData.latencyMs}ms
+                  {coworkData.cached ? ' · cached' : ''}
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                {coworkData.sessions.slice(0, 3).map((session, idx) => (
+                  <div
+                    key={`${session.dayLabel}-${idx}`}
+                    className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-3.5"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[var(--brand-primary)]">
+                          {session.dayLabel}
+                        </p>
+                        <p className="font-display text-[14.5px] font-bold text-[var(--ink-primary)]">
+                          {session.focus}
+                        </p>
+                      </div>
+                    </div>
+
+                    <ul className="mt-2 flex flex-col gap-1">
+                      {session.exercises.map((ex, exIdx) => (
+                        <li
+                          key={`${ex.name}-${exIdx}`}
+                          className="flex items-baseline justify-between gap-2 text-[12.5px] font-medium text-[var(--ink-primary)]"
+                        >
+                          <span className="truncate">{ex.name}</span>
+                          <span className="num-tabular shrink-0 text-[11.5px] font-semibold text-[var(--ink-muted)]">
+                            {ex.sets} x {ex.reps}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+
+                    {onLoadCoworkSession && (
+                      <button
+                        type="button"
+                        onClick={() => onLoadCoworkSession(session)}
+                        className="larch-flow-btn mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[12.5px] font-bold text-[var(--brand-primary-ink)]"
+                      >
+                        <span>{journeyCopy.loadIntoLogBtn}</span>
+                        <ArrowRight size={14} strokeWidth={2.4} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+
         {/* Top Muscles Worked Across All Checkpoints */}
         <section className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4">
           <div className="flex items-center justify-between">
             <h3 className="font-display text-[17px] font-bold text-[var(--ink-primary)]">
-              Muscle Balance
+              {journeyCopy.muscleBalanceTitle}
             </h3>
             <span className="text-[12px] font-semibold text-[var(--ink-muted)]">
               All checkpoints
@@ -238,7 +664,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
             <div className="flex items-center gap-2">
               <Flag size={17} style={{ color: 'var(--brand-accent)' }} />
               <h3 className="font-display text-[17px] font-bold text-[var(--ink-primary)]">
-                Event Prep Timeline
+                {journeyCopy.eventPrepTitle}
               </h3>
             </div>
             {daysOut !== null && (
@@ -296,7 +722,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
           <div className="flex items-start justify-between gap-2">
             <div>
               <h3 className="font-display text-[18px] font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-                Visual Progress Vault
+                {journeyCopy.visualVaultTitle}
               </h3>
               <p className="mt-1 text-[13px] leading-snug font-semibold text-[var(--ink-muted)]">
                 Get to know yourself, and see how you changed throughout YOUR OWN JOURNEY.
@@ -313,7 +739,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
             }}
           >
             <Lock size={13} strokeWidth={2.5} />
-            <span>{PRIVACY_VAULT_NOTE}</span>
+            <span>{copy.onDevicePhotosNote}</span>
           </div>
 
           <input
@@ -399,7 +825,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
           )}
 
           {/* Filmstrip + Add Button */}
-          <div className="mt-4 flex items-center gap-2.5 overflow-x-auto pt-2 pr-2 pb-1">
+          <div className="mt-4 flex flex-wrap items-center gap-2.5 pt-2 pr-2 pb-1">
             <button
               type="button"
               disabled={isUploading}
@@ -407,8 +833,24 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
               className="larch-flow-btn flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
             >
               <Plus size={16} strokeWidth={2.5} />
-              {isUploading ? 'Saving...' : 'Add Local Progress Photo'}
+              {isUploading ? journeyCopy.savingBtn : journeyCopy.addPhotoBtn}
             </button>
+
+            {sortedPhotos.length < 2 && onSeedDemoPhotos && (
+              <button
+                type="button"
+                disabled={seedingDemo}
+                onClick={() => void handleSeedDemo()}
+                className="larch-flow-btn flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
+              >
+                {seedingDemo ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <Images size={15} strokeWidth={2.3} />
+                )}
+                <span>{seedingDemo ? journeyCopy.creatingDemoBtn : journeyCopy.previewDemoBtn}</span>
+              </button>
+            )}
 
             {sortedPhotos.map((photo) => (
               <div

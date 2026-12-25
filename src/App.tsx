@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   ClubPost,
+  CoworkPlannedSession,
   LocalProgressPhoto,
   MutualFriend,
   OtaThemeManifest,
@@ -12,6 +13,7 @@ import type {
   WorkoutCheckpoint,
 } from './contracts/types';
 import { BottomNav } from './components/common/BottomNav';
+import { DesktopJudgeRail } from './components/common/DesktopJudgeRail';
 import { Stage1Onboarding } from './components/onboarding/Stage1Onboarding';
 import { YouPathTab } from './components/you/YouPathTab';
 import { createClubRepository } from './lib/clubRepository';
@@ -99,6 +101,92 @@ async function buildCompressedLocalPhoto(
   };
 }
 
+function renderDemoVaultCardDataUrl(opts: {
+  title: string;
+  subtitle: string;
+  dateISO: string;
+  bgColor: string;
+  accentColor: string;
+  treeScale: number;
+}): { dataUrl: string; byteSize: number } {
+  const width = 720;
+  const height = 900;
+
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = opts.bgColor;
+      ctx.fillRect(0, 0, width, height);
+
+      // Subtle warm Swiss architectural frame
+      ctx.strokeStyle = 'rgba(26, 25, 24, 0.08)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(36, 36, width - 72, height - 72);
+
+      // Larch conifer silhouette
+      ctx.save();
+      ctx.translate(width / 2, height * 0.45);
+      ctx.scale(opts.treeScale, opts.treeScale);
+
+      const drawTriangle = (topY: number, baseY: number, halfW: number, alpha: number) => {
+        ctx.beginPath();
+        ctx.moveTo(0, topY);
+        ctx.lineTo(halfW, baseY);
+        ctx.lineTo(-halfW, baseY);
+        ctx.closePath();
+        ctx.fillStyle = opts.accentColor;
+        ctx.globalAlpha = alpha;
+        ctx.fill();
+      };
+
+      drawTriangle(-150, -35, 86, 0.96);
+      drawTriangle(-80, 45, 114, 0.78);
+      drawTriangle(-5, 125, 142, 0.58);
+
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = opts.accentColor;
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, 125);
+      ctx.lineTo(0, 175);
+      ctx.stroke();
+      ctx.restore();
+
+      // Top badge
+      ctx.fillStyle = '#5F5C58';
+      ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('LARCH VISUAL VAULT', width / 2, 102);
+
+      // Primary title
+      ctx.fillStyle = '#1A1918';
+      ctx.font = '800 38px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(opts.title, width / 2, 706);
+
+      // Subtitle + date
+      ctx.fillStyle = '#5F5C58';
+      ctx.font = '600 24px "Nunito", system-ui, sans-serif';
+      ctx.fillText(`${opts.subtitle} · ${opts.dateISO}`, width / 2, 752);
+
+      // Bottom privacy watermark
+      ctx.fillStyle = opts.accentColor;
+      ctx.font = '700 20px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText('On-Device Demo Preview · Never Uploaded', width / 2, 826);
+
+      const dataUrl = canvas.toDataURL('image/png');
+      return { dataUrl, byteSize: Math.round((dataUrl.length * 3) / 4) };
+    }
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${opts.bgColor}"/><text x="360" y="420" text-anchor="middle" font-family="sans-serif" font-size="36" font-weight="700" fill="#1A1918">${opts.title}</text><text x="360" y="470" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#5F5C58">On-Device Demo Preview · Never Uploaded</text></svg>`;
+  const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  return { dataUrl, byteSize: svg.length };
+}
+
 const OverlayFallback: React.FC = () => (
   <div
     className="absolute inset-0 z-50 flex items-center justify-center"
@@ -129,6 +217,7 @@ export function App() {
   const [overlay, setOverlay] = useState<OverlayState>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [onboardingLang, setOnboardingLang] = useState<SupportedLanguageCode>('en-IN');
+  const [pendingCoworkSession, setPendingCoworkSession] = useState<CoworkPlannedSession | null>(null);
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current !== null) {
@@ -351,6 +440,62 @@ export function App() {
     setPhotos((prev) => [localPhoto, ...prev]);
   }, []);
 
+  const handleSeedDemoPhotos = useCallback(async () => {
+    const now = Date.now();
+    const earlierTs = now - 35 * 86_400_000;
+    const earlierDate = new Date(earlierTs).toISOString().slice(0, 10);
+    const latestDate = new Date(now).toISOString().slice(0, 10);
+
+    const beforeCard = renderDemoVaultCardDataUrl({
+      title: 'Week 1 · Checkpoint 1',
+      subtitle: 'Starting your steady path',
+      dateISO: earlierDate,
+      bgColor: '#F6F3EC',
+      accentColor: '#5B7C6A',
+      treeScale: 0.88,
+    });
+    const afterCard = renderDemoVaultCardDataUrl({
+      title: 'Week 6 · Checkpoint 14',
+      subtitle: 'Showing up consistently',
+      dateISO: latestDate,
+      bgColor: '#E9F1EC',
+      accentColor: '#2B5D47',
+      treeScale: 1.06,
+    });
+
+    const beforePhoto: LocalProgressPhoto = {
+      id: `demo-photo-before-${now}`,
+      dateISO: earlierDate,
+      dataUrl: beforeCard.dataUrl,
+      caption: 'Week 1 · Checkpoint 1',
+      byteSize: beforeCard.byteSize,
+      createdAt: earlierTs,
+    };
+    const afterPhoto: LocalProgressPhoto = {
+      id: `demo-photo-after-${now}`,
+      dateISO: latestDate,
+      dataUrl: afterCard.dataUrl,
+      caption: 'Week 6 · Checkpoint 14',
+      byteSize: afterCard.byteSize,
+      createdAt: now,
+    };
+
+    await saveLocalPhoto(beforePhoto);
+    await saveLocalPhoto(afterPhoto);
+    setPhotos((prev) => [afterPhoto, beforePhoto, ...prev]);
+    showToast('Added 2 on-device preview photos. Drag the slider to compare.');
+  }, [showToast]);
+
+  const handleLoadCoworkSession = useCallback(
+    (session: CoworkPlannedSession) => {
+      setPendingCoworkSession(session);
+      setOverlay(null);
+      setActiveTab('log');
+      showToast('Loaded Cowork session into Log.');
+    },
+    [showToast],
+  );
+
   const handleDeleteVaultPhoto = useCallback(async (photoId: string) => {
     await larchDb.photos.delete(photoId);
     setPhotos((prev) => prev.filter((p) => p.id !== photoId));
@@ -492,6 +637,8 @@ export function App() {
                     checkpoints={checkpoints}
                     onFinishCheckpoint={handleFinishCheckpoint}
                     onOpenVoicePartner={() => setOverlay({ type: 'voice_partner' })}
+                    pendingCoworkSession={pendingCoworkSession}
+                    onConsumeCoworkSession={() => setPendingCoworkSession(null)}
                   />
                 )}
 
@@ -570,6 +717,7 @@ export function App() {
                 <DeepLogsView
                   checkpoint={overlayCheckpoint}
                   photo={overlayPhoto}
+                  profile={profile}
                   onClose={() => setOverlay(null)}
                   onCreateStory={(checkpointId) =>
                     setOverlay({ type: 'story_studio', checkpointId })
@@ -592,6 +740,8 @@ export function App() {
                     setOverlay({ type: 'story_studio', checkpointId })
                   }
                   onOpenStage2={() => setOverlay({ type: 'stage2_onboarding' })}
+                  onLoadCoworkSession={handleLoadCoworkSession}
+                  onSeedDemoPhotos={handleSeedDemoPhotos}
                 />
               )}
 
@@ -660,6 +810,12 @@ export function App() {
           </>
         )}
       </div>
+
+      <DesktopJudgeRail
+        activeLanguage={activeLanguage}
+        activeThemeLabel={activeTheme.label}
+        checkpointCount={checkpoints.length}
+      />
     </div>
   );
 }
