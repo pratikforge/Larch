@@ -3,6 +3,8 @@ import type {
   CheerResponse,
   ContentStudioRequest,
   ContentStudioResponse,
+  CoworkPlanRequest,
+  CoworkPlanResponse,
   DictateNoteResponse,
   ImportSplitResponse,
   JourneyWrapRequest,
@@ -19,6 +21,7 @@ import type {
 } from '../contracts/types';
 import { resolveApiBaseUrl } from './nativeBridge';
 import { sanitizeUserText } from './sanitizer';
+import { recordSarvamCall } from './sarvamTelemetry';
 import { SAMPLE_TRAINER_SPLIT, SAMPLE_VOICE_CLIPS } from './seedData';
 import { BoundedLruCache, parseWorkoutFallback } from './workoutLogic';
 
@@ -32,6 +35,7 @@ const dictateCache = new BoundedLruCache<DictateNoteResponse>(32, 30 * 60_000);
 const journeyWrapCache = new BoundedLruCache<JourneyWrapResponse>(24, 30 * 60_000);
 const contentStudioCache = new BoundedLruCache<ContentStudioResponse>(24, 30 * 60_000);
 const voiceAgentCache = new BoundedLruCache<VoiceAgentResponse>(32, 20 * 60_000);
+const coworkCache = new BoundedLruCache<CoworkPlanResponse>(16, 30 * 60_000);
 
 const inFlightControllers = new Map<string, AbortController>();
 
@@ -156,6 +160,20 @@ function isVoiceAgentResponse(v: unknown): v is VoiceAgentResponse {
   );
 }
 
+function isCoworkPlanResponse(v: unknown): v is CoworkPlanResponse {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.coachHeadline === 'string' &&
+    o.coachHeadline.length > 0 &&
+    typeof o.encouragement === 'string' &&
+    Array.isArray(o.sessions) &&
+    o.sessions.length > 0 &&
+    typeof o.agentId === 'string' &&
+    typeof o.sessionId === 'string'
+  );
+}
+
 function localReadinessFallback(req: ReadinessRequest, startedAt: number): ReadinessResponse {
   let decision: ReadinessResponse['decision'] = 'steady';
   let partnerNote = 'Let us keep sets crisp and steady today.';
@@ -198,9 +216,24 @@ export async function fetchReadiness(req: ReadinessRequest): Promise<ReadinessRe
     const data: unknown = await res.json();
     if (!isReadinessResponse(data)) throw new Error('Invalid readiness payload');
     readinessCache.set(cacheKey, data);
+    recordSarvamCall({
+      product: 'sarvam-prism',
+      route: '/api/sarvam/readiness',
+      latencyMs: data.latencyMs,
+      cached: data.cached,
+      fallbackUsed: data.fallbackUsed,
+    });
     return data;
   } catch {
-    return localReadinessFallback(req, startedAt);
+    const fb = localReadinessFallback(req, startedAt);
+    recordSarvamCall({
+      product: 'sarvam-prism',
+      route: '/api/sarvam/readiness',
+      latencyMs: fb.latencyMs,
+      cached: false,
+      fallbackUsed: true,
+    });
+    return fb;
   } finally {
     cleanup();
   }
@@ -249,17 +282,34 @@ export async function transcribeAudio(input: {
     if (input.sampleId) {
       transcribeCache.set(`sample:${input.sampleId}`, data);
     }
+    recordSarvamCall({
+      product: 'saaras',
+      route: '/api/sarvam/transcribe',
+      latencyMs: data.latencyMs,
+      cached: data.cached,
+      fallbackUsed: data.fallbackUsed,
+      languageCode: data.detectedLanguage,
+    });
     return data;
   } catch {
     const sample =
       SAMPLE_VOICE_CLIPS.find((c) => c.id === input.sampleId) ?? SAMPLE_VOICE_CLIPS[0];
-    return {
+    const fb: TranscribeResponse = {
       transcript: sample.transcript,
       detectedLanguage: sample.lang,
       latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
       cached: false,
       fallbackUsed: true,
     };
+    recordSarvamCall({
+      product: 'saaras',
+      route: '/api/sarvam/transcribe',
+      latencyMs: fb.latencyMs,
+      cached: false,
+      fallbackUsed: true,
+      languageCode: fb.detectedLanguage,
+    });
+    return fb;
   } finally {
     cleanup();
   }
@@ -294,15 +344,32 @@ export async function parseWorkoutTranscript(input: {
     const data: unknown = await res.json();
     if (!isParseWorkoutResponse(data)) throw new Error('Invalid workout payload');
     parseCache.set(cacheKey, data);
+    recordSarvamCall({
+      product: 'sarvam-105b',
+      route: '/api/sarvam/parse-workout',
+      latencyMs: data.latencyMs,
+      cached: data.cached,
+      fallbackUsed: data.fallbackUsed,
+      languageCode: input.languageHint,
+    });
     return data;
   } catch {
     const fallback = parseWorkoutFallback(cleanTranscript);
-    return {
+    const fb: ParseWorkoutResponse = {
       ...fallback,
       latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
       cached: false,
       fallbackUsed: true,
     };
+    recordSarvamCall({
+      product: 'sarvam-105b',
+      route: '/api/sarvam/parse-workout',
+      latencyMs: fb.latencyMs,
+      cached: false,
+      fallbackUsed: true,
+      languageCode: input.languageHint,
+    });
+    return fb;
   } finally {
     cleanup();
   }
@@ -351,14 +418,31 @@ export async function importTrainerSplit(input: {
     if (cacheKey) {
       splitCache.set(cacheKey, data);
     }
+    recordSarvamCall({
+      product: 'document-ai',
+      route: '/api/sarvam/import-split',
+      latencyMs: data.latencyMs,
+      cached: data.cached,
+      fallbackUsed: data.fallbackUsed,
+      languageCode: input.languageCode,
+    });
     return data;
   } catch {
-    return {
+    const fb: ImportSplitResponse = {
       ...SAMPLE_TRAINER_SPLIT,
       latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
       cached: false,
       fallbackUsed: true,
     };
+    recordSarvamCall({
+      product: 'document-ai',
+      route: '/api/sarvam/import-split',
+      latencyMs: fb.latencyMs,
+      cached: false,
+      fallbackUsed: true,
+      languageCode: input.languageCode,
+    });
+    return fb;
   } finally {
     cleanup();
   }
@@ -384,13 +468,21 @@ export async function fetchPartnerCheer(req: CheerRequest): Promise<CheerRespons
     const data: unknown = await res.json();
     if (!isCheerResponse(data)) throw new Error('Invalid cheer payload');
     cheerCache.set(cacheKey, data);
+    recordSarvamCall({
+      product: 'bulbul',
+      route: '/api/sarvam/cheer',
+      latencyMs: data.latencyMs,
+      cached: data.cached,
+      fallbackUsed: data.fallbackUsed,
+      languageCode: req.languageCode,
+    });
     return data;
   } catch {
     const safeName = sanitizeUserText(req.userName, 30) || 'Friend';
     const captionText = req.eventName
       ? `Checkpoint ${req.checkpointCount} locked in, ${safeName}. One calm step closer to ${sanitizeUserText(req.eventName, 40)}.`
       : `Checkpoint ${req.checkpointCount} locked in, ${safeName}. Showing up always counts.`;
-    return {
+    const fb: CheerResponse = {
       audioBase64: '',
       mimeType: 'audio/wav',
       captionText,
@@ -398,6 +490,15 @@ export async function fetchPartnerCheer(req: CheerRequest): Promise<CheerRespons
       cached: false,
       fallbackUsed: true,
     };
+    recordSarvamCall({
+      product: 'bulbul',
+      route: '/api/sarvam/cheer',
+      latencyMs: fb.latencyMs,
+      cached: false,
+      fallbackUsed: true,
+      languageCode: req.languageCode,
+    });
+    return fb;
   } finally {
     cleanup();
   }
@@ -430,10 +531,18 @@ export async function translateText(req: TranslateRequest): Promise<TranslateRes
     const data: unknown = await res.json();
     if (!isTranslateResponse(data)) throw new Error('Invalid translate payload');
     translateCache.set(cacheKey, data);
+    recordSarvamCall({
+      product: 'mayura-translate',
+      route: '/api/sarvam/translate',
+      latencyMs: data.latencyMs,
+      cached: data.cached,
+      fallbackUsed: data.fallbackUsed,
+      languageCode: req.targetLanguageCode,
+    });
     return data;
   } catch {
     const detectedSource = req.sourceLanguageCode === 'auto' ? 'en-IN' : req.sourceLanguageCode;
-    return {
+    const fb: TranslateResponse = {
       translatedText:
         req.targetLanguageCode === detectedSource
           ? cleanInput
@@ -445,6 +554,15 @@ export async function translateText(req: TranslateRequest): Promise<TranslateRes
       cached: false,
       fallbackUsed: true,
     };
+    recordSarvamCall({
+      product: 'mayura-translate',
+      route: '/api/sarvam/translate',
+      latencyMs: fb.latencyMs,
+      cached: false,
+      fallbackUsed: true,
+      languageCode: req.targetLanguageCode,
+    });
+    return fb;
   } finally {
     cleanup();
   }
@@ -509,12 +627,20 @@ export async function dictateGymNote(input: {
     if (cacheKey) {
       dictateCache.set(cacheKey, data);
     }
+    recordSarvamCall({
+      product: 'dictate',
+      route: '/api/sarvam/dictate',
+      latencyMs: data.latencyMs,
+      cached: data.cached,
+      fallbackUsed: data.fallbackUsed,
+      languageCode: input.languageCode,
+    });
     return data;
   } catch {
     const sample =
       SAMPLE_VOICE_CLIPS.find((c) => c.id === input.sampleId) ?? SAMPLE_VOICE_CLIPS[0];
     const rawTranscript = sanitizeUserText(input.rawText ?? sample.transcript, 800);
-    return {
+    const fb: DictateNoteResponse = {
       rawTranscript,
       cleanNote: localCleanFillers(rawTranscript) || rawTranscript,
       detectedLanguage: input.languageCode,
@@ -523,6 +649,15 @@ export async function dictateGymNote(input: {
       cached: false,
       fallbackUsed: true,
     };
+    recordSarvamCall({
+      product: 'dictate',
+      route: '/api/sarvam/dictate',
+      latencyMs: fb.latencyMs,
+      cached: false,
+      fallbackUsed: true,
+      languageCode: input.languageCode,
+    });
+    return fb;
   } finally {
     cleanup();
   }
@@ -557,11 +692,19 @@ export async function fetchJourneyWrap(req: JourneyWrapRequest): Promise<Journey
     const data: unknown = await res.json();
     if (!isJourneyWrapResponse(data)) throw new Error('Invalid journey wrap payload');
     journeyWrapCache.set(cacheKey, data);
+    recordSarvamCall({
+      product: 'token-factory',
+      route: '/api/sarvam/journey-wrap',
+      latencyMs: data.latencyMs,
+      cached: data.cached,
+      fallbackUsed: data.fallbackUsed,
+      languageCode: req.languageCode,
+    });
     return data;
   } catch {
     const safeName = sanitizeUserText(req.userName, 30) || 'Friend';
     const focus = req.topMuscles.length > 0 ? req.topMuscles.slice(0, 3).join(', ') : 'full-body work';
-    return {
+    const fb: JourneyWrapResponse = {
       headline: `${safeName}, ${req.totalCheckpoints} steady checkpoints logged`,
       summary: `You completed ${req.weeklyDone} of ${req.weeklyRhythm} planned sessions this week with steady focus across ${focus}.`,
       pacingCue: 'Keep your next session calm and controlled. Showing up on rhythm counts most.',
@@ -570,6 +713,15 @@ export async function fetchJourneyWrap(req: JourneyWrapRequest): Promise<Journey
       cached: false,
       fallbackUsed: true,
     };
+    recordSarvamCall({
+      product: 'token-factory',
+      route: '/api/sarvam/journey-wrap',
+      latencyMs: fb.latencyMs,
+      cached: false,
+      fallbackUsed: true,
+      languageCode: req.languageCode,
+    });
+    return fb;
   } finally {
     cleanup();
   }
@@ -634,9 +786,17 @@ export async function runContentStudio(
     if (cacheKey) {
       contentStudioCache.set(cacheKey, data);
     }
+    recordSarvamCall({
+      product: 'content-studio',
+      route: '/api/sarvam/content-studio',
+      latencyMs: data.latencyMs,
+      cached: data.cached,
+      fallbackUsed: data.fallbackUsed,
+      languageCode: sourceLang,
+    });
     return data;
   } catch {
-    return {
+    const fb: ContentStudioResponse = {
       action: input.action,
       status: 'offline_preview',
       jobId: input.action === 'dub_recap' ? 'local-dub-preview' : undefined,
@@ -649,6 +809,15 @@ export async function runContentStudio(
       cached: false,
       fallbackUsed: true,
     };
+    recordSarvamCall({
+      product: 'content-studio',
+      route: '/api/sarvam/content-studio',
+      latencyMs: fb.latencyMs,
+      cached: false,
+      fallbackUsed: true,
+      languageCode: sourceLang,
+    });
+    return fb;
   } finally {
     cleanup();
   }
@@ -709,10 +878,18 @@ export async function converseWithVoiceAgent(
     if (cacheKey) {
       voiceAgentCache.set(cacheKey, data);
     }
+    recordSarvamCall({
+      product: 'voice-agents',
+      route: '/api/sarvam/voice-agent',
+      latencyMs: data.latencyMs,
+      cached: data.cached,
+      fallbackUsed: data.fallbackUsed,
+      languageCode: input.languageCode,
+    });
     return data;
   } catch {
     const safeName = sanitizeUserText(input.userName, 30) || 'Friend';
-    return {
+    const fb: VoiceAgentResponse = {
       userTranscript: cleanMsg || 'How should I pace my workout today?',
       agentReplyText: `${safeName}, ${input.checkpointCount} checkpoints in and your rhythm is solid. Keep today's sets calm and steady.`,
       audioBase64: '',
@@ -722,6 +899,117 @@ export async function converseWithVoiceAgent(
       cached: false,
       fallbackUsed: true,
     };
+    recordSarvamCall({
+      product: 'voice-agents',
+      route: '/api/sarvam/voice-agent',
+      latencyMs: fb.latencyMs,
+      cached: false,
+      fallbackUsed: true,
+      languageCode: input.languageCode,
+    });
+    return fb;
+  } finally {
+    cleanup();
+  }
+}
+
+export async function fetchCoworkWeeklyPlan(req: CoworkPlanRequest): Promise<CoworkPlanResponse> {
+  const cacheKey = [
+    req.userName,
+    req.totalCheckpoints,
+    req.weeklyDone,
+    req.weeklyRhythm,
+    req.topMuscles.join(','),
+    req.eventPrepName ?? '',
+    req.daysOut ?? '',
+    req.languageCode,
+  ].join('|');
+  const cached = coworkCache.get(cacheKey);
+  if (cached) {
+    const hit = { ...cached, cached: true };
+    recordSarvamCall({
+      product: 'cowork',
+      route: '/api/sarvam/cowork-agent',
+      latencyMs: 1,
+      cached: true,
+      fallbackUsed: hit.fallbackUsed,
+      languageCode: req.languageCode,
+    });
+    return hit;
+  }
+
+  const startedAt = performance.now();
+  const { signal, cleanup } = beginAction('cowork-agent', 30_000);
+  try {
+    const res = await fetch(apiUrl('/api/sarvam/cowork-agent'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req),
+      signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data: unknown = await res.json();
+    if (!isCoworkPlanResponse(data)) throw new Error('Invalid Cowork payload');
+    coworkCache.set(cacheKey, data);
+    recordSarvamCall({
+      product: 'cowork',
+      route: '/api/sarvam/cowork-agent',
+      latencyMs: data.latencyMs,
+      cached: data.cached,
+      fallbackUsed: data.fallbackUsed,
+      languageCode: req.languageCode,
+    });
+    return data;
+  } catch {
+    const safeName = sanitizeUserText(req.userName, 30) || 'Friend';
+    const fb: CoworkPlanResponse = {
+      coachHeadline: `${safeName}, 3 balanced sessions for next week`,
+      encouragement: `${req.totalCheckpoints} checkpoints logged so far. Keep showing up calmly at your own pace.`,
+      sessions: [
+        {
+          dayLabel: 'Session 1',
+          focus: 'Pull & Posture Balance',
+          exercises: [
+            { name: 'Chest-Supported Dumbbell Row', sets: 3, reps: '8-10', muscleGroups: ['back', 'biceps'] },
+            { name: 'Lat Pulldown', sets: 3, reps: '10', muscleGroups: ['back', 'biceps'] },
+            { name: 'Face Pull', sets: 3, reps: '12-15', muscleGroups: ['shoulders', 'back'] },
+          ],
+        },
+        {
+          dayLabel: 'Session 2',
+          focus: req.eventPrepName ? `${sanitizeUserText(req.eventPrepName, 40)} Base` : 'Lower Body & Core',
+          exercises: [
+            { name: 'Romanian Deadlift', sets: 3, reps: '8', muscleGroups: ['hamstrings', 'glutes', 'back'] },
+            { name: 'Walking Dumbbell Lunges', sets: 3, reps: '12 each', muscleGroups: ['quads', 'glutes'] },
+            { name: 'Dead Bug Core Hold', sets: 3, reps: '10 each', muscleGroups: ['core'] },
+          ],
+        },
+        {
+          dayLabel: 'Session 3',
+          focus: 'Full-Body Rhythm Check-In',
+          exercises: [
+            { name: 'Goblet Squat', sets: 3, reps: '10', muscleGroups: ['quads', 'glutes', 'core'] },
+            { name: 'Farmer Carry', sets: 3, reps: '40m', muscleGroups: ['core', 'shoulders', 'back'] },
+            { name: 'Dumbbell Push Press', sets: 3, reps: '8', muscleGroups: ['shoulders', 'triceps'] },
+          ],
+        },
+      ],
+      agentId: 'local-cowork-preview',
+      sessionId: 'local-session',
+      modelUsed: 'sarvam-cowork-offline',
+      latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+      cached: false,
+      fallbackUsed: true,
+    };
+    recordSarvamCall({
+      product: 'cowork',
+      route: '/api/sarvam/cowork-agent',
+      latencyMs: fb.latencyMs,
+      cached: false,
+      fallbackUsed: true,
+      languageCode: req.languageCode,
+    });
+    return fb;
   } finally {
     cleanup();
   }

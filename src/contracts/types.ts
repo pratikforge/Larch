@@ -363,6 +363,67 @@ export interface VoiceAgentResponse {
   fallbackUsed: boolean;
 }
 
+export interface CoworkSessionExercise {
+  name: string;
+  sets: number;
+  reps: string;
+  muscleGroups: MuscleGroup[];
+}
+
+export interface CoworkPlannedSession {
+  dayLabel: string;
+  focus: string;
+  exercises: CoworkSessionExercise[];
+}
+
+export interface CoworkPlanRequest {
+  userName: string;
+  totalCheckpoints: number;
+  weeklyDone: number;
+  weeklyRhythm: number;
+  topMuscles: MuscleGroup[];
+  eventPrepName?: string;
+  daysOut?: number;
+  languageCode: SupportedLanguageCode;
+}
+
+export interface CoworkPlanResponse {
+  coachHeadline: string;
+  encouragement: string;
+  sessions: CoworkPlannedSession[];
+  agentId: string;
+  sessionId: string;
+  modelUsed: string;
+  latencyMs: number;
+  cached: boolean;
+  fallbackUsed: boolean;
+}
+
+export type SarvamProductKey =
+  | 'sarvam-105b'
+  | 'token-factory'
+  | 'sarvam-prism'
+  | 'saaras'
+  | 'bulbul'
+  | 'dictate'
+  | 'mayura-translate'
+  | 'document-ai'
+  | 'voice-agents'
+  | 'content-studio'
+  | 'cowork';
+
+export interface SarvamTelemetryEvent {
+  id: string;
+  product: SarvamProductKey;
+  productLabel: string;
+  route: string;
+  latencyMs: number;
+  cached: boolean;
+  fallbackUsed: boolean;
+  languageCode?: string;
+  timestamp: number;
+}
+
 export type OverlayState =
   | null
   | { type: 'node_preview'; checkpointId: string }

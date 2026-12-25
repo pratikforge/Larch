@@ -353,3 +353,81 @@ export const VoiceAgentResponseSchema = z.object({
   cached: z.boolean(),
   fallbackUsed: z.boolean(),
 });
+
+export const CoworkSessionExerciseSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2)
+    .max(80)
+    .refine((val) => !/[<>]/.test(val), 'Disallowed HTML in exercise name'),
+  sets: z.number().int().min(1).max(10),
+  reps: z
+    .string()
+    .trim()
+    .min(1)
+    .max(24)
+    .refine((val) => !/[<>]/.test(val), 'Disallowed HTML in reps'),
+  muscleGroups: z.array(MuscleGroupSchema).min(1).max(4),
+});
+
+export const CoworkPlannedSessionSchema = z.object({
+  dayLabel: z
+    .string()
+    .trim()
+    .min(1)
+    .max(48)
+    .refine((val) => !/[<>]/.test(val), 'Disallowed HTML in day label'),
+  focus: z
+    .string()
+    .trim()
+    .min(2)
+    .max(80)
+    .refine((val) => !/[<>]/.test(val), 'Disallowed HTML in focus'),
+  exercises: z.array(CoworkSessionExerciseSchema).min(1).max(8),
+});
+
+export const CoworkPlanRequestSchema = z
+  .object({
+    userName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(30)
+      .refine((val) => !/[<>]/.test(val), 'Invalid characters in name'),
+    totalCheckpoints: z.number().int().min(0).max(10000),
+    weeklyDone: z.number().int().min(0).max(14),
+    weeklyRhythm: z.number().int().min(1).max(7),
+    topMuscles: z.array(MuscleGroupSchema).max(6).default([]),
+    eventPrepName: z
+      .string()
+      .trim()
+      .max(50)
+      .refine((val) => !/[<>]/.test(val), 'Invalid characters in event name')
+      .optional(),
+    daysOut: z.number().int().min(0).max(1000).optional(),
+    languageCode: SupportedLanguageCodeSchema.default('en-IN'),
+  })
+  .strict();
+
+export const CoworkPlanResponseSchema = z.object({
+  coachHeadline: z
+    .string()
+    .trim()
+    .min(1)
+    .max(140)
+    .refine((val) => !/[<>]/.test(val), 'Disallowed HTML in headline'),
+  encouragement: z
+    .string()
+    .trim()
+    .min(1)
+    .max(280)
+    .refine((val) => !/[<>]/.test(val), 'Disallowed HTML in encouragement'),
+  sessions: z.array(CoworkPlannedSessionSchema).min(1).max(5),
+  agentId: z.string().min(1).max(100),
+  sessionId: z.string().min(1).max(100),
+  modelUsed: z.string().min(1).max(80),
+  latencyMs: z.number().min(0),
+  cached: z.boolean(),
+  fallbackUsed: z.boolean(),
+});
