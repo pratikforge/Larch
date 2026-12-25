@@ -1,0 +1,14 @@
+#!/bin/sh
+# Larch pre-push protection guard:
+# Enforces PR workflow into main once bootstrapped.
+
+set -e
+
+while read local_ref local_sha remote_ref remote_sha; do
+  if [ "$remote_ref" = "refs/heads/main" ] && [ "${LARCH_ALLOW_MAIN_BOOTSTRAP:-0}" != "1" ]; then
+    echo "[pre-push] BLOCKED: Direct pushes to 'main' are disabled. Push a feature branch and open a PR so CI checks run first." >&2
+    exit 1
+  fi
+done
+
+exit 0

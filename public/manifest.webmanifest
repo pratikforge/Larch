@@ -1,0 +1,18 @@
+{
+  "name": "Larch - Your Gym Journey",
+  "short_name": "Larch",
+  "description": "Calm light-mode gym habit companion, hands-free Indic voice logger, and co-motivating mutual friends club.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF9F7",
+  "theme_color": "#2B5D47",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

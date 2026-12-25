@@ -1,0 +1,47 @@
+name: Larch CI Quality & Security Gate
+
+on:
+  push:
+    branches: [main, integration/*, feat/*]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Secret Scan (Gitleaks)
+        if: github.event_name != 'push' || github.event.before != '0000000000000000000000000000000000000000'
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Initial Push Secret Hygiene Check
+        if: github.event_name == 'push' && github.event.before == '0000000000000000000000000000000000000000'
+        run: |
+          if git ls-files | grep -E '(^|/)\.env(\.local|\.development|\.production)?$'; then
+            echo "Secret env file tracked in repository"
+            exit 1
+          fi
+          if git grep -nE '(sk_[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)' -- . ':(exclude)pnpm-lock.yaml' ':(exclude).githooks/*' ':(exclude).github/workflows/ci.yml'; then
+            echo "Hardcoded secret pattern detected"
+            exit 1
+          fi
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test:all
+      - run: pnpm build

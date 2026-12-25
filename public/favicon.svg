@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="Larch emblem">
+  <rect width="64" height="64" rx="18" fill="#FAF9F7"/>
+  <path d="M32 10L47 32H38L49 46H15L26 32H17L32 10Z" fill="#2B5D47"/>
+  <path d="M32 19L41 32H34.5L42 42H22L29.5 32H23L32 19Z" fill="#E6F0EB" fill-opacity="0.28"/>
+  <rect x="29.5" y="46" width="5" height="9" rx="2.5" fill="#2B5D47"/>
+  <circle cx="32" cy="10" r="3" fill="#B5382A"/>
+</svg>
