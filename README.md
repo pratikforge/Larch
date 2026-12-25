@@ -1,5 +1,7 @@
 # Larch
 
+[![Larch CI Quality & Security Gate](https://github.com/pratikforge/Larch/actions/workflows/ci.yml/badge.svg)](https://github.com/pratikforge/Larch/actions/workflows/ci.yml)
+
 **Your gym journey, one checkpoint at a time.**
 
 Larch is a mobile-first gym habit companion and co-motivating lifting club built for **Track 02 (Hit the Gym)** of the **Sarvam AI Year-End Hackathon**. Named after the mountain conifer that sheds its needles to survive winter and grows fresh green needles every spring, Larch is built around **resting without quitting**: calm daylight craft, Indic/Hinglish workout logging, permanent personal checkpoints, on-device visual privacy, and real-friends accountability.
