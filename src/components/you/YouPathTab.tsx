@@ -243,23 +243,23 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
   );
 
   return (
-    <div className="flex flex-col px-5 pt-4 pb-6">
+    <div className="flex flex-col px-4 pt-4 pb-6">
       {/* Compact Header */}
       <header className="flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <LarchLogo size={26} showWordmark={false} />
-          <div className="min-w-0">
-            <h1 className="truncate font-display text-[20px] leading-tight font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <LarchLogo size={24} showWordmark={false} />
+          <div className="min-w-0 flex-1">
+            <h1 className="font-display text-[18px] leading-snug font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
               {copy.hiPrefix}, {profile.name}
             </h1>
-            <p className="num-tabular text-[12px] font-semibold text-[var(--ink-muted)]">
+            <p className="num-tabular text-[11.5px] leading-snug font-semibold text-[var(--ink-muted)]">
               {weeklyDone}/{profile.weeklyRhythm} {copy.thisWeekLabel} · {checkpoints.length}{' '}
               {copy.checkpointsLabel}
             </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1">
           <div className="relative inline-flex h-11 items-center">
             <select
               aria-label="App language"
@@ -267,7 +267,7 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
               onChange={(event) =>
                 onQuickLanguageChange?.(event.target.value as SupportedLanguageCode)
               }
-              className="h-11 max-w-[92px] cursor-pointer appearance-none rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-0 pr-6 pl-3 text-[12px] leading-[42px] font-bold text-[var(--ink-primary)] focus:border-[var(--brand-primary)]"
+              className="h-11 max-w-[82px] cursor-pointer appearance-none rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-0 pr-5 pl-2.5 text-[11.5px] leading-[42px] font-bold text-[var(--ink-primary)] focus:border-[var(--brand-primary)]"
             >
               {LANGUAGE_OPTIONS.map((option) => (
                 <option key={option.code} value={option.code}>

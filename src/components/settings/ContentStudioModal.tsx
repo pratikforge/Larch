@@ -17,7 +17,7 @@ import type {
   UserProfile,
   WorkoutCheckpoint,
 } from '../../contracts/types';
-import { LANGUAGE_OPTIONS, normalizeLanguageCode } from '../../lib/i18n';
+import { LANGUAGE_OPTIONS, getCopy, normalizeLanguageCode } from '../../lib/i18n';
 import { runContentStudio } from '../../lib/sarvamClient';
 import { ModalShell } from '../common/ModalShell';
 
@@ -49,6 +49,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
   onClose,
 }) => {
   const sourceLang = normalizeLanguageCode(profile.voiceLanguage);
+  const copy = getCopy(sourceLang);
 
   const indianLanguageOptions = useMemo(
     () =>
@@ -276,7 +277,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
 
   return (
     <ModalShell
-      title="Milestone Audio Studio"
+      title={copy.contentStudioBtn}
       subtitle="Sarvam Content Studio · Dubbing & Voice Cloning"
       onClose={onClose}
       variant="sheet"
@@ -367,7 +368,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
               }}
             >
               {dubLoading ? <Loader2 size={16} className="animate-spin" /> : <Globe size={16} />}
-              <span>{dubLoading ? 'Submitting Dub Job...' : 'Create Multilingual Dub Job'}</span>
+              <span>{dubLoading ? copy.savingBtn : copy.dubRecapBtn}</span>
             </button>
 
             {dubError && (
@@ -442,7 +443,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
                 className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-[12px] font-bold text-[var(--ink-primary)]"
               >
                 {voicesLoading && <Loader2 size={14} className="animate-spin" />}
-                <span>Check Workspace Voices</span>
+                <span>{copy.listVoicesBtn}</span>
               </button>
             </div>
 
