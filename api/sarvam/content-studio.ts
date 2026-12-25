@@ -1,0 +1,394 @@
+import { createHash } from 'node:crypto';
+import {
+  ContentStudioRequestSchema,
+  ContentStudioResponseSchema,
+  SupportedLanguageCodeSchema,
+} from '../../src/contracts/schemas';
+import type {
+  ContentStudioRequest,
+  ContentStudioResponse,
+  SupportedLanguageCode,
+} from '../../src/contracts/types';
+import { sanitizeUserText, validateMagicBytes } from '../../src/lib/sanitizer';
+import { BoundedLruCache } from '../../src/lib/workoutLogic';
+import {
+  checkOriginAndRateLimit,
+  fetchWithTimeout,
+  getSarvamApiKey,
+  handleOptionsRequest,
+  isBodyTooLarge,
+  jsonResponse,
+  mediaRateLimiter,
+  readBoundedJson,
+} from './_shared';
+
+const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
+const MAX_MULTIPART_BYTES = 4_194_304;
+const serverCache = new BoundedLruCache<ContentStudioResponse>(32, 30 * 60_000);
+
+export async function OPTIONS(request: Request): Promise<Response> {
+  return handleOptionsRequest(request);
+}
+
+export async function POST(request: Request): Promise<Response> {
+  const gate = checkOriginAndRateLimit(request, mediaRateLimiter);
+  if (!gate.ok) {
+    return gate.response;
+  }
+
+  const startedAt = Date.now();
+  const contentType = request.headers.get('content-type') ?? '';
+
+  let req: ContentStudioRequest;
+  let refAudioBytes: Uint8Array | null = null;
+  let refAudioMime = 'audio/wav';
+
+  if (contentType.includes('multipart/form-data')) {
+    if (isBodyTooLarge(request, MAX_MULTIPART_BYTES)) {
+      return jsonResponse(
+        { error: 'Upload exceeds 4 MB limit' },
+        413,
+        gate.origin,
+        gate.rateHeaders,
+      );
+    }
+
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return jsonResponse(
+        { error: 'Unable to read multipart content studio request' },
+        400,
+        gate.origin,
+        gate.rateHeaders,
+      );
+    }
+
+    const actionRaw = String(formData.get('action') ?? 'clone_cheer');
+    if (actionRaw !== 'clone_cheer') {
+      return jsonResponse(
+        { error: 'Multipart uploads are only supported for clone_cheer' },
+        400,
+        gate.origin,
+        gate.rateHeaders,
+      );
+    }
+
+    const refFile = formData.get('refAudio');
+    if (!(refFile instanceof Blob)) {
+      return jsonResponse(
+        { error: 'Missing refAudio file field' },
+        400,
+        gate.origin,
+        gate.rateHeaders,
+      );
+    }
+
+    if (refFile.size <= 0 || refFile.size > MAX_AUDIO_BYTES) {
+      return jsonResponse(
+        { error: 'Reference audio must be under 3 MB' },
+        400,
+        gate.origin,
+        gate.rateHeaders,
+      );
+    }
+
+    const bytes = new Uint8Array(await refFile.arrayBuffer());
+    if (!validateMagicBytes(bytes, 'audio')) {
+      return jsonResponse(
+        { error: 'Unsupported or invalid reference audio format' },
+        400,
+        gate.origin,
+        gate.rateHeaders,
+      );
+    }
+
+    refAudioBytes = bytes;
+    refAudioMime =
+      refFile.type || (bytes[0] === 0x52 && bytes[1] === 0x49 ? 'audio/wav' : 'audio/webm');
+
+    const rawLang = formData.get('languageCode') ?? formData.get('sourceLanguageCode') ?? 'en-IN';
+    const parsedLang = SupportedLanguageCodeSchema.safeParse(
+      typeof rawLang === 'string' ? rawLang : 'en-IN',
+    );
+    const sourceLanguageCode: SupportedLanguageCode = parsedLang.success
+      ? parsedLang.data
+      : 'en-IN';
+
+    const rawText = formData.get('text');
+    const cleanText =
+      typeof rawText === 'string' ? sanitizeUserText(rawText, 220) : undefined;
+
+    req = {
+      action: 'clone_cheer',
+      sourceLanguageCode,
+      text: cleanText && cleanText.length >= 2 ? cleanText : undefined,
+    };
+  } else if (contentType.includes('application/json')) {
+    const bodyResult = await readBoundedJson(request, 16_384);
+    if (!bodyResult.ok) {
+      return jsonResponse(
+        { error: bodyResult.error },
+        bodyResult.status,
+        gate.origin,
+        gate.rateHeaders,
+      );
+    }
+
+    const parsedInput = ContentStudioRequestSchema.safeParse(bodyResult.data);
+    if (!parsedInput.success) {
+      return jsonResponse(
+        { error: 'Invalid content studio request payload' },
+        400,
+        gate.origin,
+        gate.rateHeaders,
+      );
+    }
+    req = parsedInput.data;
+  } else {
+    return jsonResponse(
+      { error: 'Expected application/json or multipart/form-data' },
+      400,
+      gate.origin,
+      gate.rateHeaders,
+    );
+  }
+
+  const sourceLang: SupportedLanguageCode = req.sourceLanguageCode ?? 'en-IN';
+  const targetLangs: SupportedLanguageCode[] =
+    req.targetLanguages && req.targetLanguages.length > 0
+      ? req.targetLanguages
+      : req.action === 'dub_recap'
+        ? ['hi-IN', 'ta-IN']
+        : [sourceLang];
+
+  const audioHash = refAudioBytes
+    ? createHash('sha256').update(refAudioBytes).digest('hex')
+    : 'none';
+  const cacheKey = `${req.action}|${sourceLang}|${targetLangs.join(',')}|${req.voiceId ?? ''}|${req.text ?? ''}|${audioHash}`;
+  const cached = serverCache.get(cacheKey);
+  if (cached) {
+    return jsonResponse({ ...cached, cached: true }, 200, gate.origin, gate.rateHeaders);
+  }
+
+  const apiKey = getSarvamApiKey();
+
+  // Action 1: list_voices
+  if (req.action === 'list_voices') {
+    if (apiKey) {
+      try {
+        const upstream = await fetchWithTimeout(
+          'https://api.sarvam.ai/voices',
+          {
+            method: 'GET',
+            headers: {
+              'api-subscription-key': apiKey,
+            },
+          },
+          10_000,
+        );
+        if (upstream.ok) {
+          const data = (await upstream.json()) as unknown;
+          let voiceCount = 0;
+          if (Array.isArray(data)) {
+            voiceCount = data.length;
+          } else if (data && typeof data === 'object') {
+            const obj = data as Record<string, unknown>;
+            if (Array.isArray(obj.voices)) {
+              voiceCount = obj.voices.length;
+            } else if (Array.isArray(obj.data)) {
+              voiceCount = obj.data.length;
+            }
+          }
+
+          const payload = ContentStudioResponseSchema.parse({
+            action: 'list_voices',
+            status: 'ready',
+            voiceCount,
+            targetLanguages: [sourceLang],
+            note: `Loaded ${voiceCount} Sarvam Content Studio voice profiles.`,
+            latencyMs: Math.max(1, Date.now() - startedAt),
+            cached: false,
+            fallbackUsed: false,
+          });
+          serverCache.set(cacheKey, payload);
+          return jsonResponse(payload, 200, gate.origin, gate.rateHeaders);
+        }
+      } catch {
+        // Fall back cleanly below
+      }
+    }
+
+    const fallback = ContentStudioResponseSchema.parse({
+      action: 'list_voices',
+      status: 'offline_preview',
+      voiceCount: 6,
+      targetLanguages: [sourceLang],
+      note: 'Showing 6 built-in Larch partner voices in offline preview.',
+      latencyMs: Math.max(1, Date.now() - startedAt),
+      cached: false,
+      fallbackUsed: true,
+    });
+    serverCache.set(cacheKey, fallback);
+    return jsonResponse(fallback, 200, gate.origin, gate.rateHeaders);
+  }
+
+  // Action 2: dub_recap
+  if (req.action === 'dub_recap') {
+    if (apiKey) {
+      try {
+        const upstream = await fetchWithTimeout(
+          'https://api.sarvam.ai/dubbing/jobs',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'api-subscription-key': apiKey,
+            },
+            body: JSON.stringify({
+              src_lang: sourceLang,
+              target_langs: targetLangs,
+              export_options: ['audio', 'srt'],
+              voice_cloning: false,
+              num_speakers: 1,
+              register: 'modern-colloquial',
+              job_name: 'larch_checkpoint_recap',
+            }),
+          },
+          12_000,
+        );
+        if (upstream.ok) {
+          const data = (await upstream.json()) as Record<string, unknown>;
+          const rawJobId = String(data.job_id ?? data.id ?? '');
+          const jobId = sanitizeUserText(rawJobId, 100) || undefined;
+          const payload = ContentStudioResponseSchema.parse({
+            action: 'dub_recap',
+            status: 'upload_ready',
+            jobId,
+            targetLanguages: targetLangs,
+            note: `Dubbing job initialized for ${targetLangs.join(', ')}. Ready for recap media upload.`,
+            latencyMs: Math.max(1, Date.now() - startedAt),
+            cached: false,
+            fallbackUsed: false,
+          });
+          serverCache.set(cacheKey, payload);
+          return jsonResponse(payload, 200, gate.origin, gate.rateHeaders);
+        }
+      } catch {
+        // Fall back cleanly below
+      }
+    }
+
+    const fallback = ContentStudioResponseSchema.parse({
+      action: 'dub_recap',
+      status: 'offline_preview',
+      jobId: 'local-dub-preview',
+      targetLanguages: targetLangs,
+      note: `Offline recap dubbing preview staged for ${targetLangs.join(', ')}.`,
+      latencyMs: Math.max(1, Date.now() - startedAt),
+      cached: false,
+      fallbackUsed: true,
+    });
+    serverCache.set(cacheKey, fallback);
+    return jsonResponse(fallback, 200, gate.origin, gate.rateHeaders);
+  }
+
+  // Action 3: clone_cheer
+  const cheerText =
+    sanitizeUserText(req.text ?? '', 220) ||
+    'Checkpoint locked in. Quiet consistency is paying off today.';
+
+  if (apiKey && (refAudioBytes || req.voiceId)) {
+    try {
+      const upstreamForm = new FormData();
+      upstreamForm.append('text', cheerText);
+      upstreamForm.append('language_code', sourceLang);
+
+      if (req.voiceId) {
+        upstreamForm.append('voice_id', req.voiceId);
+      }
+      if (refAudioBytes) {
+        const ext = refAudioMime.includes('wav')
+          ? 'wav'
+          : refAudioMime.includes('ogg')
+            ? 'ogg'
+            : refAudioMime.includes('mp4') || refAudioMime.includes('m4a')
+              ? 'm4a'
+              : refAudioMime.includes('mpeg') || refAudioMime.includes('mp3')
+                ? 'mp3'
+                : 'webm';
+        upstreamForm.append(
+          'ref_audio',
+          new Blob([new Uint8Array(refAudioBytes)], { type: refAudioMime }),
+          `ref-cheer.${ext}`,
+        );
+      }
+
+      const upstream = await fetchWithTimeout(
+        'https://api.sarvam.ai/voices/clone',
+        {
+          method: 'POST',
+          headers: {
+            'api-subscription-key': apiKey,
+          },
+          body: upstreamForm,
+        },
+        20_000,
+      );
+
+      if (upstream.ok) {
+        const data = (await upstream.json()) as {
+          audio_base64?: string;
+          audio?: string;
+          audios?: string[];
+        };
+        const audioBase64 =
+          typeof data.audio_base64 === 'string'
+            ? data.audio_base64
+            : typeof data.audio === 'string'
+              ? data.audio
+              : Array.isArray(data.audios) && typeof data.audios[0] === 'string'
+                ? data.audios[0]
+                : '';
+
+        if (audioBase64.length > 0) {
+          const payload = ContentStudioResponseSchema.parse({
+            action: 'clone_cheer',
+            status: 'synthesized',
+            targetLanguages: [sourceLang],
+            audioBase64,
+            mimeType: 'audio/wav',
+            note: 'Cloned cheer clip synthesized cleanly via Sarvam Content Studio.',
+            latencyMs: Math.max(1, Date.now() - startedAt),
+            cached: false,
+            fallbackUsed: false,
+          });
+          serverCache.set(cacheKey, payload);
+          return jsonResponse(payload, 200, gate.origin, gate.rateHeaders);
+        }
+      }
+    } catch {
+      // Fall back cleanly below
+    }
+  }
+
+  const fallbackNote =
+    !apiKey
+      ? 'Offline preview mode: caption cheer ready without live voice cloning.'
+      : 'Provide a reference audio clip or voiceId to synthesize a custom cloned cheer.';
+
+  const fallback = ContentStudioResponseSchema.parse({
+    action: 'clone_cheer',
+    status: 'fallback_caption',
+    targetLanguages: [sourceLang],
+    audioBase64: '',
+    mimeType: 'audio/wav',
+    note: fallbackNote,
+    latencyMs: Math.max(1, Date.now() - startedAt),
+    cached: false,
+    fallbackUsed: true,
+  });
+  serverCache.set(cacheKey, fallback);
+  return jsonResponse(fallback, 200, gate.origin, gate.rateHeaders);
+}
