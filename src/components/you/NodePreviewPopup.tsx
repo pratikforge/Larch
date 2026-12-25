@@ -1,6 +1,7 @@
 import React from 'react';
 import { Flag } from 'lucide-react';
 import type { UserProfile, WorkoutCheckpoint } from '../../contracts/types';
+import { getCopy } from '../../lib/i18n';
 import { computeDaysOut } from '../../lib/workoutLogic';
 import { ModalShell } from '../common/ModalShell';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
@@ -32,6 +33,7 @@ export const NodePreviewPopup: React.FC<NodePreviewPopupProps> = ({
   onOpenFullLogs,
   onExploreJourney,
 }) => {
+  const copy = getCopy(profile.voiceLanguage);
   const totalSets = checkpoint.exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
   const dateTag = formatDateTag(checkpoint.dateISO);
   const daysOut = profile.activeEventPrep
@@ -54,7 +56,7 @@ export const NodePreviewPopup: React.FC<NodePreviewPopupProps> = ({
               {dateTag}
             </span>
             <h3 className="mt-0.5 font-display text-[16px] font-bold text-[var(--ink-primary)]">
-              My Logs
+              {copy.myLogsTitle}
             </h3>
             <p className="mt-1 line-clamp-2 text-[12px] leading-snug font-semibold text-[var(--ink-muted)]">
               {checkpoint.title} ·{' '}
@@ -71,7 +73,7 @@ export const NodePreviewPopup: React.FC<NodePreviewPopupProps> = ({
             onClick={onOpenFullLogs}
             className="larch-flow-btn mt-auto flex min-h-[44px] w-full items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-bold text-[var(--ink-primary)]"
           >
-            Open Full Logs
+            {copy.viewFullLogsBtn}
           </button>
         </article>
 
@@ -79,21 +81,21 @@ export const NodePreviewPopup: React.FC<NodePreviewPopupProps> = ({
         <article className="flex min-h-[212px] flex-col rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3.5">
           <div className="flex flex-1 flex-col">
             <span className="text-[11px] font-bold uppercase tracking-[0.04em] text-[var(--ink-muted)]">
-              So far
+              {copy.myJourneyTitle}
             </span>
             <h3 className="mt-0.5 font-display text-[16px] font-bold text-[var(--ink-primary)]">
-              My Journey
+              {copy.myJourneyTitle}
             </h3>
 
             <div className="my-auto py-2">
               <p className="num-tabular font-display text-[30px] leading-none font-extrabold tracking-[-0.03em] text-[var(--brand-primary)]">
                 {totalCheckpoints}
               </p>
-              <p className="mt-1 text-[12px] font-bold text-[var(--ink-primary)]">
-                Checkpoints
+              <p className="mt-1 text-[12px] font-bold text-[var(--ink-primary)] capitalize">
+                {copy.checkpointsLabel}
               </p>
               <p className="num-tabular mt-1.5 text-[12px] font-semibold text-[var(--ink-muted)]">
-                {weeklyDone}/{profile.weeklyRhythm} this week
+                {weeklyDone}/{profile.weeklyRhythm} {copy.thisWeekLabel}
               </p>
               {profile.activeEventPrep && daysOut !== null && (
                 <p
@@ -115,7 +117,7 @@ export const NodePreviewPopup: React.FC<NodePreviewPopupProps> = ({
             onClick={onExploreJourney}
             className="larch-flow-btn mt-auto flex min-h-[44px] w-full items-center justify-center rounded-full bg-[var(--brand-primary)] px-2.5 text-[12px] font-bold text-[var(--brand-primary-ink)]"
           >
-            Explore Journey
+            {copy.exploreJourneyBtn}
           </button>
         </article>
       </div>

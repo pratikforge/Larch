@@ -5,7 +5,7 @@ import type {
   UserProfile,
   VoiceAgentTurn,
 } from '../../contracts/types';
-import { getLanguageOption, normalizeLanguageCode } from '../../lib/i18n';
+import { getCopy, getLanguageOption, normalizeLanguageCode } from '../../lib/i18n';
 import { converseWithVoiceAgent } from '../../lib/sarvamClient';
 import { ModalShell } from '../common/ModalShell';
 
@@ -41,6 +41,7 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
   onClose,
 }) => {
   const activeLang = normalizeLanguageCode(profile.voiceLanguage);
+  const copy = getCopy(activeLang);
   const langLabel = resolveLanguageLabel(activeLang);
 
   const [turns, setTurns] = useState<TurnEntry[]>([]);
@@ -223,8 +224,8 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
 
   return (
     <ModalShell
-      title="Larch Voice Partner"
-      subtitle={`1-to-1 gym check-in · ${langLabel}`}
+      title={copy.voicePartnerBtn}
+      subtitle={`${copy.voicePartnerShort} · ${langLabel}`}
       onClose={onClose}
       variant="sheet"
     >
@@ -245,17 +246,17 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
             {phase === 'recording' ? (
               <>
                 <Square size={16} />
-                <span>Stop &amp; Send Voice Note</span>
+                <span>{copy.stopRecordingBtn}</span>
               </>
             ) : phase === 'thinking' ? (
               <>
                 <Loader2 size={16} className="animate-spin" />
-                <span>Partner is replying...</span>
+                <span>{copy.savingBtn}</span>
               </>
             ) : (
               <>
                 <Mic size={17} />
-                <span>Speak to Your Partner</span>
+                <span>{copy.voicePartnerShort}</span>
               </>
             )}
           </button>
@@ -347,21 +348,22 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
             onChange={(e) => setDraft(e.target.value)}
             maxLength={180}
             disabled={phase === 'thinking' || phase === 'recording'}
-            placeholder="Type a quick gym reflection..."
-            aria-label="Message Larch Voice Partner"
+            placeholder={copy.askPartnerPlaceholder}
+            aria-label={copy.askPartnerPlaceholder}
             className="min-h-[44px] flex-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
           />
           <button
             type="submit"
             disabled={!draft.trim() || phase === 'thinking' || phase === 'recording'}
-            aria-label="Send message to voice partner"
-            className="larch-flow-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+            aria-label={copy.sendBtn}
+            className="larch-flow-btn flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-bold"
             style={{
               backgroundColor: 'var(--brand-primary)',
               color: 'var(--brand-primary-ink)',
             }}
           >
-            <Send size={16} />
+            <Send size={15} />
+            <span>{copy.sendBtn}</span>
           </button>
         </form>
       </div>

@@ -16,8 +16,8 @@ import {
   UserPlus,
   Wand2,
 } from 'lucide-react';
-import { HONEST_SELF_LOG_NOTE, PRIVACY_VAULT_NOTE } from '../../config/brand';
 import type {
+  CoworkPlannedSession,
   ExerciseBlock,
   ImportSplitResponse,
   MuscleGroup,
@@ -27,7 +27,7 @@ import type {
   UserProfile,
   WorkoutCheckpoint,
 } from '../../contracts/types';
-import { normalizeLanguageCode } from '../../lib/i18n';
+import { getCopy, normalizeLanguageCode } from '../../lib/i18n';
 import { triggerHaptic } from '../../lib/nativeBridge';
 import { validateMagicBytes } from '../../lib/sanitizer';
 import {
@@ -46,6 +46,8 @@ export interface LogTabProps {
   checkpoints: WorkoutCheckpoint[];
   onFinishCheckpoint: (cp: WorkoutCheckpoint, photoFile?: File | null) => Promise<void>;
   onOpenVoicePartner?: () => void;
+  pendingCoworkSession?: CoworkPlannedSession | null;
+  onConsumeCoworkSession?: () => void;
 }
 
 const SAMPLE_SPOKEN_REFLECTION =
@@ -154,17 +156,68 @@ async function compressImageIfNeeded(file: File, maxBytes = 3_500_000): Promise<
   });
 }
 
+let persistedLogDraft: {
+  profileId: string;
+  title: string;
+  exercises: ExerciseBlock[];
+} | null = null;
+
 export const LogTab: React.FC<LogTabProps> = ({
   profile,
   checkpoints,
   onFinishCheckpoint,
   onOpenVoicePartner,
+  pendingCoworkSession,
+  onConsumeCoworkSession,
 }) => {
   const activeLanguage = normalizeLanguageCode(profile.voiceLanguage);
+  const copy = getCopy(activeLanguage);
   const defaultTitle = profile.activeEventPrep ? 'HYROX Strength' : 'Upper Push';
-  const [title, setTitle] = useState(defaultTitle);
+  const [title, setTitle] = useState(() =>
+    persistedLogDraft && persistedLogDraft.profileId === profile.id
+      ? persistedLogDraft.title
+      : defaultTitle,
+  );
   const [tagEventPrep, setTagEventPrep] = useState(Boolean(profile.activeEventPrep));
-  const [exercises, setExercises] = useState<ExerciseBlock[]>(() => createDefaultExercises());
+  const [exercises, setExercises] = useState<ExerciseBlock[]>(() =>
+    persistedLogDraft && persistedLogDraft.profileId === profile.id
+      ? persistedLogDraft.exercises
+      : createDefaultExercises(),
+  );
+  const lastConsumedCoworkRef = useRef<CoworkPlannedSession | null>(null);
+
+  useEffect(() => {
+    persistedLogDraft = { profileId: profile.id, title, exercises };
+  }, [profile.id, title, exercises]);
+
+  useEffect(() => {
+    if (!pendingCoworkSession || lastConsumedCoworkRef.current === pendingCoworkSession) {
+      return;
+    }
+    lastConsumedCoworkRef.current = pendingCoworkSession;
+    const stamp = Date.now();
+    const mapped: ExerciseBlock[] = pendingCoworkSession.exercises.map((ex, idx) => {
+      const numericReps = Number.parseInt(ex.reps, 10);
+      const reps = Number.isFinite(numericReps) && numericReps > 0 ? numericReps : 10;
+      const setCount = Math.max(1, ex.sets || 1);
+      return {
+        id: `ex-cowork-${stamp}-${idx}`,
+        name: ex.name,
+        muscleGroups: ex.muscleGroups,
+        sets: Array.from({ length: setCount }, (_, sIdx) => ({
+          id: `s-cowork-${stamp}-${idx}-${sIdx}`,
+          setNumber: sIdx + 1,
+          kg: 20,
+          reps,
+          completed: false,
+          prevLabel: ex.reps,
+        })),
+      };
+    });
+    setTitle(pendingCoworkSession.focus);
+    setExercises(mapped);
+    onConsumeCoworkSession?.();
+  }, [pendingCoworkSession, onConsumeCoworkSession]);
 
   // Readiness Check (Sarvam Prism)
   const [readinessOpen, setReadinessOpen] = useState(false);
@@ -622,6 +675,7 @@ export const LogTab: React.FC<LogTabProps> = ({
       };
 
       await onFinishCheckpoint(cp, photoFile);
+      persistedLogDraft = null;
     } finally {
       setFinishing(false);
     }
@@ -655,10 +709,10 @@ export const LogTab: React.FC<LogTabProps> = ({
       <header className="flex flex-col gap-3">
         <div>
           <h1 className="font-display text-[24px] leading-tight font-bold tracking-[-0.025em] text-[var(--ink-primary)]">
-            Today&apos;s Checkpoint
+            {copy.logTitle}
           </h1>
           <p className="mt-0.5 text-[12px] font-semibold text-[var(--ink-muted)]">
-            No timers, no rush. Log at your own pace.
+            {copy.logSubtitle}
           </p>
         </div>
 
@@ -667,23 +721,23 @@ export const LogTab: React.FC<LogTabProps> = ({
             <button
               type="button"
               onClick={onOpenVoicePartner}
-              aria-label="Voice Partner Check-in"
-              className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
+              aria-label={copy.voicePartnerBtn}
+              className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2.5 py-2 text-center text-[12px] leading-tight font-bold text-[var(--ink-primary)]"
             >
               <MessageSquareText size={15} className="shrink-0 text-[var(--brand-primary)]" />
-              <span className="truncate">Voice Partner</span>
+              <span className="min-w-0 break-words">{copy.voicePartnerShort}</span>
             </button>
           )}
           <button
             type="button"
             onClick={() => setReadinessOpen((prev) => !prev)}
             aria-expanded={readinessOpen}
-            className={`larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-[12px] font-bold text-[var(--brand-primary)] ${
+            className={`larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2.5 py-2 text-center text-[12px] leading-tight font-bold text-[var(--brand-primary)] ${
               onOpenVoicePartner ? '' : 'col-span-2'
             }`}
           >
             <Activity size={15} className="shrink-0" />
-            <span className="truncate">Readiness Check</span>
+            <span className="min-w-0 break-words">{copy.readinessCheckBtn}</span>
           </button>
         </div>
 
@@ -785,14 +839,14 @@ export const LogTab: React.FC<LogTabProps> = ({
         className="flex flex-col gap-3 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
         style={{ boxShadow: 'var(--shadow-card)' }}
       >
-        <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 className="font-display text-[16px] font-bold text-[var(--ink-primary)]">
-              Hands-Free Voice Log
+        <div className="flex flex-col gap-2">
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="font-display text-[16px] leading-snug font-bold text-[var(--ink-primary)]">
+              {copy.handsFreeVoiceLog}
             </h2>
-            <p className="text-[12px] font-semibold text-[var(--ink-muted)]">
-              Speak naturally in {profile.voiceLanguage || 'en-IN'} or Hinglish
-            </p>
+            <span className="shrink-0 text-[12px] font-semibold text-[var(--ink-muted)]">
+              {activeLanguage}
+            </span>
           </div>
           <button
             type="button"
@@ -800,10 +854,10 @@ export const LogTab: React.FC<LogTabProps> = ({
               setSplitError(null);
               setSplitModalOpen(true);
             }}
-            className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
+            className="larch-flow-btn flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-[12px] leading-tight font-bold text-[var(--ink-primary)]"
           >
-            <FileSpreadsheet size={15} />
-            <span>Import Trainer Sheet</span>
+            <FileSpreadsheet size={15} className="shrink-0" />
+            <span className="break-words">{copy.importTrainerSheetBtn}</span>
           </button>
         </div>
 
@@ -821,17 +875,17 @@ export const LogTab: React.FC<LogTabProps> = ({
           {voicePhase === 'recording' ? (
             <>
               <Square size={16} />
-              <span>Stop &amp; Parse</span>
+              <span>{copy.stopRecordingBtn}</span>
             </>
           ) : voicePhase === 'transcribing' || voicePhase === 'parsing' ? (
             <>
               <Loader2 size={16} className="animate-spin" />
-              <span>{voicePhase === 'transcribing' ? 'Transcribing...' : 'Structuring sets...'}</span>
+              <span>{copy.savingBtn}</span>
             </>
           ) : (
             <>
               <Mic size={17} />
-              <span>Speak Your Sets</span>
+              <span>{copy.speakYourSetsBtn}</span>
             </>
           )}
         </button>
@@ -839,7 +893,7 @@ export const LogTab: React.FC<LogTabProps> = ({
         {/* 1-Click Judge Demo Chips */}
         <div className="flex flex-col gap-1.5">
           <span className="text-[11px] font-bold tracking-wide text-[var(--ink-muted)] uppercase">
-            Quick Demo Voice Samples
+            {copy.quickDemoSamples}
           </span>
           <div className="flex flex-wrap gap-1.5">
             {SAMPLE_VOICE_CLIPS.map((clip) => (
@@ -876,10 +930,7 @@ export const LogTab: React.FC<LogTabProps> = ({
       <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5">
         <Lock size={15} className="shrink-0 text-[var(--ink-muted)]" />
         <p className="text-[12px] font-bold text-[var(--ink-primary)]">
-          {HONEST_SELF_LOG_NOTE}{' '}
-          <span className="font-semibold text-[var(--ink-muted)]">
-            Weights stay private by default.
-          </span>
+          {copy.privateWeightsNote}
         </p>
       </div>
 
@@ -996,7 +1047,7 @@ export const LogTab: React.FC<LogTabProps> = ({
             className="larch-flow-btn flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
           >
             <Plus size={16} />
-            <span>Add Exercise</span>
+            <span>{copy.addExerciseBtn}</span>
           </button>
 
           {showAddExercise && (
@@ -1024,10 +1075,10 @@ export const LogTab: React.FC<LogTabProps> = ({
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <p className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
-              Add Today&apos;s Progress Photo
+              {copy.postWorkoutReflection}
             </p>
             <p className="mt-0.5 text-[12px] font-semibold text-[var(--brand-primary)]">
-              {PRIVACY_VAULT_NOTE}
+              {copy.onDevicePhotosNote}
             </p>
           </div>
           <input
@@ -1122,7 +1173,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                 ) : (
                   <Wand2 size={14} />
                 )}
-                <span>Polish with Sarvam Dictate</span>
+                <span>{copy.cleanWithDictateBtn}</span>
               </button>
               <button
                 type="button"
@@ -1158,13 +1209,13 @@ export const LogTab: React.FC<LogTabProps> = ({
         }}
       >
         {finishing ? <Loader2 size={18} className="animate-spin" /> : <Check size={19} />}
-        <span>{finishing ? 'Saving Checkpoint...' : 'Finish Checkpoint'}</span>
+        <span>{finishing ? copy.savingBtn : copy.finishCheckpointBtn}</span>
       </button>
 
       {/* Document AI Trainer Split Importer Sheet */}
       {splitModalOpen && (
         <ModalShell
-          title="Import Trainer Sheet"
+          title={copy.importTrainerSheetBtn}
           subtitle="Powered by Sarvam Document AI (sarvam-vision-v1)"
           onClose={() => setSplitModalOpen(false)}
           variant="sheet"

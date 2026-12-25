@@ -1,13 +1,15 @@
 import React from 'react';
 import { Award, Flag, Lock, Share2, Sparkles, Users } from 'lucide-react';
-import { PRIVACY_VAULT_NOTE } from '../../config/brand';
-import type { LocalProgressPhoto, WorkoutCheckpoint } from '../../contracts/types';
+import type { LocalProgressPhoto, UserProfile, WorkoutCheckpoint } from '../../contracts/types';
+import { getCopy } from '../../lib/i18n';
 import { ModalShell } from '../common/ModalShell';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
 
 export interface DeepLogsViewProps {
   checkpoint: WorkoutCheckpoint;
   photo?: LocalProgressPhoto;
+  profile?: UserProfile;
+  languageCode?: string;
   onClose: () => void;
   onCreateStory: (checkpointId: string) => void;
   onShareToClub: (checkpointId: string) => void;
@@ -16,13 +18,17 @@ export interface DeepLogsViewProps {
 export const DeepLogsView: React.FC<DeepLogsViewProps> = ({
   checkpoint,
   photo,
+  profile,
+  languageCode,
   onClose,
   onCreateStory,
   onShareToClub,
 }) => {
+  const copy = getCopy(languageCode ?? profile?.voiceLanguage);
+
   return (
     <ModalShell
-      title={`Checkpoint #${checkpoint.checkpointNumber}`}
+      title={`${copy.myLogsTitle} · #${checkpoint.checkpointNumber}`}
       subtitle={`${checkpoint.dateISO} · ${checkpoint.title}`}
       onClose={onClose}
       variant="full"
@@ -105,7 +111,7 @@ export const DeepLogsView: React.FC<DeepLogsViewProps> = ({
             />
             <div className="flex items-center gap-2 px-3.5 py-2.5 text-[12px] font-semibold text-[var(--ink-muted)]">
               <Lock size={13} className="shrink-0 text-[var(--brand-primary)]" />
-              <span>{PRIVACY_VAULT_NOTE}</span>
+              <span>{copy.onDevicePhotosNote}</span>
             </div>
           </section>
         )}
@@ -172,7 +178,7 @@ export const DeepLogsView: React.FC<DeepLogsViewProps> = ({
             className="larch-flow-btn flex min-h-[48px] items-center justify-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
           >
             <Sparkles size={16} strokeWidth={2.2} />
-            Create 9:16 Story
+            {copy.createStoryBtn}
           </button>
 
           <button
@@ -181,7 +187,7 @@ export const DeepLogsView: React.FC<DeepLogsViewProps> = ({
             className="larch-flow-btn flex min-h-[48px] items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
           >
             <Share2 size={16} strokeWidth={2.2} />
-            Share to Club
+            {copy.shareToClubBtn}
           </button>
         </div>
       </div>

@@ -40,16 +40,17 @@ export interface SettingsDrawerProps {
 }
 
 const SARVAM_PRODUCTS_LIST: ReadonlyArray<{ name: string; role: string }> = [
-  { name: 'Saaras v3 (Speech-to-Text)', role: 'Hands-free workout logging in 10 Indian languages' },
+  { name: 'Sarvam 105B', role: 'Workout parsing, readiness check-in, and coaching' },
+  { name: 'Token Factory', role: 'Calm weekly and milestone Journey Wrap summaries' },
+  { name: 'Sarvam Prism', role: 'Pre-session readiness classification and pacing cues' },
+  { name: 'Saaras', role: 'Hands-free workout speech-to-text in 10 Indian languages' },
   { name: "Bulbul / Sarvam's latest TTS model", role: 'Warm multilingual milestone voice cheers' },
-  { name: 'Sarvam-M (LLM)', role: 'Workout parsing, readiness check-in, and coaching' },
-  { name: 'Sarvam Vision', role: 'Training split photo and PDF extraction' },
-  { name: 'Mayura / Sarvam-Translate', role: '1-tap Club post translation across 11 languages' },
-  { name: 'Sarvam Dictation', role: 'Spoken workout reflection cleanup' },
-  { name: 'Sarvam Journey Wrap', role: 'Calm weekly and milestone summary cards' },
-  { name: 'Sarvam Voice Agents', role: 'Conversational Voice Partner check-ins' },
-  { name: 'Sarvam Content Studio', role: 'Milestone audio dubbing and multilingual voices' },
-  { name: 'Sarvam Indic Language Stack', role: 'Unified English + 10 Indian languages across UI & audio' },
+  { name: 'Dictate', role: 'Spoken post-workout reflection cleanup' },
+  { name: 'Mayura / Sarvam Translate', role: '1-tap Club post translation across 11 languages' },
+  { name: 'Document AI', role: 'Training split photo and PDF extraction' },
+  { name: 'Voice Agents', role: 'Conversational 1-to-1 Voice Partner check-ins' },
+  { name: 'Content Studio', role: 'Milestone audio dubbing and multilingual voices' },
+  { name: 'Cowork', role: 'Autonomous multi-day workout planning handed into Log' },
 ];
 
 const THEME_ORDER: SeasonThemeId[] = [
@@ -120,7 +121,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
   return (
     <ModalShell
-      title="Settings & Themes"
+      title={copy.settingsTitle}
       subtitle={`OTA themes.json · v${manifest.schemaVersion}`}
       onClose={onClose}
       variant="sheet"
@@ -131,7 +132,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           <div className="flex items-center gap-2">
             <Palette size={17} className="text-[var(--brand-primary)]" />
             <h3 className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
-              Seasonal &amp; Festive Themes
+              {copy.seasonalThemesTitle}
             </h3>
           </div>
           <p className="mt-0.5 text-[12px] font-medium text-[var(--ink-muted)]">
@@ -196,7 +197,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           <div className="flex items-center gap-2">
             <Globe size={17} className="text-[var(--brand-primary)]" />
             <h3 className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
-              Language (10 Indian Languages + English)
+              {copy.languageLabel} (10 + EN)
             </h3>
           </div>
           <p className="mt-0.5 text-[12px] font-medium text-[var(--ink-muted)]">
@@ -235,7 +236,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
         {/* Profile & Preferences */}
         <section className="flex flex-col gap-2.5">
           <h3 className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
-            Profile &amp; Partner Controls
+            {copy.profileControlsTitle}
           </h3>
 
           <button
@@ -286,7 +287,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           >
             <span className="flex items-center gap-2.5">
               <Volume2 size={17} className="text-[var(--brand-primary)]" />
-              {testingCheer ? 'Playing Voice Cheer...' : 'Test Voice Cheer'}
+              {testingCheer ? copy.savingBtn : copy.testVoiceCheerBtn}
             </span>
           </button>
 
@@ -297,7 +298,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           >
             <span className="flex items-center gap-2.5">
               <RotateCcw size={17} className="text-[var(--ink-muted)]" />
-              Replay Stage 1 Onboarding
+              {copy.replayOnboardingBtn}
             </span>
           </button>
         </section>
@@ -307,11 +308,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           <div className="flex items-center gap-2">
             <HardDrive size={16} className="text-[var(--brand-primary)]" />
             <h3 className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
-              On-Device Vault &amp; Backup
+              {copy.localVaultTitle}
             </h3>
           </div>
           <p className="num-tabular mt-1 text-[13px] font-semibold text-[var(--ink-muted)]">
-            {vaultStats.count} photos · {vaultStats.mbLabel} stored strictly on this device
+            {vaultStats.count} photos · {vaultStats.mbLabel} · {copy.onDevicePhotosNote}
           </p>
 
           <div className="mt-3 flex flex-col gap-2">
@@ -321,7 +322,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               className="larch-flow-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
             >
               <Download size={15} strokeWidth={2.2} />
-              Export My Logs (JSON)
+              {copy.exportLogsBtn}
             </button>
             {exportStatus && (
               <p aria-live="polite" className="text-center text-[12px] font-semibold text-[var(--ink-muted)]">
@@ -415,12 +416,12 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           </div>
         </section>
 
-        {/* 10 Sarvam AI Products powering Larch */}
+        {/* 11 Sarvam AI Products powering Larch */}
         <section className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4">
           <div className="flex items-center gap-2">
             <Sparkles size={16} className="text-[var(--brand-primary)]" />
             <h3 className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
-              Powered by 10 Sarvam AI Products
+              {copy.poweredBySarvamTitle}
             </h3>
           </div>
           <ul className="mt-2.5 flex flex-col gap-1.5">
