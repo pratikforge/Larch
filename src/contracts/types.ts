@@ -1,0 +1,261 @@
+export type SeasonThemeId = 'winter_christmas' | 'spring' | 'summer' | 'autumn' | 'festive';
+export type TabId = 'you' | 'log' | 'club';
+export type ReadinessDecision = 'push' | 'steady' | 'go_easy';
+export type ClubVisibility = 'friends' | 'public';
+export type MilestoneType = 'checkpoint' | 'pr' | 'event_prep';
+
+export type MuscleGroup =
+  | 'chest'
+  | 'back'
+  | 'shoulders'
+  | 'biceps'
+  | 'triceps'
+  | 'quads'
+  | 'hamstrings'
+  | 'glutes'
+  | 'calves'
+  | 'core';
+
+export const ALL_MUSCLE_GROUPS: readonly MuscleGroup[] = [
+  'chest',
+  'back',
+  'shoulders',
+  'biceps',
+  'triceps',
+  'quads',
+  'hamstrings',
+  'glutes',
+  'calves',
+  'core',
+] as const;
+
+export type MuscleIntensityMap = Record<MuscleGroup, 0 | 1 | 2 | 3>;
+
+export interface ThemeTokens {
+  '--bg-canvas': string;
+  '--bg-surface': string;
+  '--bg-surface-alt': string;
+  '--border-subtle': string;
+  '--ink-primary': string;
+  '--ink-muted': string;
+  '--brand-primary': string;
+  '--brand-primary-ink': string;
+  '--brand-primary-soft': string;
+  '--brand-accent': string;
+  '--brand-accent-ink': string;
+  '--brand-accent-soft': string;
+  '--hold-wave-bg': string;
+  '--path-track': string;
+  '--cta-disabled-bg': string;
+  '--cta-disabled-ink': string;
+  '--desktop-backdrop': string;
+}
+
+export interface OtaThemeDefinition {
+  id: SeasonThemeId;
+  label: string;
+  season: string;
+  terrainMotif: string;
+  tokens: ThemeTokens;
+}
+
+export interface OtaThemeManifest {
+  schemaVersion: string;
+  defaultThemeId: SeasonThemeId;
+  themes: Record<SeasonThemeId, OtaThemeDefinition>;
+}
+
+export interface EventPrepJourney {
+  id: string;
+  name: string;
+  targetDateISO: string;
+  completedSessions: number;
+  targetSessions: number;
+}
+
+export interface UserProfile {
+  id: string;
+  name: string;
+  weeklyRhythm: 2 | 3 | 4 | 5;
+  stage1Completed: boolean;
+  stage2Completed: boolean;
+  preferredSplit?: string;
+  voiceLanguage: string;
+  activeEventPrep?: EventPrepJourney;
+  inviteCode: string;
+  activeThemeId: SeasonThemeId;
+  isDemoMode: boolean;
+}
+
+export interface SetEntry {
+  id: string;
+  setNumber: number;
+  kg: number;
+  reps: number;
+  completed: boolean;
+  prevLabel?: string;
+}
+
+export interface ExerciseBlock {
+  id: string;
+  name: string;
+  muscleGroups: MuscleGroup[];
+  sets: SetEntry[];
+}
+
+export interface WorkoutCheckpoint {
+  id: string;
+  checkpointNumber: number;
+  dateISO: string;
+  title: string;
+  exercises: ExerciseBlock[];
+  muscleIntensity: MuscleIntensityMap;
+  relativeMilestone: string;
+  prHighlight?: string;
+  partnerTag?: string;
+  eventPrepId?: string;
+  eventPrepLabel?: string;
+  localPhotoId?: string;
+  humanNote?: string;
+  sharedVisibility?: 'private' | ClubVisibility;
+  createdAt: number;
+}
+
+export interface LocalProgressPhoto {
+  id: string;
+  checkpointId?: string;
+  dateISO: string;
+  dataUrl: string;
+  caption: string;
+  byteSize: number;
+  createdAt: number;
+}
+
+export interface ClubComment {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: number;
+}
+
+export interface ClubPost {
+  id: string;
+  authorName: string;
+  authorInitials: string;
+  createdAt: number;
+  visibility: ClubVisibility;
+  selfLogged: true;
+  title: string;
+  checkpointNumber: number;
+  muscleIntensity: MuscleIntensityMap;
+  relativeMilestone: string;
+  shownPrNumber?: string;
+  partnerTag?: string;
+  eventPrepStamp?: string;
+  humanNote: string;
+  respectCount: number;
+  respectedByMe: boolean;
+  respectFriends: string[];
+  comments: ClubComment[];
+}
+
+export interface MutualFriend {
+  id: string;
+  name: string;
+  initials: string;
+  inviteCode: string;
+  status: 'accepted' | 'pending_incoming';
+  monthlyCheckpoints: number;
+  allCheckpoints: number;
+  weeklyDone: number;
+  weeklyTarget: number;
+  eventPrepLabel?: string;
+}
+
+export interface ReadinessRequest {
+  energy: 'low' | 'medium' | 'high';
+  soreness: 'fresh' | 'mild' | 'sore';
+  sleep: 'short' | 'good';
+  sessionsThisWeek: number;
+}
+
+export interface ReadinessResponse {
+  decision: ReadinessDecision;
+  confidence: number;
+  partnerNote: string;
+  latencyMs: number;
+  cached: boolean;
+  fallbackUsed: boolean;
+}
+
+export interface TranscribeResponse {
+  transcript: string;
+  detectedLanguage: string;
+  latencyMs: number;
+  cached: boolean;
+  fallbackUsed: boolean;
+}
+
+export interface ParsedExerciseDraft {
+  name: string;
+  muscleGroups: MuscleGroup[];
+  sets: Array<{ kg: number; reps: number }>;
+}
+
+export interface ParseWorkoutResponse {
+  exercises: ParsedExerciseDraft[];
+  relativeMilestoneHint: string;
+  latencyMs: number;
+  cached: boolean;
+  fallbackUsed: boolean;
+}
+
+export interface ImportedSplitDay {
+  dayLabel: string;
+  exercises: Array<{
+    name: string;
+    targetSets: number;
+    targetReps: string;
+    muscleGroups: MuscleGroup[];
+  }>;
+}
+
+export interface ImportSplitResponse {
+  splitTitle: string;
+  days: ImportedSplitDay[];
+  latencyMs: number;
+  cached: boolean;
+  fallbackUsed: boolean;
+}
+
+export interface CheerRequest {
+  userName: string;
+  checkpointCount: number;
+  milestoneType: MilestoneType;
+  eventName?: string;
+  languageCode: string;
+}
+
+export interface CheerResponse {
+  audioBase64: string;
+  mimeType: string;
+  captionText: string;
+  latencyMs: number;
+  cached: boolean;
+  fallbackUsed: boolean;
+}
+
+export type OverlayState =
+  | null
+  | { type: 'node_preview'; checkpointId: string }
+  | { type: 'deep_logs'; checkpointId: string }
+  | { type: 'deep_journey' }
+  | { type: 'stage2_onboarding' }
+  | { type: 'stage2_loader' }
+  | { type: 'settings_theme' }
+  | { type: 'readiness_check' }
+  | { type: 'import_split' }
+  | { type: 'finish_celebration'; checkpointId: string }
+  | { type: 'story_studio'; checkpointId: string }
+  | { type: 'share_to_club'; checkpointId: string }
+  | { type: 'invite_friend' };
