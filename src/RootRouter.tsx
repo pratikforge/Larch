@@ -1,0 +1,108 @@
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+
+interface AppRouteProps {
+  autoSeedDemo?: boolean;
+  embed?: boolean;
+}
+
+const LazyLandingPage = lazy(() =>
+  import('./components/landing/LandingPage').then((m) => ({ default: m.LandingPage })),
+);
+
+const LazyApp = lazy(
+  () => import('./App') as Promise<{ default: React.ComponentType<AppRouteProps> }>,
+);
+
+interface LocationState {
+  pathname: string;
+  search: string;
+}
+
+function readLocation(): LocationState {
+  if (typeof window === 'undefined') {
+    return { pathname: '/', search: '' };
+  }
+  return {
+    pathname: window.location.pathname || '/',
+    search: window.location.search || '',
+  };
+}
+
+function normalizePath(pathname: string): string {
+  if (pathname.length > 1 && pathname.endsWith('/')) {
+    return pathname.slice(0, -1);
+  }
+  return pathname;
+}
+
+const RouteFallback: React.FC = () => (
+  <div className="flex min-h-dvh w-full items-center justify-center bg-[#FAF9F7] px-4">
+    <div className="rounded-2xl border border-[#E3DFD8] bg-white px-5 py-3 text-[13.5px] font-bold text-[#1A1918] shadow-[var(--shadow-card)]">
+      Loading Larch...
+    </div>
+  </div>
+);
+
+export const RootRouter: React.FC = () => {
+  const isNative = Capacitor.isNativePlatform();
+  const [location, setLocation] = useState<LocationState>(readLocation);
+
+  useEffect(() => {
+    if (isNative || typeof window === 'undefined') return;
+    const handlePopState = () => {
+      setLocation(readLocation());
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [isNative]);
+
+  const navigate = useCallback((nextPath: string) => {
+    if (typeof window === 'undefined') return;
+    const targetUrl = new URL(nextPath, window.location.origin);
+    window.history.pushState({}, '', `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`);
+    setLocation({
+      pathname: targetUrl.pathname,
+      search: targetUrl.search,
+    });
+    if (!targetUrl.hash) {
+      window.scrollTo(0, 0);
+    }
+  }, []);
+
+  if (isNative) {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LazyApp />
+      </Suspense>
+    );
+  }
+
+  const normalized = normalizePath(location.pathname);
+  const searchParams = new URLSearchParams(location.search);
+  const isEmbed = searchParams.get('embed') === '1';
+
+  if (normalized === '/demo') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LazyApp autoSeedDemo embed={isEmbed} />
+      </Suspense>
+    );
+  }
+
+  if (normalized === '/app' || normalized === '/onboarding') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LazyApp />
+      </Suspense>
+    );
+  }
+
+  return (
+    <Suspense fallback={<RouteFallback />}>
+      <LazyLandingPage onNavigate={navigate} />
+    </Suspense>
+  );
+};
+
+export default RootRouter;
