@@ -1,5 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, Cpu, X } from 'lucide-react';
 import type {
+  CatalogExercise,
   ClubPost,
   CoworkPlannedSession,
   LocalProgressPhoto,
@@ -11,24 +13,30 @@ import type {
   TabId,
   UserProfile,
   WorkoutCheckpoint,
+  WorkoutRoutine,
 } from './contracts/types';
 import { BottomNav } from './components/common/BottomNav';
 import { DesktopJudgeRail } from './components/common/DesktopJudgeRail';
+import { SeasonalAtmosphere } from './components/common/SeasonalAtmosphere';
 import { Stage1Onboarding } from './components/onboarding/Stage1Onboarding';
 import { YouPathTab } from './components/you/YouPathTab';
 import { createClubRepository } from './lib/clubRepository';
 import {
+  bulkImportCheckpoints,
   compressImageFileToDataUrl,
   deleteLocalPhotos,
   larchDb,
   loadAppState,
   resetLocalDatabase,
   saveCheckpoint,
+  saveCustomExercise,
   saveLocalPhoto,
+  saveRoutines,
   saveUserProfile,
   seedDemoWorkspace,
 } from './lib/db';
 import { normalizeLanguageCode } from './lib/i18n';
+import { STARTER_PLAN_BUNDLES } from './lib/proLifter';
 import { fetchPartnerCheer } from './lib/sarvamClient';
 import { createDemoProfile, createFreshProfile, SEED_DEMO_CHECKPOINTS } from './lib/seedData';
 import {
@@ -38,8 +46,19 @@ import {
   loadOtaThemeManifest,
 } from './lib/themeEngine';
 
+export interface AppProps {
+  autoSeedDemo?: boolean;
+  embed?: boolean;
+}
+
+const PlanTab = lazy(() =>
+  import('./components/plan/PlanTab').then((m) => ({ default: m.PlanTab })),
+);
 const LogTab = lazy(() =>
   import('./components/log/LogTab').then((m) => ({ default: m.LogTab })),
+);
+const StatsTab = lazy(() =>
+  import('./components/stats/StatsTab').then((m) => ({ default: m.StatsTab })),
 );
 const ClubTab = lazy(() =>
   import('./components/club/ClubTab').then((m) => ({ default: m.ClubTab })),
@@ -121,12 +140,10 @@ function renderDemoVaultCardDataUrl(opts: {
       ctx.fillStyle = opts.bgColor;
       ctx.fillRect(0, 0, width, height);
 
-      // Subtle warm Swiss architectural frame
       ctx.strokeStyle = 'rgba(26, 25, 24, 0.08)';
       ctx.lineWidth = 2;
       ctx.strokeRect(36, 36, width - 72, height - 72);
 
-      // Larch conifer silhouette
       ctx.save();
       ctx.translate(width / 2, height * 0.45);
       ctx.scale(opts.treeScale, opts.treeScale);
@@ -156,23 +173,19 @@ function renderDemoVaultCardDataUrl(opts: {
       ctx.stroke();
       ctx.restore();
 
-      // Top badge
       ctx.fillStyle = '#5F5C58';
       ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('LARCH VISUAL VAULT', width / 2, 102);
 
-      // Primary title
       ctx.fillStyle = '#1A1918';
       ctx.font = '800 38px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.fillText(opts.title, width / 2, 706);
 
-      // Subtitle + date
       ctx.fillStyle = '#5F5C58';
       ctx.font = '600 24px "Nunito", system-ui, sans-serif';
       ctx.fillText(`${opts.subtitle} · ${opts.dateISO}`, width / 2, 752);
 
-      // Bottom privacy watermark
       ctx.fillStyle = opts.accentColor;
       ctx.font = '700 20px "Plus Jakarta Sans", system-ui, sans-serif';
       ctx.fillText('On-Device Demo Preview · Never Uploaded', width / 2, 826);
@@ -189,7 +202,7 @@ function renderDemoVaultCardDataUrl(opts: {
 
 const OverlayFallback: React.FC = () => (
   <div
-    className="absolute inset-0 z-50 flex items-center justify-center"
+    className="fixed inset-0 z-50 flex items-center justify-center"
     style={{ backgroundColor: 'rgba(26, 25, 24, 0.24)' }}
   >
     <div className="rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-5 py-3 text-[13px] font-bold text-[var(--ink-primary)]">
@@ -198,7 +211,7 @@ const OverlayFallback: React.FC = () => (
   </div>
 );
 
-export function App() {
+export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
   const clubRepo = useMemo(() => createClubRepository(), []);
   const cheerAudioRef = useRef<HTMLAudioElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -209,6 +222,8 @@ export function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [checkpoints, setCheckpoints] = useState<WorkoutCheckpoint[]>([]);
   const [photos, setPhotos] = useState<LocalProgressPhoto[]>([]);
+  const [routines, setRoutines] = useState<WorkoutRoutine[]>([...STARTER_PLAN_BUNDLES[0].routines]);
+  const [customExercises, setCustomExercises] = useState<CatalogExercise[]>([]);
   const [posts, setPosts] = useState<ClubPost[]>([]);
   const [friends, setFriends] = useState<MutualFriend[]>([]);
   const [clubSource, setClubSource] = useState<'supabase' | 'local_fallback'>('local_fallback');
@@ -218,6 +233,8 @@ export function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [onboardingLang, setOnboardingLang] = useState<SupportedLanguageCode>('en-IN');
   const [pendingCoworkSession, setPendingCoworkSession] = useState<CoworkPlannedSession | null>(null);
+  const [pendingRoutine, setPendingRoutine] = useState<WorkoutRoutine | null>(null);
+  const [stackDrawerOpen, setStackDrawerOpen] = useState(false);
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current !== null) {
@@ -262,12 +279,26 @@ export function App() {
       if (!active) return;
 
       setManifest(loadedManifest);
+
       if (!userActedRef.current) {
-        setProfile(appState.profile);
-        setCheckpoints(appState.checkpoints);
-        setPhotos(appState.photos);
-        const themeId = appState.profile?.activeThemeId ?? loadedManifest.defaultThemeId;
-        applyThemeTokens(themeId, loadedManifest);
+        if (!appState.profile && autoSeedDemo) {
+          const seeded = await seedDemoWorkspace();
+          if (!active) return;
+          setProfile(seeded.profile);
+          setCheckpoints(seeded.checkpoints);
+          setRoutines(seeded.routines);
+          setPhotos(appState.photos);
+          setCustomExercises(appState.customExercises);
+          applyThemeTokens(seeded.profile.activeThemeId, loadedManifest);
+        } else {
+          setProfile(appState.profile);
+          setCheckpoints(appState.checkpoints);
+          setPhotos(appState.photos);
+          setRoutines(appState.routines);
+          setCustomExercises(appState.customExercises);
+          const themeId = appState.profile?.activeThemeId ?? loadedManifest.defaultThemeId;
+          applyThemeTokens(themeId, loadedManifest);
+        }
       }
 
       await refreshClubData();
@@ -288,9 +319,10 @@ export function App() {
         cheerAudioRef.current = null;
       }
     };
-  }, [refreshClubData]);
+  }, [autoSeedDemo, refreshClubData]);
 
   const activeThemeId: SeasonThemeId = profile?.activeThemeId ?? manifest.defaultThemeId;
+  const atmosphereEnabled = profile?.seasonalAtmosphere !== false;
   const activeTheme = useMemo(
     () => getThemeById(activeThemeId, manifest),
     [activeThemeId, manifest],
@@ -299,6 +331,17 @@ export function App() {
   useEffect(() => {
     applyThemeTokens(activeThemeId, manifest);
   }, [activeThemeId, manifest]);
+
+  useEffect(() => {
+    if (!stackDrawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setStackDrawerOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [stackDrawerOpen]);
 
   const handleStage1Complete = useCallback(
     async (name: string, rhythm: 2 | 3 | 4 | 5) => {
@@ -331,8 +374,10 @@ export function App() {
   const handleLoadDemo = useCallback(async () => {
     userActedRef.current = true;
     const demoProfile = createDemoProfile();
+    const defaultRoutines = [...STARTER_PLAN_BUNDLES[0].routines];
     setProfile(demoProfile);
     setCheckpoints(SEED_DEMO_CHECKPOINTS);
+    setRoutines(defaultRoutines);
     setActiveTab('you');
     setOverlay(null);
     await seedDemoWorkspace();
@@ -348,6 +393,50 @@ export function App() {
       await saveUserProfile(updated);
     },
     [manifest, profile],
+  );
+
+  const handleUpdateProfilePrefs = useCallback(
+    async (updates: Partial<UserProfile>) => {
+      if (!profile) return;
+      const updated: UserProfile = { ...profile, ...updates };
+      setProfile(updated);
+      await saveUserProfile(updated);
+    },
+    [profile],
+  );
+
+  const handleUpdateRoutines = useCallback(
+    async (nextRoutines: WorkoutRoutine[]) => {
+      setRoutines(nextRoutines);
+      await saveRoutines(nextRoutines);
+      showToast('Training plan updated.');
+    },
+    [showToast],
+  );
+
+  const handleSaveCustomExercise = useCallback(
+    async (exercise: CatalogExercise) => {
+      const normalized: CatalogExercise = { ...exercise, isCustom: true };
+      await saveCustomExercise(normalized);
+      setCustomExercises((prev) => {
+        const filtered = prev.filter((item) => item.id !== normalized.id);
+        return [normalized, ...filtered];
+      });
+      showToast(`Saved "${normalized.n}" to your local catalog.`);
+    },
+    [showToast],
+  );
+
+  const handleImportCsvCheckpoints = useCallback(
+    async (imported: WorkoutCheckpoint[]) => {
+      if (imported.length === 0) return;
+      await bulkImportCheckpoints(imported);
+      setCheckpoints((prev) =>
+        [...prev, ...imported].sort((a, b) => a.checkpointNumber - b.checkpointNumber),
+      );
+      showToast(`Imported ${imported.length} checkpoints locally.`);
+    },
+    [showToast],
   );
 
   const handleSaveStage2 = useCallback(
@@ -378,9 +467,27 @@ export function App() {
 
       await saveCheckpoint(checkpointToSave);
       setCheckpoints((prev) => [...prev, checkpointToSave]);
+
+      if (profile && profile.planMode !== 'fixed_week' && routines.length > 0) {
+        const nextCursor = ((profile.rotationCursor ?? 0) + 1) % routines.length;
+        const updatedProfile: UserProfile = { ...profile, rotationCursor: nextCursor };
+        setProfile(updatedProfile);
+        await saveUserProfile(updatedProfile);
+      }
+
       setOverlay({ type: 'finish_celebration', checkpointId: checkpointToSave.id });
     },
-    [],
+    [profile, routines.length],
+  );
+
+  const handleStartRoutine = useCallback(
+    (routine: WorkoutRoutine) => {
+      setPendingRoutine(routine);
+      setOverlay(null);
+      setActiveTab('log');
+      showToast(`Loaded "${routine.name}" into Log.`);
+    },
+    [showToast],
   );
 
   const handlePublishToClub = useCallback(
@@ -519,6 +626,8 @@ export function App() {
     }
     setProfile(demoProfile);
     setCheckpoints(seeded.checkpoints);
+    setRoutines(seeded.routines);
+    setCustomExercises([]);
     setPhotos([]);
     setActiveTab('you');
     setOverlay(null);
@@ -591,9 +700,79 @@ export function App() {
     );
   }, [overlayCheckpoint, photos]);
 
+  const contentLaneMaxWidth = embed
+    ? 'max-w-full'
+    : activeTab === 'stats'
+      ? 'max-w-[960px]'
+      : 'max-w-[600px]';
+
+  // Build LogTab extra props safely so parallel branch updates remain strongly typed
+  const logTabProps = {
+    profile: profile!,
+    checkpoints,
+    onFinishCheckpoint: handleFinishCheckpoint,
+    onOpenVoicePartner: () => setOverlay({ type: 'voice_partner' }),
+    pendingCoworkSession,
+    onConsumeCoworkSession: () => setPendingCoworkSession(null),
+    pendingRoutine,
+    onConsumeRoutine: () => setPendingRoutine(null),
+    customExercises,
+    onSaveCustomExercise: handleSaveCustomExercise,
+  };
+
   return (
-    <div className="larch-viewport">
-      <div className="larch-shell">
+    <div
+      data-theme={activeThemeId}
+      data-atmosphere={atmosphereEnabled ? 'on' : 'off'}
+      className={`larch-viewport ${embed ? 'larch-viewport--embed' : ''}`}
+    >
+      <SeasonalAtmosphere themeId={activeThemeId} enabled={atmosphereEnabled} />
+
+      {/* Subtle Desktop Top-Left Back Link (Non-embed, visible on all tabs at xl:) */}
+      {!embed && profile?.stage1Completed && (
+        <a
+          href="/"
+          className="larch-flow-btn fixed top-4 left-5 z-40 hidden w-auto min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/92 px-3.5 text-[12.5px] font-bold whitespace-nowrap text-[var(--ink-primary)] shadow-[var(--shadow-card)] backdrop-blur-md xl:inline-flex"
+        >
+          <ArrowLeft size={14} strokeWidth={2.4} />
+          <span>Larch Home</span>
+        </a>
+      )}
+
+      {/* Subtle Desktop Top-Right Utility Button -> Sarvam Stack Slide-Over */}
+      {!embed && profile?.stage1Completed && (
+        <button
+          type="button"
+          onClick={() => setStackDrawerOpen(true)}
+          aria-label="Open Sarvam Stack live telemetry"
+          className="larch-flow-btn fixed top-4 right-5 z-40 hidden w-auto min-h-[40px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/92 px-3.5 text-[12.5px] font-bold whitespace-nowrap text-[var(--brand-primary)] shadow-[var(--shadow-card)] backdrop-blur-md xl:inline-flex"
+        >
+          <Cpu size={14} strokeWidth={2.3} />
+          <span>Sarvam Stack (11/11)</span>
+        </button>
+      )}
+
+      <div className={`larch-shell ${embed ? 'larch-shell--embed' : ''}`}>
+        {!embed && profile?.stage1Completed && (
+          <div className="mx-auto hidden w-full max-w-[960px] items-center justify-between px-5 pt-4 lg:flex xl:hidden">
+            <a
+              href="/"
+              className="larch-flow-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/92 px-3.5 text-[12.5px] font-bold text-[var(--ink-primary)] shadow-[var(--shadow-card)]"
+            >
+              <ArrowLeft size={14} strokeWidth={2.4} />
+              <span>Larch Home</span>
+            </a>
+            <button
+              type="button"
+              onClick={() => setStackDrawerOpen(true)}
+              aria-label="Open Sarvam Stack live telemetry"
+              className="larch-flow-btn inline-flex min-h-[38px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/92 px-3.5 text-[12.5px] font-bold text-[var(--brand-primary)] shadow-[var(--shadow-card)]"
+            >
+              <Cpu size={14} strokeWidth={2.3} />
+              <span>Sarvam Stack (11/11)</span>
+            </button>
+          </div>
+        )}
         {!hydrated ? (
           <div className="flex flex-1 items-center justify-center p-6">
             <p className="font-display text-[15px] font-bold text-[var(--ink-muted)]">
@@ -601,67 +780,96 @@ export function App() {
             </p>
           </div>
         ) : !profile || !profile.stage1Completed ? (
-          <Stage1Onboarding
-            languageCode={activeLanguage}
-            onSelectLanguage={handleSelectLanguage}
-            onComplete={handleStage1Complete}
-            onLoadDemo={handleLoadDemo}
-          />
+          <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col">
+            <Stage1Onboarding
+              languageCode={activeLanguage}
+              onSelectLanguage={handleSelectLanguage}
+              onComplete={handleStage1Complete}
+              onLoadDemo={handleLoadDemo}
+            />
+          </div>
         ) : (
           <>
             <main className="larch-scroll-area">
-              {activeTab === 'you' && (
-                <YouPathTab
-                  profile={profile}
-                  checkpoints={checkpoints}
-                  photos={photos}
-                  terrainMotif={activeTheme.terrainMotif}
-                  onQuickLanguageChange={handleSelectLanguage}
-                  onTapToday={() => {
-                    setOverlay(null);
-                    setActiveTab('log');
-                  }}
-                  onTapPastNode={(checkpointId) =>
-                    setOverlay({ type: 'node_preview', checkpointId })
-                  }
-                  onOpenStage2={() => setOverlay({ type: 'stage2_onboarding' })}
-                  onOpenSettings={() => setOverlay({ type: 'settings_theme' })}
-                  onOpenJourney={() => setOverlay({ type: 'deep_journey' })}
-                />
-              )}
-
-              <Suspense fallback={<OverlayFallback />}>
-                {activeTab === 'log' && (
-                  <LogTab
+              <div className={`larch-content-lane ${contentLaneMaxWidth}`}>
+                {activeTab === 'you' && (
+                  <YouPathTab
                     profile={profile}
                     checkpoints={checkpoints}
-                    onFinishCheckpoint={handleFinishCheckpoint}
-                    onOpenVoicePartner={() => setOverlay({ type: 'voice_partner' })}
-                    pendingCoworkSession={pendingCoworkSession}
-                    onConsumeCoworkSession={() => setPendingCoworkSession(null)}
+                    photos={photos}
+                    terrainMotif={activeTheme.terrainMotif}
+                    onQuickLanguageChange={handleSelectLanguage}
+                    onTapToday={() => {
+                      setOverlay(null);
+                      setActiveTab('log');
+                    }}
+                    onTapPastNode={(checkpointId) =>
+                      setOverlay({ type: 'node_preview', checkpointId })
+                    }
+                    onOpenStage2={() => setOverlay({ type: 'stage2_onboarding' })}
+                    onOpenSettings={() => setOverlay({ type: 'settings_theme' })}
+                    onOpenJourney={() => {
+                      setOverlay(null);
+                      setActiveTab('stats');
+                    }}
                   />
                 )}
 
-                {activeTab === 'club' && (
-                  <ClubTab
-                    profile={profile}
-                    checkpoints={checkpoints}
-                    posts={posts}
-                    friends={friends}
-                    clubSource={clubSource}
-                    onToggleRespect={handleToggleRespect}
-                    onAddComment={handleAddComment}
-                    onAcceptFriend={handleAcceptFriend}
-                    onDeclineFriend={handleDeclineFriend}
-                    onAddFriendByCode={handleAddFriendByCode}
-                  />
-                )}
-              </Suspense>
+                <Suspense fallback={<OverlayFallback />}>
+                  {activeTab === 'plan' && (
+                    <PlanTab
+                      profile={profile}
+                      routines={routines}
+                      checkpoints={checkpoints}
+                      onUpdateRoutines={handleUpdateRoutines}
+                      onUpdateProfilePrefs={handleUpdateProfilePrefs}
+                      onStartRoutine={handleStartRoutine}
+                      onLoadCoworkSession={handleLoadCoworkSession}
+                    />
+                  )}
+
+                  {activeTab === 'log' && (
+                    <LogTab {...(logTabProps as React.ComponentProps<typeof LogTab>)} />
+                  )}
+
+                  {activeTab === 'stats' && (
+                    <StatsTab
+                      profile={profile}
+                      checkpoints={checkpoints}
+                      photos={photos}
+                      onAddPhoto={handleAddVaultPhoto}
+                      onDeletePhoto={handleDeleteVaultPhoto}
+                      onSeedDemoPhotos={handleSeedDemoPhotos}
+                      onCreateStory={(checkpointId) =>
+                        setOverlay({ type: 'story_studio', checkpointId })
+                      }
+                      onOpenStage2={() => setOverlay({ type: 'stage2_onboarding' })}
+                      onLoadCoworkSession={handleLoadCoworkSession}
+                    />
+                  )}
+
+                  {activeTab === 'club' && (
+                    <ClubTab
+                      profile={profile}
+                      checkpoints={checkpoints}
+                      posts={posts}
+                      friends={friends}
+                      clubSource={clubSource}
+                      onToggleRespect={handleToggleRespect}
+                      onAddComment={handleAddComment}
+                      onAcceptFriend={handleAcceptFriend}
+                      onDeclineFriend={handleDeclineFriend}
+                      onAddFriendByCode={handleAddFriendByCode}
+                    />
+                  )}
+                </Suspense>
+              </div>
             </main>
 
             <BottomNav
               activeTab={activeTab}
               languageCode={activeLanguage}
+              embed={embed}
               onSelect={(tab) => {
                 setOverlay(null);
                 setActiveTab(tab);
@@ -778,6 +986,9 @@ export function App() {
                   onClearPhotos={handleClearPhotos}
                   onResetDemo={handleResetDemo}
                   onOpenStage2={() => setOverlay({ type: 'stage2_onboarding' })}
+                  onUpdateProfilePrefs={handleUpdateProfilePrefs}
+                  onImportCsvCheckpoints={handleImportCsvCheckpoints}
+                  nextCheckpointNumber={checkpoints.length + 1}
                 />
               )}
 
@@ -802,7 +1013,7 @@ export function App() {
               <div
                 role="status"
                 aria-live="polite"
-                className="pointer-events-none absolute right-4 bottom-[84px] left-4 z-50 rounded-2xl border border-[var(--border-subtle)] bg-[var(--ink-primary)] px-4 py-3 text-center text-[13px] font-bold text-white shadow-lg"
+                className="pointer-events-none fixed right-4 bottom-[92px] left-4 z-50 mx-auto max-w-[440px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--ink-primary)] px-4 py-3 text-center text-[13px] font-bold text-white shadow-lg"
               >
                 {toastMessage}
               </div>
@@ -811,11 +1022,36 @@ export function App() {
         )}
       </div>
 
-      <DesktopJudgeRail
-        activeLanguage={activeLanguage}
-        activeThemeLabel={activeTheme.label}
-        checkpointCount={checkpoints.length}
-      />
+      {/* Desktop Slide-Over Drawer for Live Sarvam Stack (11/11) */}
+      {!embed && stackDrawerOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Sarvam Stack live telemetry"
+          className="fixed inset-0 z-50 flex justify-end"
+          style={{ backgroundColor: 'rgba(26, 25, 24, 0.28)' }}
+          onClick={() => setStackDrawerOpen(false)}
+        >
+          <div
+            className="larch-sheet-enter relative flex h-full w-full max-w-[380px] flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              aria-label="Close Sarvam Stack drawer"
+              onClick={() => setStackDrawerOpen(false)}
+              className="absolute top-3.5 right-3.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]"
+            >
+              <X size={16} strokeWidth={2.4} />
+            </button>
+            <DesktopJudgeRail
+              activeLanguage={activeLanguage}
+              activeThemeLabel={activeTheme.label}
+              checkpointCount={checkpoints.length}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

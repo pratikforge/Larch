@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Check,
   Download,
@@ -11,17 +11,21 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trash2,
+  Upload,
   Volume2,
 } from 'lucide-react';
 import { HONEST_V1_ROADMAP_NOTE } from '../../config/brand';
 import type {
+  BodyDiagramGender,
   OtaThemeManifest,
   SeasonThemeId,
   SupportedLanguageCode,
   UserProfile,
+  WorkoutCheckpoint,
 } from '../../contracts/types';
 import { exportLocalLogsJson, getVaultStorageStats } from '../../lib/db';
 import { LANGUAGE_OPTIONS, getCopy, normalizeLanguageCode } from '../../lib/i18n';
+import { DEFAULT_EQUIPMENT_PROFILE, parseStrongHevyCsv } from '../../lib/proLifter';
 import { ModalShell } from '../common/ModalShell';
 
 export interface SettingsDrawerProps {
@@ -37,6 +41,9 @@ export interface SettingsDrawerProps {
   onClearPhotos: () => Promise<void>;
   onResetDemo: () => Promise<void>;
   onOpenStage2: () => void;
+  onUpdateProfilePrefs?: (updates: Partial<UserProfile>) => Promise<void>;
+  onImportCsvCheckpoints?: (checkpoints: WorkoutCheckpoint[]) => Promise<void>;
+  nextCheckpointNumber?: number;
 }
 
 const SARVAM_PRODUCTS_LIST: ReadonlyArray<{ name: string; role: string }> = [
@@ -61,6 +68,8 @@ const THEME_ORDER: SeasonThemeId[] = [
   'festive',
 ];
 
+const BAR_WEIGHT_OPTIONS = [20, 15, 10] as const;
+
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   profile,
   manifest,
@@ -74,9 +83,14 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   onClearPhotos,
   onResetDemo,
   onOpenStage2,
+  onUpdateProfilePrefs,
+  onImportCsvCheckpoints,
+  nextCheckpointNumber = 1,
 }) => {
   const activeLanguage = normalizeLanguageCode(profile.voiceLanguage);
   const copy = getCopy(activeLanguage);
+  const csvInputRef = useRef<HTMLInputElement | null>(null);
+
   const [vaultStats, setVaultStats] = useState<{ count: number; mbLabel: string }>({
     count: 0,
     mbLabel: '0.00 MB',
@@ -85,6 +99,15 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   const [confirmClearPhotos, setConfirmClearPhotos] = useState(false);
   const [confirmResetDemo, setConfirmResetDemo] = useState(false);
   const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [csvStatus, setCsvStatus] = useState<{ ok: boolean; text: string } | null>(null);
+  const [importingCsv, setImportingCsv] = useState(false);
+
+  const atmosphereOn = profile.seasonalAtmosphere !== false;
+  const diagramGender: BodyDiagramGender = profile.bodyDiagramGender ?? 'male';
+  const showRir = profile.showRirColumn !== false;
+  const showPlateMath = profile.showPlateMath !== false;
+  const currentBarKg =
+    profile.equipmentProfile?.barWeightKg ?? DEFAULT_EQUIPMENT_PROFILE.barWeightKg;
 
   useEffect(() => {
     let active = true;
@@ -119,6 +142,46 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     }
   };
 
+  const handleCsvFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      setCsvStatus({ ok: false, text: 'CSV file exceeds 2 MB safety cap.' });
+      e.target.value = '';
+      return;
+    }
+    setImportingCsv(true);
+    setCsvStatus(null);
+    try {
+      const text = await file.text();
+      const parsed = parseStrongHevyCsv(text, nextCheckpointNumber);
+      if (!parsed.ok) {
+        setCsvStatus({ ok: false, text: parsed.error ?? 'Could not parse workout CSV.' });
+        return;
+      }
+      await onImportCsvCheckpoints?.(parsed.checkpoints);
+      setCsvStatus({
+        ok: true,
+        text: `Imported ${parsed.checkpoints.length} checkpoints (${parsed.importedRows} sets) locally.`,
+      });
+    } catch {
+      setCsvStatus({ ok: false, text: 'Unable to read the selected CSV file.' });
+    } finally {
+      setImportingCsv(false);
+      e.target.value = '';
+    }
+  };
+
+  const handleSelectBarWeight = async (barKg: number) => {
+    const baseEquipment = profile.equipmentProfile ?? DEFAULT_EQUIPMENT_PROFILE;
+    await onUpdateProfilePrefs?.({
+      equipmentProfile: {
+        ...baseEquipment,
+        barWeightKg: barKg,
+      },
+    });
+  };
+
   return (
     <ModalShell
       title={copy.settingsTitle}
@@ -135,9 +198,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               {copy.seasonalThemesTitle}
             </h3>
           </div>
-          <p className="mt-0.5 text-[12px] font-medium text-[var(--ink-muted)]">
-            Switches instantly over the air with WCAG AA contrast across every surface.
-          </p>
 
           <div className="mt-3 flex flex-col gap-2">
             {THEME_ORDER.map((id) => {
@@ -161,7 +221,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   }}
                 >
                   <div className="flex items-center gap-3">
-                    {/* 3 Color Swatch Dots */}
                     <span className="flex items-center -space-x-1" aria-hidden="true">
                       <span
                         className="h-5 w-5 rounded-full border border-black/15"
@@ -192,6 +251,163 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           </div>
         </section>
 
+        {/* Training & Visual Preferences */}
+        <section className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4">
+          <h3 className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
+            Training Preferences
+          </h3>
+
+          <div className="mt-3 flex flex-col divide-y divide-[var(--border-subtle)]">
+            {/* Seasonal Atmosphere */}
+            <div className="flex items-center justify-between gap-3 py-2.5">
+              <span className="text-[13.5px] font-bold text-[var(--ink-primary)]">
+                Seasonal Atmosphere
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={atmosphereOn}
+                aria-label="Seasonal Atmosphere"
+                onClick={() =>
+                  void onUpdateProfilePrefs?.({ seasonalAtmosphere: !atmosphereOn })
+                }
+                className="min-h-[38px] min-w-[68px] rounded-full px-3 text-[12px] font-extrabold transition-colors"
+                style={{
+                  backgroundColor: atmosphereOn
+                    ? 'var(--brand-primary)'
+                    : 'var(--bg-surface)',
+                  color: atmosphereOn
+                    ? 'var(--brand-primary-ink)'
+                    : 'var(--ink-muted)',
+                }}
+              >
+                {atmosphereOn ? 'On' : 'Off'}
+              </button>
+            </div>
+
+            {/* Body Diagram */}
+            <div className="flex items-center justify-between gap-3 py-2.5">
+              <span className="text-[13.5px] font-bold text-[var(--ink-primary)]">
+                Body Diagram
+              </span>
+              <div
+                role="radiogroup"
+                aria-label="Body Diagram"
+                className="flex items-center gap-1 rounded-full bg-[var(--bg-surface)] p-1"
+              >
+                {(['male', 'female'] as const).map((g) => {
+                  const selected = diagramGender === g;
+                  return (
+                    <button
+                      key={g}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() =>
+                        void onUpdateProfilePrefs?.({ bodyDiagramGender: g })
+                      }
+                      className="min-h-[34px] rounded-full px-3 text-[12px] font-bold capitalize"
+                      style={{
+                        backgroundColor: selected
+                          ? 'var(--bg-surface-alt)'
+                          : 'transparent',
+                        color: selected ? 'var(--brand-primary)' : 'var(--ink-muted)',
+                      }}
+                    >
+                      {g}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Effort Column (RIR) */}
+            <div className="flex items-center justify-between gap-3 py-2.5">
+              <span className="text-[13.5px] font-bold text-[var(--ink-primary)]">
+                Effort Column (RIR)
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showRir}
+                aria-label="Effort Column (RIR)"
+                onClick={() => void onUpdateProfilePrefs?.({ showRirColumn: !showRir })}
+                className="min-h-[38px] min-w-[68px] rounded-full px-3 text-[12px] font-extrabold transition-colors"
+                style={{
+                  backgroundColor: showRir ? 'var(--brand-primary)' : 'var(--bg-surface)',
+                  color: showRir ? 'var(--brand-primary-ink)' : 'var(--ink-muted)',
+                }}
+              >
+                {showRir ? 'On' : 'Off'}
+              </button>
+            </div>
+
+            {/* Barbell Plate Math + Default Bar */}
+            <div className="flex flex-col gap-2.5 py-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[13.5px] font-bold text-[var(--ink-primary)]">
+                  Barbell Plate Math
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={showPlateMath}
+                  aria-label="Barbell Plate Math"
+                  onClick={() =>
+                    void onUpdateProfilePrefs?.({ showPlateMath: !showPlateMath })
+                  }
+                  className="min-h-[38px] min-w-[68px] rounded-full px-3 text-[12px] font-extrabold transition-colors"
+                  style={{
+                    backgroundColor: showPlateMath
+                      ? 'var(--brand-primary)'
+                      : 'var(--bg-surface)',
+                    color: showPlateMath
+                      ? 'var(--brand-primary-ink)'
+                      : 'var(--ink-muted)',
+                  }}
+                >
+                  {showPlateMath ? 'On' : 'Off'}
+                </button>
+              </div>
+
+              {showPlateMath && (
+                <div className="flex items-center justify-between gap-3">
+                  <span className="text-[12.5px] font-semibold text-[var(--ink-muted)]">
+                    Default Bar
+                  </span>
+                  <div
+                    role="radiogroup"
+                    aria-label="Default barbell weight"
+                    className="flex items-center gap-1 rounded-full bg-[var(--bg-surface)] p-1"
+                  >
+                    {BAR_WEIGHT_OPTIONS.map((kg) => {
+                      const active = currentBarKg === kg;
+                      return (
+                        <button
+                          key={kg}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => void handleSelectBarWeight(kg)}
+                          className="num-tabular min-h-[34px] rounded-full px-3 text-[12px] font-bold"
+                          style={{
+                            backgroundColor: active
+                              ? 'var(--bg-surface-alt)'
+                              : 'transparent',
+                            color: active ? 'var(--brand-primary)' : 'var(--ink-muted)',
+                          }}
+                        >
+                          {kg} kg
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </section>
+
         {/* Language (10 Indian Languages + English) */}
         <section>
           <div className="flex items-center gap-2">
@@ -200,9 +416,6 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               {copy.languageLabel} (10 + EN)
             </h3>
           </div>
-          <p className="mt-0.5 text-[12px] font-medium text-[var(--ink-muted)]">
-            Updates app copy, voice logging, cheers, and club translations instantly.
-          </p>
 
           <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="App language">
             {LANGUAGE_OPTIONS.map((option) => {
@@ -233,7 +446,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           </div>
         </section>
 
-        {/* Profile & Preferences */}
+        {/* Profile & Controls */}
         <section className="flex flex-col gap-2.5">
           <h3 className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
             {copy.profileControlsTitle}
@@ -303,7 +516,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           </button>
         </section>
 
-        {/* Local Vault Storage & Data Controls */}
+        {/* Local Vault Storage, CSV Import & Data Controls */}
         <section className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4">
           <div className="flex items-center gap-2">
             <HardDrive size={16} className="text-[var(--brand-primary)]" />
@@ -315,7 +528,45 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             {vaultStats.count} photos · {vaultStats.mbLabel} · {copy.onDevicePhotosNote}
           </p>
 
+          <input
+            ref={csvInputRef}
+            type="file"
+            accept=".csv,text/csv"
+            aria-label="Import Workout History CSV"
+            onChange={handleCsvFileChange}
+            className="hidden"
+          />
+
           <div className="mt-3 flex flex-col gap-2">
+            <button
+              type="button"
+              disabled={importingCsv}
+              onClick={() => csvInputRef.current?.click()}
+              className="larch-flow-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[var(--brand-primary-soft)] px-4 text-[13px] font-bold text-[var(--brand-primary)]"
+            >
+              <Upload size={15} strokeWidth={2.3} />
+              <span>
+                {importingCsv
+                  ? 'Importing CSV locally...'
+                  : 'Import Workout History (Strong / Hevy / FitNotes CSV)'}
+              </span>
+            </button>
+
+            {csvStatus && (
+              <p
+                role="status"
+                aria-live="polite"
+                className="text-center text-[12px] font-bold"
+                style={{
+                  color: csvStatus.ok
+                    ? 'var(--state-success-ink)'
+                    : 'var(--state-danger-ink)',
+                }}
+              >
+                {csvStatus.text}
+              </p>
+            )}
+
             <button
               type="button"
               onClick={() => void handleExport()}

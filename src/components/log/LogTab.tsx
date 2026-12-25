@@ -1,34 +1,57 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  Award,
   Camera,
   Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Disc,
   FileSpreadsheet,
   Flag,
+  Link2,
   Loader2,
   Lock,
   MessageSquareText,
   Mic,
+  Minus,
   Plus,
+  Repeat2,
+  Search,
   Sparkles,
   Square,
   Trash2,
+  Undo2,
   UserPlus,
   Wand2,
 } from 'lucide-react';
-import type {
-  CoworkPlannedSession,
-  ExerciseBlock,
-  ImportSplitResponse,
-  MuscleGroup,
-  ParsedExerciseDraft,
-  ReadinessRequest,
-  ReadinessResponse,
-  UserProfile,
-  WorkoutCheckpoint,
+import {
+  ALL_MUSCLE_GROUPS,
+  type CatalogExercise,
+  type CoworkPlannedSession,
+  type ExerciseBlock,
+  type ImportSplitResponse,
+  type MuscleGroup,
+  type ParsedExerciseDraft,
+  type ReadinessRequest,
+  type ReadinessResponse,
+  type SetEntry,
+  type SetTag,
+  type TrackingMode,
+  type UserProfile,
+  type WorkoutCheckpoint,
+  type WorkoutLayoutMode,
+  type WorkoutRoutine,
 } from '../../contracts/types';
 import { getCopy, normalizeLanguageCode } from '../../lib/i18n';
 import { triggerHaptic } from '../../lib/nativeBridge';
+import {
+  DEFAULT_EQUIPMENT_PROFILE,
+  calculateBarbellPlates,
+  computeExerciseHistoryStats,
+  estimateEpley1RM,
+} from '../../lib/proLifter';
 import { validateMagicBytes } from '../../lib/sanitizer';
 import {
   dictateGymNote,
@@ -38,33 +61,31 @@ import {
   transcribeAudio,
 } from '../../lib/sarvamClient';
 import { SAMPLE_VOICE_CLIPS } from '../../lib/seedData';
-import { aggregateMuscleIntensity, computeRelativeMilestone } from '../../lib/workoutLogic';
+import {
+  aggregateMuscleIntensity,
+  computeRelativeMilestone,
+  createEmptyMuscleMap,
+} from '../../lib/workoutLogic';
 import { ModalShell } from '../common/ModalShell';
+import { MuscleHeatmap } from '../common/MuscleHeatmap';
+import { ExerciseLibraryModal } from './ExerciseLibraryModal';
+import { PlateCalculatorSheet } from './PlateCalculatorSheet';
 
 export interface LogTabProps {
   profile: UserProfile;
   checkpoints: WorkoutCheckpoint[];
+  customExercises?: CatalogExercise[];
+  onSaveCustomExercise?: (ex: CatalogExercise) => Promise<void>;
   onFinishCheckpoint: (cp: WorkoutCheckpoint, photoFile?: File | null) => Promise<void>;
   onOpenVoicePartner?: () => void;
   pendingCoworkSession?: CoworkPlannedSession | null;
   onConsumeCoworkSession?: () => void;
+  pendingRoutine?: WorkoutRoutine | null;
+  onConsumeRoutine?: () => void;
 }
 
 const SAMPLE_SPOKEN_REFLECTION =
   'uhh felt kinda heavy on set 3 of incline press tbh but like we still showed up and locked it in';
-
-const QUICK_ADD_EXERCISES: Array<{
-  name: string;
-  muscleGroups: MuscleGroup[];
-  defaultKg: number;
-  defaultReps: number;
-}> = [
-  { name: 'Incline Dumbbell Press', muscleGroups: ['chest', 'shoulders', 'triceps'], defaultKg: 22.5, defaultReps: 10 },
-  { name: 'Lat Pulldown', muscleGroups: ['back', 'biceps'], defaultKg: 55, defaultReps: 8 },
-  { name: 'Back Squat', muscleGroups: ['quads', 'glutes', 'core'], defaultKg: 70, defaultReps: 6 },
-  { name: 'Cable Lateral Raise', muscleGroups: ['shoulders'], defaultKg: 7.5, defaultReps: 14 },
-  { name: 'Sled Push', muscleGroups: ['quads', 'glutes', 'core'], defaultKg: 100, defaultReps: 15 },
-];
 
 const READINESS_PRESETS: Array<{ label: string; req: Omit<ReadinessRequest, 'sessionsThisWeek'> }> = [
   { label: 'Fresh & Rested', req: { energy: 'high', soreness: 'fresh', sleep: 'good' } },
@@ -72,12 +93,81 @@ const READINESS_PRESETS: Array<{ label: string; req: Omit<ReadinessRequest, 'ses
   { label: 'Short Sleep', req: { energy: 'low', soreness: 'mild', sleep: 'short' } },
 ];
 
+const LAYOUT_MODES: Array<{ id: WorkoutLayoutMode; label: string }> = [
+  { id: 'cards', label: 'Cards' },
+  { id: 'list', label: 'List' },
+  { id: 'compact', label: 'Compact' },
+  { id: 'focus', label: 'Focus' },
+];
+
+const SET_TAG_CYCLE: readonly SetTag[] = ['normal', 'warmup', 'drop', 'failure'] as const;
+
+const RIR_CHOICES: Array<{ value: number | undefined; label: string }> = [
+  { value: 0, label: '0 Fail' },
+  { value: 1, label: '1' },
+  { value: 2, label: '2' },
+  { value: 3, label: '3' },
+  { value: 4, label: '4+ Easy' },
+  { value: undefined, label: 'Clear' },
+];
+
+const BARBELL_EQUIPMENTS = new Set(['barbell', 'ez bar', 'smith machine']);
+
+function isBarbellEquipment(equipment?: string): boolean {
+  if (!equipment) return false;
+  return BARBELL_EQUIPMENTS.has(equipment.trim().toLowerCase());
+}
+
+function getNextSetTag(current?: SetTag): SetTag {
+  const idx = SET_TAG_CYCLE.indexOf(current ?? 'normal');
+  return SET_TAG_CYCLE[(idx + 1) % SET_TAG_CYCLE.length];
+}
+
+function getSetBadgeDisplay(
+  setEntry: SetEntry,
+  workingIndex: number,
+): { text: string; ariaTag: string; bg: string; ink: string } {
+  const tag = setEntry.setType ?? 'normal';
+  if (tag === 'warmup') {
+    return {
+      text: 'W',
+      ariaTag: 'Warm-up set',
+      bg: 'var(--state-warning-bg)',
+      ink: 'var(--state-warning-ink)',
+    };
+  }
+  if (tag === 'drop') {
+    return {
+      text: 'D',
+      ariaTag: 'Drop set',
+      bg: 'var(--brand-accent-soft)',
+      ink: 'var(--brand-accent)',
+    };
+  }
+  if (tag === 'failure') {
+    return {
+      text: 'F',
+      ariaTag: 'Failure set',
+      bg: 'var(--state-danger-bg)',
+      ink: 'var(--state-danger-ink)',
+    };
+  }
+  return {
+    text: String(workingIndex),
+    ariaTag: `Working set ${workingIndex}`,
+    bg: 'var(--bg-surface)',
+    ink: 'var(--ink-primary)',
+  };
+}
+
 function createDefaultExercises(): ExerciseBlock[] {
   return [
     {
       id: 'ex-init-1',
       name: 'Incline Dumbbell Press',
       muscleGroups: ['chest', 'shoulders', 'triceps'],
+      equipment: 'Dumbbell',
+      trackingMode: 'weighted',
       sets: [
         { id: 's-1', setNumber: 1, kg: 22.5, reps: 10, completed: false, prevLabel: '20 x 10' },
         { id: 's-2', setNumber: 2, kg: 22.5, reps: 10, completed: false, prevLabel: '20 x 10' },
@@ -88,6 +178,8 @@ function createDefaultExercises(): ExerciseBlock[] {
       id: 'ex-init-2',
       name: 'Lat Pulldown',
       muscleGroups: ['back', 'biceps'],
+      equipment: 'Cable',
+      trackingMode: 'weighted',
       sets: [
         { id: 's-4', setNumber: 1, kg: 55, reps: 8, completed: false, prevLabel: '52.5 x 8' },
         { id: 's-5', setNumber: 2, kg: 55, reps: 8, completed: false, prevLabel: '52.5 x 8' },
@@ -102,6 +194,7 @@ function buildExercisesFromDrafts(drafts: ParsedExerciseDraft[]): ExerciseBlock[
     id: `ex-voice-${stamp}-${idx}`,
     name: draft.name,
     muscleGroups: draft.muscleGroups,
+    trackingMode: 'weighted',
     sets: draft.sets.map((s, sIdx) => ({
       id: `s-voice-${stamp}-${idx}-${sIdx}`,
       setNumber: sIdx + 1,
@@ -111,6 +204,18 @@ function buildExercisesFromDrafts(drafts: ParsedExerciseDraft[]): ExerciseBlock[
       prevLabel: '-',
     })),
   }));
+}
+
+function renumberSets(sets: SetEntry[]): SetEntry[] {
+  return sets.map((s, idx) => ({ ...s, setNumber: idx + 1 }));
+}
+
+function parseNudgeBumpKg(nudge?: string): number | null {
+  if (!nudge) return null;
+  const match = nudge.match(/\+(\d+(?:\.\d+)?)\s*kg/i);
+  if (!match) return null;
+  const val = Number.parseFloat(match[1]);
+  return Number.isFinite(val) && val > 0 ? val : null;
 }
 
 async function compressImageIfNeeded(file: File, maxBytes = 3_500_000): Promise<File> {
@@ -162,13 +267,24 @@ let persistedLogDraft: {
   exercises: ExerciseBlock[];
 } | null = null;
 
+interface DeletedSetUndoState {
+  exerciseId: string;
+  exerciseName: string;
+  index: number;
+  setEntry: SetEntry;
+}
+
 export const LogTab: React.FC<LogTabProps> = ({
   profile,
   checkpoints,
+  customExercises = [],
+  onSaveCustomExercise,
   onFinishCheckpoint,
   onOpenVoicePartner,
   pendingCoworkSession,
   onConsumeCoworkSession,
+  pendingRoutine,
+  onConsumeRoutine,
 }) => {
   const activeLanguage = normalizeLanguageCode(profile.voiceLanguage);
   const copy = getCopy(activeLanguage);
@@ -184,11 +300,47 @@ export const LogTab: React.FC<LogTabProps> = ({
       ? persistedLogDraft.exercises
       : createDefaultExercises(),
   );
+
+  // Pro Logger UI state
+  const [layoutMode, setLayoutMode] = useState<WorkoutLayoutMode>(
+    profile.workoutLayout ?? 'cards',
+  );
+  const [focusedExIdx, setFocusedExIdx] = useState(0);
+  const [sessionMusclePopoverOpen, setSessionMusclePopoverOpen] = useState(false);
+  const [libraryModalState, setLibraryModalState] = useState<
+    | null
+    | { mode: 'add' }
+    | { mode: 'swap'; exerciseId: string; sourceName: string; primaryMuscle: MuscleGroup }
+  >(null);
+  const [plateSheetState, setPlateSheetState] = useState<null | {
+    exerciseId: string;
+    setId: string;
+    initialKg: number;
+    barWeightKg: number;
+  }>(null);
+  const [activeRirPicker, setActiveRirPicker] = useState<{ exId: string; setId: string } | null>(
+    null,
+  );
+  const [deletedSetUndo, setDeletedSetUndo] = useState<DeletedSetUndoState | null>(null);
+  const undoTimerRef = useRef<number | null>(null);
+  const exerciseCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
   const lastConsumedCoworkRef = useRef<CoworkPlannedSession | null>(null);
+  const lastConsumedRoutineRef = useRef<WorkoutRoutine | null>(null);
+
+  const equipmentProfile = profile.equipmentProfile ?? DEFAULT_EQUIPMENT_PROFILE;
+  const showRirColumn = profile.showRirColumn !== false;
+  const showPlateMath = profile.showPlateMath !== false;
 
   useEffect(() => {
     persistedLogDraft = { profileId: profile.id, title, exercises };
   }, [profile.id, title, exercises]);
+
+  useEffect(() => {
+    if (focusedExIdx >= exercises.length && exercises.length > 0) {
+      setFocusedExIdx(exercises.length - 1);
+    }
+  }, [exercises.length, focusedExIdx]);
 
   useEffect(() => {
     if (!pendingCoworkSession || lastConsumedCoworkRef.current === pendingCoworkSession) {
@@ -200,24 +352,78 @@ export const LogTab: React.FC<LogTabProps> = ({
       const numericReps = Number.parseInt(ex.reps, 10);
       const reps = Number.isFinite(numericReps) && numericReps > 0 ? numericReps : 10;
       const setCount = Math.max(1, ex.sets || 1);
+      const hist = computeExerciseHistoryStats(checkpoints, ex.name, reps);
       return {
         id: `ex-cowork-${stamp}-${idx}`,
         name: ex.name,
         muscleGroups: ex.muscleGroups,
-        sets: Array.from({ length: setCount }, (_, sIdx) => ({
-          id: `s-cowork-${stamp}-${idx}-${sIdx}`,
-          setNumber: sIdx + 1,
-          kg: 20,
-          reps,
-          completed: false,
-          prevLabel: ex.reps,
-        })),
+        trackingMode: 'weighted',
+        sets: Array.from({ length: setCount }, (_, sIdx) => {
+          const prevSet = hist.lastWorkingSets[sIdx] ?? hist.lastWorkingSets[0];
+          return {
+            id: `s-cowork-${stamp}-${idx}-${sIdx}`,
+            setNumber: sIdx + 1,
+            kg: prevSet?.kg ?? 20,
+            reps: prevSet?.reps ?? reps,
+            completed: false,
+            prevLabel: prevSet ? `${prevSet.kg} x ${prevSet.reps}` : ex.reps,
+          };
+        }),
       };
     });
     setTitle(pendingCoworkSession.focus);
     setExercises(mapped);
+    setFocusedExIdx(0);
     onConsumeCoworkSession?.();
-  }, [pendingCoworkSession, onConsumeCoworkSession]);
+  }, [pendingCoworkSession, onConsumeCoworkSession, checkpoints]);
+
+  useEffect(() => {
+    if (!pendingRoutine || lastConsumedRoutineRef.current === pendingRoutine) {
+      return;
+    }
+    lastConsumedRoutineRef.current = pendingRoutine;
+    const stamp = Date.now();
+    const mapped: ExerciseBlock[] = pendingRoutine.exercises.map((ex, idx) => {
+      const numericReps = Number.parseInt(ex.targetReps, 10);
+      const reps = Number.isFinite(numericReps) && numericReps > 0 ? numericReps : 10;
+      const setCount = Math.max(1, ex.targetSets || 3);
+      const hist = computeExerciseHistoryStats(checkpoints, ex.name, reps);
+      const mode: TrackingMode = ex.trackingMode ?? 'weighted';
+
+      return {
+        id: `ex-routine-${stamp}-${idx}`,
+        name: ex.name,
+        muscleGroups: ex.muscleGroups,
+        equipment: ex.equipment,
+        trackingMode: mode,
+        supersetGroup: ex.supersetGroup,
+        sets: Array.from({ length: setCount }, (_, sIdx) => {
+          const prevSet = hist.lastWorkingSets[sIdx] ?? hist.lastWorkingSets[0];
+          const defaultKg = mode === 'bodyweight' ? 0 : (prevSet?.kg ?? 20);
+          const defaultReps = prevSet?.reps ?? reps;
+          const prevLabel = prevSet
+            ? prevSet.kg > 0
+              ? `${prevSet.kg} x ${prevSet.reps}`
+              : `${prevSet.reps} reps`
+            : ex.targetReps;
+          return {
+            id: `s-routine-${stamp}-${idx}-${sIdx}`,
+            setNumber: sIdx + 1,
+            kg: defaultKg,
+            reps: defaultReps,
+            completed: false,
+            prevLabel,
+            durationSec: mode === 'timed' ? defaultReps : undefined,
+            distanceMeters: mode === 'distance' ? defaultReps : undefined,
+          };
+        }),
+      };
+    });
+    setTitle(pendingRoutine.name);
+    setExercises(mapped);
+    setFocusedExIdx(0);
+    onConsumeRoutine?.();
+  }, [pendingRoutine, onConsumeRoutine, checkpoints]);
 
   // Readiness Check (Sarvam Prism)
   const [readinessOpen, setReadinessOpen] = useState(false);
@@ -249,7 +455,6 @@ export const LogTab: React.FC<LogTabProps> = ({
   const [humanNote, setHumanNote] = useState('');
   const [dictateLoading, setDictateLoading] = useState(false);
   const [dictateStatus, setDictateStatus] = useState<string | null>(null);
-  const [showAddExercise, setShowAddExercise] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -258,6 +463,10 @@ export const LogTab: React.FC<LogTabProps> = ({
       if (stopTimeoutRef.current !== null) {
         window.clearTimeout(stopTimeoutRef.current);
         stopTimeoutRef.current = null;
+      }
+      if (undoTimerRef.current !== null) {
+        window.clearTimeout(undoTimerRef.current);
+        undoTimerRef.current = null;
       }
       if (mediaRecorderRef.current) {
         mediaRecorderRef.current.onstop = null;
@@ -273,14 +482,61 @@ export const LogTab: React.FC<LogTabProps> = ({
     };
   }, []);
 
-  const completedSetsCount = useMemo(
-    () =>
-      exercises.reduce(
-        (sum, ex) => sum + ex.sets.filter((setEntry) => setEntry.completed).length,
-        0,
-      ),
-    [exercises],
-  );
+  // Session HUD metrics
+  const sessionMetrics = useMemo(() => {
+    let totalSets = 0;
+    let completedSets = 0;
+    let tonnageKg = 0;
+    const workedByMuscle = createEmptyMuscleMap() as Record<MuscleGroup, number>;
+    const plannedByMuscle = createEmptyMuscleMap() as Record<MuscleGroup, number>;
+
+    for (const ex of exercises) {
+      const exTotal = ex.sets.length;
+      let exCompleted = 0;
+      for (const s of ex.sets) {
+        totalSets += 1;
+        if (s.completed) {
+          completedSets += 1;
+          exCompleted += 1;
+          if ((ex.trackingMode ?? 'weighted') === 'weighted' && s.kg > 0 && s.reps > 0) {
+            tonnageKg += s.kg * s.reps;
+          }
+        }
+      }
+      for (const m of ex.muscleGroups) {
+        plannedByMuscle[m] += exTotal;
+        workedByMuscle[m] += exCompleted;
+      }
+    }
+
+    const sessionIntensity = aggregateMuscleIntensity(
+      exercises.map((ex) => ({
+        ...ex,
+        sets:
+          completedSets > 0
+            ? ex.sets
+            : ex.sets.map((s) => ({ ...s, completed: true })),
+      })),
+    );
+
+    return {
+      totalSets,
+      completedSets,
+      tonnageKg: Math.round(tonnageKg),
+      progressPct: totalSets > 0 ? Math.round((completedSets / totalSets) * 100) : 0,
+      workedByMuscle,
+      plannedByMuscle,
+      sessionIntensity,
+    };
+  }, [exercises]);
+
+  const exerciseHistoryById = useMemo(() => {
+    const map: Record<string, ReturnType<typeof computeExerciseHistoryStats>> = {};
+    for (const ex of exercises) {
+      map[ex.id] = computeExerciseHistoryStats(checkpoints, ex.name);
+    }
+    return map;
+  }, [exercises, checkpoints]);
 
   const handleRunReadiness = async (preset: Omit<ReadinessRequest, 'sessionsThisWeek'>) => {
     setReadinessLoading(true);
@@ -389,7 +645,9 @@ export const LogTab: React.FC<LogTabProps> = ({
       }, 30_000);
     } catch {
       setVoicePhase('error');
-      setVoiceMessage('Microphone permission declined. Tap a Sample Voice chip to try hands-free parsing.');
+      setVoiceMessage(
+        'Microphone permission declined. Tap a Sample Voice chip to try hands-free parsing.',
+      );
     }
   };
 
@@ -455,30 +713,38 @@ export const LogTab: React.FC<LogTabProps> = ({
     const mapped: ExerciseBlock[] = day.exercises.map((ex, idx) => {
       const numericReps = Number.parseInt(ex.targetReps, 10);
       const reps = Number.isFinite(numericReps) && numericReps > 0 ? numericReps : 10;
+      const hist = computeExerciseHistoryStats(checkpoints, ex.name, reps);
       return {
         id: `ex-split-${stamp}-${idx}`,
         name: ex.name,
         muscleGroups: ex.muscleGroups,
-        sets: Array.from({ length: ex.targetSets }, (_, sIdx) => ({
-          id: `s-split-${stamp}-${idx}-${sIdx}`,
-          setNumber: sIdx + 1,
-          kg: 20,
-          reps,
-          completed: false,
-          prevLabel: ex.targetReps,
-        })),
+        trackingMode: 'weighted',
+        sets: Array.from({ length: ex.targetSets }, (_, sIdx) => {
+          const prevSet = hist.lastWorkingSets[sIdx] ?? hist.lastWorkingSets[0];
+          return {
+            id: `s-split-${stamp}-${idx}-${sIdx}`,
+            setNumber: sIdx + 1,
+            kg: prevSet?.kg ?? 20,
+            reps: prevSet?.reps ?? reps,
+            completed: false,
+            prevLabel: prevSet ? `${prevSet.kg} x ${prevSet.reps}` : ex.targetReps,
+          };
+        }),
       };
     });
     setTitle(day.dayLabel);
     setExercises(mapped);
+    setFocusedExIdx(0);
     setSplitModalOpen(false);
   };
 
+  // Set & Exercise mutation handlers
   const updateSetField = (
     exId: string,
     setId: string,
     field: 'kg' | 'reps',
     rawValue: string,
+    trackingMode: TrackingMode = 'weighted',
   ) => {
     const parsed = field === 'kg' ? Number.parseFloat(rawValue) : Number.parseInt(rawValue, 10);
     const safeVal = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
@@ -488,10 +754,84 @@ export const LogTab: React.FC<LogTabProps> = ({
           ? ex
           : {
               ...ex,
-              sets: ex.sets.map((s) => (s.id === setId ? { ...s, [field]: safeVal } : s)),
+              sets: ex.sets.map((s) => {
+                if (s.id !== setId) return s;
+                if (field === 'reps') {
+                  return {
+                    ...s,
+                    reps: safeVal,
+                    durationSec: trackingMode === 'timed' ? safeVal : s.durationSec,
+                    distanceMeters: trackingMode === 'distance' ? safeVal : s.distanceMeters,
+                  };
+                }
+                return { ...s, kg: safeVal };
+              }),
             },
       ),
     );
+  };
+
+  const stepSetField = (
+    exId: string,
+    setId: string,
+    field: 'kg' | 'reps',
+    delta: number,
+    trackingMode: TrackingMode = 'weighted',
+  ) => {
+    void triggerHaptic('light');
+    setExercises((prev) =>
+      prev.map((ex) =>
+        ex.id !== exId
+          ? ex
+          : {
+              ...ex,
+              sets: ex.sets.map((s) => {
+                if (s.id !== setId) return s;
+                const current = field === 'kg' ? s.kg : s.reps;
+                const next = Math.max(0, Math.round((current + delta) * 100) / 100);
+                if (field === 'reps') {
+                  return {
+                    ...s,
+                    reps: next,
+                    durationSec: trackingMode === 'timed' ? next : s.durationSec,
+                    distanceMeters: trackingMode === 'distance' ? next : s.distanceMeters,
+                  };
+                }
+                return { ...s, kg: next };
+              }),
+            },
+      ),
+    );
+  };
+
+  const cycleSetType = (exId: string, setId: string) => {
+    void triggerHaptic('light');
+    setExercises((prev) =>
+      prev.map((ex) =>
+        ex.id !== exId
+          ? ex
+          : {
+              ...ex,
+              sets: ex.sets.map((s) =>
+                s.id === setId ? { ...s, setType: getNextSetTag(s.setType) } : s,
+              ),
+            },
+      ),
+    );
+  };
+
+  const updateSetRir = (exId: string, setId: string, rir: number | undefined) => {
+    setExercises((prev) =>
+      prev.map((ex) =>
+        ex.id !== exId
+          ? ex
+          : {
+              ...ex,
+              sets: ex.sets.map((s) => (s.id === setId ? { ...s, rir } : s)),
+            },
+      ),
+    );
+    setActiveRirPicker(null);
   };
 
   const toggleSetCompleted = (exId: string, setId: string) => {
@@ -521,10 +861,13 @@ export const LogTab: React.FC<LogTabProps> = ({
             {
               id: `s-${Date.now()}-${nextNum}`,
               setNumber: nextNum,
-              kg: last?.kg ?? 20,
+              kg: last?.kg ?? (ex.trackingMode === 'bodyweight' ? 0 : 20),
               reps: last?.reps ?? 10,
               completed: false,
               prevLabel: last ? `${last.kg} x ${last.reps}` : '-',
+              setType: 'normal',
+              durationSec: last?.durationSec,
+              distanceMeters: last?.distanceMeters,
             },
           ],
         };
@@ -532,35 +875,190 @@ export const LogTab: React.FC<LogTabProps> = ({
     );
   };
 
-  const addQuickExercise = (preset: (typeof QUICK_ADD_EXERCISES)[number]) => {
+  const copySetInExercise = (exId: string, setId: string) => {
+    void triggerHaptic('light');
+    setExercises((prev) =>
+      prev.map((ex) => {
+        if (ex.id !== exId) return ex;
+        const idx = ex.sets.findIndex((s) => s.id === setId);
+        if (idx === -1) return ex;
+        const target = ex.sets[idx];
+        const copyEntry: SetEntry = {
+          ...target,
+          id: `s-copy-${Date.now()}-${idx}`,
+          completed: false,
+        };
+        const nextSets = [...ex.sets.slice(0, idx + 1), copyEntry, ...ex.sets.slice(idx + 1)];
+        return { ...ex, sets: renumberSets(nextSets) };
+      }),
+    );
+  };
+
+  const deleteSetWithUndo = (exId: string, setId: string) => {
+    const ex = exercises.find((item) => item.id === exId);
+    if (!ex || ex.sets.length <= 1) return;
+    const idx = ex.sets.findIndex((s) => s.id === setId);
+    if (idx === -1) return;
+    const removed = ex.sets[idx];
+
+    setExercises((prev) =>
+      prev.map((item) =>
+        item.id !== exId
+          ? item
+          : { ...item, sets: renumberSets(item.sets.filter((s) => s.id !== setId)) },
+      ),
+    );
+
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+    }
+    setDeletedSetUndo({
+      exerciseId: exId,
+      exerciseName: ex.name,
+      index: idx,
+      setEntry: removed,
+    });
+    undoTimerRef.current = window.setTimeout(() => {
+      setDeletedSetUndo(null);
+      undoTimerRef.current = null;
+    }, 5000);
+  };
+
+  const handleUndoDeleteSet = () => {
+    if (!deletedSetUndo) return;
+    if (undoTimerRef.current !== null) {
+      window.clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+    const { exerciseId, index, setEntry } = deletedSetUndo;
+    setExercises((prev) =>
+      prev.map((ex) => {
+        if (ex.id !== exerciseId) return ex;
+        const clampedIdx = Math.min(index, ex.sets.length);
+        const restored = [
+          ...ex.sets.slice(0, clampedIdx),
+          setEntry,
+          ...ex.sets.slice(clampedIdx),
+        ];
+        return { ...ex, sets: renumberSets(restored) };
+      }),
+    );
+    setDeletedSetUndo(null);
+  };
+
+  const applyProgressionBump = (exId: string, bumpKg: number) => {
+    void triggerHaptic('light');
+    setExercises((prev) =>
+      prev.map((ex) =>
+        ex.id !== exId
+          ? ex
+          : {
+              ...ex,
+              sets: ex.sets.map((s) =>
+                s.completed ? s : { ...s, kg: Math.round((s.kg + bumpKg) * 100) / 100 },
+              ),
+            },
+      ),
+    );
+  };
+
+  const toggleLinkSuperset = (exIndex: number) => {
+    const current = exercises[exIndex];
+    const next = exercises[exIndex + 1];
+    if (!current || !next) return;
+    void triggerHaptic('light');
+
+    const alreadyLinked =
+      Boolean(current.supersetGroup) && current.supersetGroup === next.supersetGroup;
+    const label = current.supersetGroup ?? next.supersetGroup ?? String.fromCharCode(65 + (exIndex % 6));
+
+    setExercises((prev) =>
+      prev.map((ex, idx) => {
+        if (idx !== exIndex && idx !== exIndex + 1) return ex;
+        return {
+          ...ex,
+          supersetGroup: alreadyLinked ? undefined : label,
+        };
+      }),
+    );
+  };
+
+  const handleSelectCatalogExercise = (catalogEx: CatalogExercise) => {
+    if (!libraryModalState) return;
+    const hist = computeExerciseHistoryStats(checkpoints, catalogEx.n);
+
+    if (libraryModalState.mode === 'swap') {
+      const targetId = libraryModalState.exerciseId;
+      setExercises((prev) =>
+        prev.map((ex) => {
+          if (ex.id !== targetId) return ex;
+          return {
+            ...ex,
+            name: catalogEx.n,
+            muscleGroups: catalogEx.m,
+            equipment: catalogEx.e,
+            trackingMode: catalogEx.t,
+            sets: ex.sets.map((s, idx) => {
+              const prevHist = hist.lastWorkingSets[idx] ?? hist.lastWorkingSets[0];
+              return {
+                ...s,
+                kg: catalogEx.t === 'bodyweight' ? 0 : (prevHist?.kg ?? s.kg),
+                prevLabel: prevHist
+                  ? prevHist.kg > 0
+                    ? `${prevHist.kg} x ${prevHist.reps}`
+                    : `${prevHist.reps} reps`
+                  : '-',
+              };
+            }),
+          };
+        }),
+      );
+      setLibraryModalState(null);
+      return;
+    }
+
     const stamp = Date.now();
-    setExercises((prev) => [
-      ...prev,
-      {
-        id: `ex-quick-${stamp}`,
-        name: preset.name,
-        muscleGroups: preset.muscleGroups,
-        sets: [
-          {
-            id: `s-quick-${stamp}-1`,
-            setNumber: 1,
-            kg: preset.defaultKg,
-            reps: preset.defaultReps,
-            completed: false,
-            prevLabel: '-',
-          },
-          {
-            id: `s-quick-${stamp}-2`,
-            setNumber: 2,
-            kg: preset.defaultKg,
-            reps: preset.defaultReps,
-            completed: false,
-            prevLabel: '-',
-          },
-        ],
-      },
-    ]);
-    setShowAddExercise(false);
+    const defaultKg =
+      catalogEx.t === 'bodyweight' ? 0 : (hist.lastWorkingSets[0]?.kg ?? 20);
+    const defaultReps =
+      catalogEx.t === 'timed'
+        ? 45
+        : catalogEx.t === 'distance'
+          ? 25
+          : (hist.lastWorkingSets[0]?.reps ?? 10);
+
+    const added: ExerciseBlock = {
+      id: `ex-lib-${stamp}`,
+      name: catalogEx.n,
+      muscleGroups: catalogEx.m,
+      equipment: catalogEx.e,
+      trackingMode: catalogEx.t,
+      sets: [1, 2, 3].map((num, idx) => {
+        const prevHist = hist.lastWorkingSets[idx] ?? hist.lastWorkingSets[0];
+        return {
+          id: `s-lib-${stamp}-${num}`,
+          setNumber: num,
+          kg: catalogEx.t === 'bodyweight' ? 0 : (prevHist?.kg ?? defaultKg),
+          reps: prevHist?.reps ?? defaultReps,
+          completed: false,
+          prevLabel: prevHist
+            ? prevHist.kg > 0
+              ? `${prevHist.kg} x ${prevHist.reps}`
+              : `${prevHist.reps} reps`
+            : '-',
+          setType: 'normal',
+          durationSec: catalogEx.t === 'timed' ? defaultReps : undefined,
+          distanceMeters: catalogEx.t === 'distance' ? defaultReps : undefined,
+        };
+      }),
+    };
+
+    setExercises((prev) => {
+      const next = [...prev, added];
+      setFocusedExIdx(next.length - 1);
+      return next;
+    });
+    setLibraryModalState(null);
   };
 
   const removeExercise = (exId: string) => {
@@ -610,7 +1108,7 @@ export const LogTab: React.FC<LogTabProps> = ({
       const normalizedExercises = exercises.map((ex) => ({
         ...ex,
         sets:
-          completedSetsCount === 0
+          sessionMetrics.completedSets === 0
             ? ex.sets.map((s, idx) => (idx === 0 ? { ...s, completed: true } : s))
             : ex.sets,
       }));
@@ -646,7 +1144,6 @@ export const LogTab: React.FC<LogTabProps> = ({
         prevVolume ?? 0,
       );
 
-      // Detect highest weight exercise as optional private PR highlight
       let topSet = { name: '', kg: 0, reps: 0 };
       for (const ex of normalizedExercises) {
         for (const s of ex.sets) {
@@ -703,9 +1200,21 @@ export const LogTab: React.FC<LogTabProps> = ({
     };
   };
 
+  const jumpToExercise = (index: number, exId: string) => {
+    setFocusedExIdx(index);
+    if (layoutMode !== 'focus') {
+      exerciseCardRefs.current[exId]?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+    }
+  };
+
+  const displayedExercises =
+    layoutMode === 'focus' && exercises[focusedExIdx]
+      ? [{ exercise: exercises[focusedExIdx], exIndex: focusedExIdx }]
+      : exercises.map((exercise, exIndex) => ({ exercise, exIndex }));
+
   return (
     <div className="flex flex-col gap-4 px-5 pt-4 pb-8">
-      {/* Header: Today's Checkpoint + Readiness Check pill */}
+      {/* Header: Today's Checkpoint + Calm No-Timer Subtitle + Voice Partner / Readiness */}
       <header className="flex flex-col gap-3">
         <div>
           <h1 className="font-display text-[24px] leading-tight font-bold tracking-[-0.025em] text-[var(--ink-primary)]">
@@ -770,6 +1279,153 @@ export const LogTab: React.FC<LogTabProps> = ({
           )}
         </div>
       </header>
+
+      {/* Pro Session HUD: Progress Bar, Live Tonnage, Layout Switcher, Exercise Stepper & Mini Heatmap */}
+      <section
+        aria-label="Session progress and layout controls"
+        className="flex flex-col gap-3 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3.5"
+        style={{ boxShadow: 'var(--shadow-card)' }}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="num-tabular text-[13px] font-bold text-[var(--ink-primary)]">
+                {sessionMetrics.completedSets} / {sessionMetrics.totalSets} sets done
+              </span>
+              <span className="num-tabular text-[12px] font-bold text-[var(--brand-primary)]">
+                {sessionMetrics.tonnageKg.toLocaleString()} kg moved
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]">
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${sessionMetrics.progressPct}%`,
+                  backgroundColor: 'var(--brand-primary)',
+                }}
+              />
+            </div>
+          </div>
+
+          {/* Mini Anatomical Muscle Heatmap Popover Trigger */}
+          <button
+            type="button"
+            onClick={() => setSessionMusclePopoverOpen((prev) => !prev)}
+            aria-expanded={sessionMusclePopoverOpen}
+            aria-label="What this session hits"
+            className="larch-flow-btn flex shrink-0 flex-col items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-1"
+          >
+            <MuscleHeatmap
+              intensity={sessionMetrics.sessionIntensity}
+              gender={profile.bodyDiagramGender ?? 'male'}
+              compact
+            />
+          </button>
+        </div>
+
+        {/* Collapsible "What this session hits" Popover */}
+        {sessionMusclePopoverOpen && (
+          <div className="flex flex-col gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
+            <div className="flex items-center justify-between">
+              <p className="font-display text-[13px] font-bold text-[var(--ink-primary)]">
+                What this session hits
+              </p>
+              <button
+                type="button"
+                onClick={() => setSessionMusclePopoverOpen(false)}
+                className="text-[11px] font-bold text-[var(--brand-primary)]"
+              >
+                Hide
+              </button>
+            </div>
+            <div className="flex justify-center">
+              <MuscleHeatmap
+                intensity={sessionMetrics.sessionIntensity}
+                gender={profile.bodyDiagramGender ?? 'male'}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {ALL_MUSCLE_GROUPS.filter((m) => sessionMetrics.plannedByMuscle[m] > 0).map((m) => (
+                <div
+                  key={m}
+                  className="flex items-center justify-between rounded-xl bg-[var(--bg-surface-alt)] px-2.5 py-1.5 text-[11px]"
+                >
+                  <span className="font-bold text-[var(--ink-primary)] capitalize">{m}</span>
+                  <span className="num-tabular font-semibold text-[var(--ink-muted)]">
+                    {sessionMetrics.workedByMuscle[m]} / {sessionMetrics.plannedByMuscle[m]} sets
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Layout Mode Switcher + Exercise Stepper Strip */}
+        <div className="flex flex-col gap-2">
+          <div
+            role="tablist"
+            aria-label="Workout layout mode"
+            className="grid grid-cols-4 gap-1 rounded-xl bg-[var(--bg-surface)] p-1"
+          >
+            {LAYOUT_MODES.map((m) => {
+              const active = layoutMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setLayoutMode(m.id)}
+                  className="min-h-[34px] rounded-lg text-[11px] font-bold transition-colors"
+                  style={{
+                    backgroundColor: active ? 'var(--brand-primary)' : 'transparent',
+                    color: active ? '#FFFFFF' : 'var(--ink-muted)',
+                  }}
+                >
+                  {m.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {exercises.length > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              <span className="shrink-0 text-[10px] font-bold tracking-wide text-[var(--ink-muted)] uppercase">
+                Jump
+              </span>
+              {exercises.map((ex, idx) => {
+                const allDone = ex.sets.length > 0 && ex.sets.every((s) => s.completed);
+                const isFocused = layoutMode === 'focus' && idx === focusedExIdx;
+                return (
+                  <button
+                    key={ex.id}
+                    type="button"
+                    onClick={() => jumpToExercise(idx, ex.id)}
+                    aria-label={`Jump to exercise ${idx + 1}: ${ex.name}`}
+                    className="num-tabular flex h-8 min-w-[32px] shrink-0 items-center justify-center rounded-full border px-2 text-[12px] font-bold transition-colors"
+                    style={{
+                      backgroundColor: allDone
+                        ? 'var(--brand-primary)'
+                        : isFocused
+                          ? 'var(--brand-primary-soft)'
+                          : 'var(--bg-surface)',
+                      borderColor:
+                        allDone || isFocused ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                      color: allDone
+                        ? '#FFFFFF'
+                        : isFocused
+                          ? 'var(--brand-primary)'
+                          : 'var(--ink-primary)',
+                    }}
+                  >
+                    {idx + 1}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </section>
 
       {/* Expandable Readiness Check Card (Sarvam Prism) */}
       {readinessOpen && (
@@ -934,137 +1590,564 @@ export const LogTab: React.FC<LogTabProps> = ({
         </p>
       </div>
 
-      {/* Manual Tap Set Table */}
-      <section aria-label="Exercise Set Table" className="flex flex-col gap-3">
-        {exercises.map((exercise) => (
-          <div
-            key={exercise.id}
-            className="flex flex-col gap-2.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3.5"
-            style={{ boxShadow: 'var(--shadow-card)' }}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <h3 className="truncate font-display text-[15px] font-bold text-[var(--ink-primary)]">
-                  {exercise.name}
-                </h3>
-                <p className="text-[11px] font-semibold text-[var(--ink-muted)] capitalize">
-                  {exercise.muscleGroups.join(' · ')}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => removeExercise(exercise.id)}
-                aria-label={`Remove ${exercise.name}`}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)]"
-              >
-                <Trash2 size={16} />
-              </button>
-            </div>
-
-            {/* Table Column Headers */}
-            <div className="grid grid-cols-[32px_1fr_70px_60px_44px] items-center gap-2 px-1 text-[11px] font-bold tracking-wider text-[var(--ink-muted)] uppercase">
-              <span className="text-center">SET</span>
-              <span>PREV</span>
-              <span className="text-center">KG</span>
-              <span className="text-center">REPS</span>
-              <span className="text-center">OK</span>
-            </div>
-
-            {/* Set Rows */}
-            <div className="flex flex-col gap-1.5">
-              {exercise.sets.map((setEntry) => (
-                <div
-                  key={setEntry.id}
-                  className="grid min-h-[48px] grid-cols-[32px_1fr_70px_60px_44px] items-center gap-2 rounded-xl px-1 py-1 transition-colors"
-                  style={{
-                    backgroundColor: setEntry.completed ? 'var(--set-checked-bg)' : 'transparent',
-                  }}
-                >
-                  <span className="num-tabular text-center text-[14px] font-bold text-[var(--ink-primary)]">
-                    {setEntry.setNumber}
-                  </span>
-                  <span className="num-tabular truncate text-[12px] font-semibold text-[var(--ink-muted)]">
-                    {setEntry.prevLabel ?? '-'}
-                  </span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    aria-label={`${exercise.name} set ${setEntry.setNumber} kg`}
-                    value={String(setEntry.kg)}
-                    onChange={(e) =>
-                      updateSetField(exercise.id, setEntry.id, 'kg', e.target.value)
-                    }
-                    className="num-tabular h-11 w-full rounded-[10px] border border-transparent bg-[var(--bg-surface)] px-2 text-center text-[15px] font-bold text-[var(--ink-primary)]"
-                  />
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    aria-label={`${exercise.name} set ${setEntry.setNumber} reps`}
-                    value={String(setEntry.reps)}
-                    onChange={(e) =>
-                      updateSetField(exercise.id, setEntry.id, 'reps', e.target.value)
-                    }
-                    className="num-tabular h-11 w-full rounded-[10px] border border-transparent bg-[var(--bg-surface)] px-2 text-center text-[15px] font-bold text-[var(--ink-primary)]"
-                  />
-                  <button
-                    type="button"
-                    aria-label={`Mark ${exercise.name} set ${setEntry.setNumber} complete`}
-                    aria-pressed={setEntry.completed}
-                    onClick={() => toggleSetCompleted(exercise.id, setEntry.id)}
-                    className="flex h-11 w-11 items-center justify-center rounded-xl border transition-colors"
-                    style={{
-                      backgroundColor: setEntry.completed
-                        ? 'var(--brand-primary)'
-                        : 'var(--bg-surface)',
-                      borderColor: setEntry.completed
-                        ? 'var(--brand-primary)'
-                        : 'var(--border-subtle)',
-                      color: setEntry.completed ? '#FFFFFF' : 'var(--ink-muted)',
-                    }}
-                  >
-                    <Check size={18} strokeWidth={2.5} />
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            <button
-              type="button"
-              onClick={() => addSetToExercise(exercise.id)}
-              className="flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--bg-surface)] text-[13px] font-bold text-[var(--ink-primary)]"
-            >
-              <Plus size={15} />
-              <span>Add Set</span>
-            </button>
-          </div>
-        ))}
-
-        {/* + Add Exercise Quick-Add */}
-        <div className="flex flex-col gap-2">
+      {/* Undo Deleted Set Banner */}
+      {deletedSetUndo && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] px-3.5 py-2.5"
+        >
+          <span className="text-[12px] font-bold text-[var(--brand-primary)]">
+            Set removed from {deletedSetUndo.exerciseName}
+          </span>
           <button
             type="button"
-            onClick={() => setShowAddExercise((prev) => !prev)}
-            className="larch-flow-btn flex min-h-[46px] w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
+            onClick={handleUndoDeleteSet}
+            className="flex min-h-[34px] items-center gap-1 rounded-full bg-[var(--brand-primary)] px-3 text-[12px] font-bold text-white"
           >
-            <Plus size={16} />
-            <span>{copy.addExerciseBtn}</span>
+            <Undo2 size={13} />
+            <span>Undo</span>
           </button>
-
-          {showAddExercise && (
-            <div className="flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-              {QUICK_ADD_EXERCISES.map((preset) => (
-                <button
-                  key={preset.name}
-                  type="button"
-                  onClick={() => addQuickExercise(preset)}
-                  className="min-h-[44px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-[12px] font-bold text-[var(--ink-primary)]"
-                >
-                  + {preset.name}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
+      )}
+
+      {/* Focus Mode Prev/Next Navigation Bar */}
+      {layoutMode === 'focus' && exercises.length > 1 && (
+        <div className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-2">
+          <button
+            type="button"
+            disabled={focusedExIdx <= 0}
+            onClick={() => setFocusedExIdx((prev) => Math.max(0, prev - 1))}
+            className="flex min-h-[38px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)] disabled:opacity-40"
+          >
+            <ChevronLeft size={14} />
+            <span>Prev</span>
+          </button>
+          <span className="num-tabular text-[12px] font-bold text-[var(--ink-muted)]">
+            Exercise {focusedExIdx + 1} of {exercises.length}
+          </span>
+          <button
+            type="button"
+            disabled={focusedExIdx >= exercises.length - 1}
+            onClick={() => setFocusedExIdx((prev) => Math.min(exercises.length - 1, prev + 1))}
+            className="flex min-h-[38px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)] disabled:opacity-40"
+          >
+            <span>Next</span>
+            <ChevronRight size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* Pro Exercise Set Table */}
+      <section aria-label="Exercise Set Table" className="flex flex-col gap-3">
+        {displayedExercises.map(({ exercise, exIndex }) => {
+          const hist = exerciseHistoryById[exercise.id];
+          const trackingMode: TrackingMode = exercise.trackingMode ?? 'weighted';
+          const nudgeBump = parseNudgeBumpKg(hist?.progressionNudge);
+          const isCompact = layoutMode === 'compact';
+          const isList = layoutMode === 'list';
+          const canShowPlates = trackingMode === 'weighted';
+          const showInlinePlateMath =
+            showPlateMath && isBarbellEquipment(exercise.equipment) && trackingMode === 'weighted';
+          const exBarWeight =
+            exercise.equipment?.toLowerCase() === 'ez bar'
+              ? 10
+              : equipmentProfile.barWeightKg;
+
+          let workingCounter = 0;
+
+          return (
+            <div
+              key={exercise.id}
+              ref={(el) => {
+                exerciseCardRefs.current[exercise.id] = el;
+              }}
+              className={`flex flex-col ${isCompact ? 'gap-2 p-2.5' : 'gap-2.5 p-3.5'} ${
+                isList
+                  ? 'rounded-none border-b border-[var(--border-subtle)] bg-transparent px-1'
+                  : 'rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]'
+              }`}
+              style={isList ? undefined : { boxShadow: 'var(--shadow-card)' }}
+            >
+              {/* Exercise Header */}
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h3 className="truncate font-display text-[15px] font-bold text-[var(--ink-primary)]">
+                      {exercise.name}
+                    </h3>
+                    {exercise.supersetGroup && (
+                      <span className="rounded-full bg-[var(--brand-accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--brand-accent)]">
+                        Superset {exercise.supersetGroup}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[var(--ink-muted)]">
+                    <span className="capitalize">{exercise.muscleGroups.join(' · ')}</span>
+                    {exercise.equipment && (
+                      <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-primary)]">
+                        {exercise.equipment}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Last time / Best set real history line */}
+                  {!isCompact && (hist?.lastSetsSummary || hist?.bestSetLabel) && (
+                    <p className="num-tabular mt-1 text-[11px] font-semibold text-[var(--ink-muted)]">
+                      {hist.lastSetsSummary ? `Last: ${hist.lastSetsSummary}` : ''}
+                      {hist.lastSetsSummary && hist.bestSetLabel ? ' · ' : ''}
+                      {hist.bestSetLabel ? `Best: ${hist.bestSetLabel}` : ''}
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => removeExercise(exercise.id)}
+                  aria-label={`Remove ${exercise.name}`}
+                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)]"
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+
+              {/* Linear Progression Nudge Pill */}
+              {!isCompact && hist?.progressionNudge && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--brand-primary-soft)] px-3 py-2">
+                  <p className="text-[11px] leading-snug font-bold text-[var(--brand-primary)]">
+                    {hist.progressionNudge}
+                  </p>
+                  {nudgeBump && trackingMode === 'weighted' && (
+                    <button
+                      type="button"
+                      onClick={() => applyProgressionBump(exercise.id, nudgeBump)}
+                      className="num-tabular shrink-0 rounded-full bg-[var(--brand-primary)] px-2.5 py-1 text-[11px] font-bold text-white"
+                    >
+                      Apply +{nudgeBump} kg
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {/* Card Action Bar: Swap, Plates, Link Superset */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLibraryModalState({
+                      mode: 'swap',
+                      exerciseId: exercise.id,
+                      sourceName: exercise.name,
+                      primaryMuscle: exercise.muscleGroups[0] ?? 'chest',
+                    })
+                  }
+                  className="flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-bold text-[var(--ink-primary)]"
+                >
+                  <Repeat2 size={12} />
+                  <span>Swap</span>
+                </button>
+
+                {canShowPlates && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const targetSet =
+                        exercise.sets.find((s) => !s.completed) ?? exercise.sets[0];
+                      if (!targetSet) return;
+                      setPlateSheetState({
+                        exerciseId: exercise.id,
+                        setId: targetSet.id,
+                        initialKg: targetSet.kg,
+                        barWeightKg: exBarWeight,
+                      });
+                    }}
+                    className="flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-bold text-[var(--ink-primary)]"
+                  >
+                    <Disc size={12} />
+                    <span>Plates</span>
+                  </button>
+                )}
+
+                {exIndex < exercises.length - 1 && (
+                  <button
+                    type="button"
+                    onClick={() => toggleLinkSuperset(exIndex)}
+                    className="flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold"
+                    style={{
+                      backgroundColor:
+                        exercise.supersetGroup &&
+                        exercise.supersetGroup === exercises[exIndex + 1]?.supersetGroup
+                          ? 'var(--brand-accent-soft)'
+                          : 'var(--bg-surface)',
+                      borderColor:
+                        exercise.supersetGroup &&
+                        exercise.supersetGroup === exercises[exIndex + 1]?.supersetGroup
+                          ? 'var(--brand-accent)'
+                          : 'var(--border-subtle)',
+                      color:
+                        exercise.supersetGroup &&
+                        exercise.supersetGroup === exercises[exIndex + 1]?.supersetGroup
+                          ? 'var(--brand-accent)'
+                          : 'var(--ink-muted)',
+                    }}
+                  >
+                    <Link2 size={12} />
+                    <span>
+                      {exercise.supersetGroup &&
+                      exercise.supersetGroup === exercises[exIndex + 1]?.supersetGroup
+                        ? 'Unlink'
+                        : 'Link Superset'}
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {/* Table Column Headers */}
+              <div
+                className={`grid items-center gap-1.5 px-1 text-[10px] font-bold tracking-wider text-[var(--ink-muted)] uppercase ${
+                  showRirColumn
+                    ? 'grid-cols-[32px_1fr_1fr_38px_40px]'
+                    : 'grid-cols-[32px_1fr_1fr_40px]'
+                }`}
+              >
+                <span className="text-center">SET</span>
+                <span className="text-center">
+                  {trackingMode === 'bodyweight' ? 'LOAD' : 'KG'}
+                </span>
+                <span className="text-center">
+                  {trackingMode === 'timed'
+                    ? 'SEC'
+                    : trackingMode === 'distance'
+                      ? 'M'
+                      : 'REPS'}
+                </span>
+                {showRirColumn && <span className="text-center">RIR</span>}
+                <span className="text-center">OK</span>
+              </div>
+
+              {/* Tactile Set Rows */}
+              <div className="flex flex-col gap-1.5">
+                {exercise.sets.map((setEntry) => {
+                  const isWorking = (setEntry.setType ?? 'normal') !== 'warmup';
+                  if (isWorking) {
+                    workingCounter += 1;
+                  }
+                  const badge = getSetBadgeDisplay(setEntry, workingCounter || setEntry.setNumber);
+                  const isPrRow =
+                    trackingMode === 'weighted' &&
+                    isWorking &&
+                    setEntry.completed &&
+                    (hist?.bestE1rm ?? 0) > 0 &&
+                    estimateEpley1RM(setEntry.kg, setEntry.reps) > (hist?.bestE1rm ?? 0);
+                  const isRirOpen =
+                    activeRirPicker?.exId === exercise.id &&
+                    activeRirPicker?.setId === setEntry.id;
+                  const plateBreakdown =
+                    showInlinePlateMath && isWorking && setEntry.kg > exBarWeight
+                      ? calculateBarbellPlates(
+                          setEntry.kg,
+                          exBarWeight,
+                          equipmentProfile.availablePlatesKg,
+                        )
+                      : null;
+                  const repStep = trackingMode === 'timed' || trackingMode === 'distance' ? 5 : 1;
+
+                  return (
+                    <div
+                      key={setEntry.id}
+                      className="flex flex-col gap-1 rounded-xl px-1 py-1 transition-colors"
+                      style={{
+                        backgroundColor: setEntry.completed
+                          ? 'var(--set-checked-bg)'
+                          : 'transparent',
+                      }}
+                    >
+                      <div
+                        className={`grid items-center gap-1.5 ${
+                          isCompact ? 'min-h-[40px]' : 'min-h-[46px]'
+                        } ${
+                          showRirColumn
+                            ? 'grid-cols-[32px_1fr_1fr_38px_40px]'
+                            : 'grid-cols-[32px_1fr_1fr_40px]'
+                        }`}
+                      >
+                        {/* Tap to cycle set tag (W / 1..N / D / F) */}
+                        <button
+                          type="button"
+                          onClick={() => cycleSetType(exercise.id, setEntry.id)}
+                          aria-label={`${exercise.name} set ${setEntry.setNumber} type: ${badge.ariaTag}. Tap to change`}
+                          className="num-tabular flex h-9 w-8 items-center justify-center rounded-lg border border-[var(--border-subtle)] text-[12px] font-extrabold"
+                          style={{ backgroundColor: badge.bg, color: badge.ink }}
+                        >
+                          {badge.text}
+                        </button>
+
+                        {/* KG Stepper + Input (or BW chip for bodyweight) */}
+                        {trackingMode === 'bodyweight' ? (
+                          <div className="flex h-10 items-center justify-center rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[12px] font-bold text-[var(--ink-muted)]">
+                            BW
+                          </div>
+                        ) : (
+                          <div className="flex items-center gap-0.5 rounded-[10px] bg-[var(--bg-surface)] px-0.5">
+                            {!isCompact && (
+                              <button
+                                type="button"
+                                aria-label={`Decrease ${exercise.name} set ${setEntry.setNumber} kg`}
+                                onClick={() =>
+                                  stepSetField(exercise.id, setEntry.id, 'kg', -2.5, trackingMode)
+                                }
+                                className="flex h-9 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)]"
+                              >
+                                <Minus size={12} />
+                              </button>
+                            )}
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              aria-label={`${exercise.name} set ${setEntry.setNumber} kg`}
+                              value={String(setEntry.kg)}
+                              onChange={(e) =>
+                                updateSetField(
+                                  exercise.id,
+                                  setEntry.id,
+                                  'kg',
+                                  e.target.value,
+                                  trackingMode,
+                                )
+                              }
+                              className="num-tabular h-10 w-full min-w-0 bg-transparent text-center text-[14px] font-bold text-[var(--ink-primary)] focus:outline-none"
+                            />
+                            {!isCompact && (
+                              <button
+                                type="button"
+                                aria-label={`Increase ${exercise.name} set ${setEntry.setNumber} kg`}
+                                onClick={() =>
+                                  stepSetField(exercise.id, setEntry.id, 'kg', 2.5, trackingMode)
+                                }
+                                className="flex h-9 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)]"
+                              >
+                                <Plus size={12} />
+                              </button>
+                            )}
+                          </div>
+                        )}
+
+                        {/* REPS / SEC / M Stepper + Input */}
+                        <div className="flex items-center gap-0.5 rounded-[10px] bg-[var(--bg-surface)] px-0.5">
+                          {!isCompact && (
+                            <button
+                              type="button"
+                              aria-label={`Decrease ${exercise.name} set ${setEntry.setNumber} reps`}
+                              onClick={() =>
+                                stepSetField(
+                                  exercise.id,
+                                  setEntry.id,
+                                  'reps',
+                                  -repStep,
+                                  trackingMode,
+                                )
+                              }
+                              className="flex h-9 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)]"
+                            >
+                              <Minus size={12} />
+                            </button>
+                          )}
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            aria-label={`${exercise.name} set ${setEntry.setNumber} reps`}
+                            value={String(setEntry.reps)}
+                            onChange={(e) =>
+                              updateSetField(
+                                exercise.id,
+                                setEntry.id,
+                                'reps',
+                                e.target.value,
+                                trackingMode,
+                              )
+                            }
+                            className="num-tabular h-10 w-full min-w-0 bg-transparent text-center text-[14px] font-bold text-[var(--ink-primary)] focus:outline-none"
+                          />
+                          {!isCompact && (
+                            <button
+                              type="button"
+                              aria-label={`Increase ${exercise.name} set ${setEntry.setNumber} reps`}
+                              onClick={() =>
+                                stepSetField(
+                                  exercise.id,
+                                  setEntry.id,
+                                  'reps',
+                                  repStep,
+                                  trackingMode,
+                                )
+                              }
+                              className="flex h-9 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)]"
+                            >
+                              <Plus size={12} />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Optional RIR Cell */}
+                        {showRirColumn && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setActiveRirPicker((prev) =>
+                                prev?.exId === exercise.id && prev?.setId === setEntry.id
+                                  ? null
+                                  : { exId: exercise.id, setId: setEntry.id },
+                              )
+                            }
+                            aria-label={`Set RIR for ${exercise.name} set ${setEntry.setNumber}`}
+                            className="num-tabular flex h-10 w-full items-center justify-center rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[12px] font-bold"
+                            style={{
+                              color:
+                                typeof setEntry.rir === 'number'
+                                  ? 'var(--brand-primary)'
+                                  : 'var(--ink-muted)',
+                            }}
+                          >
+                            {typeof setEntry.rir === 'number' ? setEntry.rir : '-'}
+                          </button>
+                        )}
+
+                        {/* Complete Check Button */}
+                        <button
+                          type="button"
+                          aria-label={`Mark ${exercise.name} set ${setEntry.setNumber} complete`}
+                          aria-pressed={setEntry.completed}
+                          onClick={() => toggleSetCompleted(exercise.id, setEntry.id)}
+                          className="flex h-10 w-10 items-center justify-center rounded-xl border transition-colors"
+                          style={{
+                            backgroundColor: setEntry.completed
+                              ? 'var(--brand-primary)'
+                              : 'var(--bg-surface)',
+                            borderColor: setEntry.completed
+                              ? 'var(--brand-primary)'
+                              : 'var(--border-subtle)',
+                            color: setEntry.completed ? '#FFFFFF' : 'var(--ink-muted)',
+                          }}
+                        >
+                          <Check size={17} strokeWidth={2.5} />
+                        </button>
+                      </div>
+
+                      {/* Inline RIR Quick-Pick Row */}
+                      {isRirOpen && (
+                        <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[var(--bg-surface)] p-1.5">
+                          <span className="px-1 text-[10px] font-bold text-[var(--ink-muted)] uppercase">
+                            Reps in reserve:
+                          </span>
+                          {RIR_CHOICES.map((choice) => (
+                            <button
+                              key={choice.label}
+                              type="button"
+                              onClick={() => updateSetRir(exercise.id, setEntry.id, choice.value)}
+                              className="min-h-[30px] rounded-full border px-2.5 text-[11px] font-bold"
+                              style={{
+                                backgroundColor:
+                                  setEntry.rir === choice.value
+                                    ? 'var(--brand-primary)'
+                                    : 'var(--bg-surface-alt)',
+                                borderColor:
+                                  setEntry.rir === choice.value
+                                    ? 'var(--brand-primary)'
+                                    : 'var(--border-subtle)',
+                                color:
+                                  setEntry.rir === choice.value
+                                    ? '#FFFFFF'
+                                    : 'var(--ink-primary)',
+                              }}
+                            >
+                              {choice.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+
+                      {/* Meta Row: Prev hint, Inline Plate Math, Live Private PR Chip, Copy & Delete Set */}
+                      {!isCompact && (
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 px-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {setEntry.prevLabel && setEntry.prevLabel !== '-' && (
+                              <span className="num-tabular text-[10px] font-semibold text-[var(--ink-muted)]">
+                                Prev {setEntry.prevLabel}
+                              </span>
+                            )}
+                            {plateBreakdown && plateBreakdown.perSide.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPlateSheetState({
+                                    exerciseId: exercise.id,
+                                    setId: setEntry.id,
+                                    initialKg: setEntry.kg,
+                                    barWeightKg: exBarWeight,
+                                  })
+                                }
+                                className="num-tabular rounded-full bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-muted)] underline-offset-2 hover:underline"
+                              >
+                                {plateBreakdown.perSide.join(' + ')} kg/side ({exBarWeight} kg bar)
+                              </button>
+                            )}
+                            {isPrRow && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--brand-primary)]">
+                                <Award size={11} />
+                                <span>New Best e1RM</span>
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => copySetInExercise(exercise.id, setEntry.id)}
+                              aria-label={`Copy ${exercise.name} set ${setEntry.setNumber}`}
+                              className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-muted)] hover:bg-[var(--bg-surface)]"
+                            >
+                              <Copy size={12} />
+                            </button>
+                            {exercise.sets.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => deleteSetWithUndo(exercise.id, setEntry.id)}
+                                aria-label={`Delete ${exercise.name} set ${setEntry.setNumber}`}
+                                className="flex h-7 w-7 items-center justify-center rounded-lg text-[var(--ink-muted)] hover:bg-[var(--bg-surface)]"
+                              >
+                                <Trash2 size={12} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => addSetToExercise(exercise.id)}
+                className="flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--bg-surface)] text-[13px] font-bold text-[var(--ink-primary)]"
+              >
+                <Plus size={15} />
+                <span>Add Set</span>
+              </button>
+            </div>
+          );
+        })}
+
+        {/* Browse 1,326 Exercises Library CTA */}
+        <button
+          type="button"
+          onClick={() => setLibraryModalState({ mode: 'add' })}
+          className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
+        >
+          <Search size={16} className="text-[var(--brand-primary)]" />
+          <span>Browse 1,326 Exercises</span>
+        </button>
       </section>
 
       {/* Optional Local Photo Checkpoint & Partner Tag Card */}
@@ -1211,6 +2294,38 @@ export const LogTab: React.FC<LogTabProps> = ({
         {finishing ? <Loader2 size={18} className="animate-spin" /> : <Check size={19} />}
         <span>{finishing ? copy.savingBtn : copy.finishCheckpointBtn}</span>
       </button>
+
+      {/* 1,326-Exercise Library Modal (Add & Machine-Taken Swap) */}
+      {libraryModalState && (
+        <ExerciseLibraryModal
+          mode={libraryModalState.mode}
+          initialMuscle={
+            libraryModalState.mode === 'swap' ? libraryModalState.primaryMuscle : 'all'
+          }
+          swapSourceName={
+            libraryModalState.mode === 'swap' ? libraryModalState.sourceName : undefined
+          }
+          customExercises={customExercises}
+          ownedEquipment={equipmentProfile.ownedEquipment}
+          gender={profile.bodyDiagramGender ?? 'male'}
+          onSelectExercise={handleSelectCatalogExercise}
+          onCreateCustomExercise={onSaveCustomExercise}
+          onClose={() => setLibraryModalState(null)}
+        />
+      )}
+
+      {/* Barbell Plate Calculator Sheet */}
+      {plateSheetState && (
+        <PlateCalculatorSheet
+          initialKg={plateSheetState.initialKg}
+          barWeightKg={plateSheetState.barWeightKg}
+          availablePlatesKg={equipmentProfile.availablePlatesKg}
+          onApplyKg={(kg) =>
+            updateSetField(plateSheetState.exerciseId, plateSheetState.setId, 'kg', String(kg))
+          }
+          onClose={() => setPlateSheetState(null)}
+        />
+      )}
 
       {/* Document AI Trainer Split Importer Sheet */}
       {splitModalOpen && (
