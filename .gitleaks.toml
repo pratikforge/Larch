@@ -15,4 +15,5 @@ paths = [
   '''\.gitleaks\.toml$''',
   '''\.github/workflows/ci\.yml$''',
   '''\.githooks/''',
+  '''\.env\.example$''',
 ]
