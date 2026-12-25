@@ -83,6 +83,9 @@ export default defineConfig({
           if (id.includes('node_modules/dexie')) {
             return 'vendor_dexie';
           }
+          if (id.includes('src/data/bodyMapPaths')) {
+            return 'data_bodymap';
+          }
           return undefined;
         },
       },

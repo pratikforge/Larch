@@ -126,7 +126,9 @@ export function getLanguageOption(code?: string): LanguageOption {
 
 export interface UiCopy {
   tabYou: string;
+  tabPlan: string;
   tabLog: string;
+  tabStats: string;
   tabClub: string;
   hiPrefix: string;
   todayTapToLog: string;
@@ -186,7 +188,9 @@ export interface UiCopy {
 const COPY_BY_LANGUAGE: Record<SupportedLanguageCode, UiCopy> = {
   'en-IN': {
     tabYou: 'You',
+    tabPlan: 'Plan',
     tabLog: 'Log',
+    tabStats: 'Stats',
     tabClub: 'Club',
     hiPrefix: 'Hi',
     todayTapToLog: 'Today · Tap to Log',
@@ -244,7 +248,9 @@ const COPY_BY_LANGUAGE: Record<SupportedLanguageCode, UiCopy> = {
   },
   'hi-IN': {
     tabYou: 'आप',
+    tabPlan: 'प्लान',
     tabLog: 'लॉग',
+    tabStats: 'आँकड़े',
     tabClub: 'क्लब',
     hiPrefix: 'नमस्ते',
     todayTapToLog: 'आज · लॉग करने के लिए टैप करें',
@@ -302,7 +308,9 @@ const COPY_BY_LANGUAGE: Record<SupportedLanguageCode, UiCopy> = {
   },
   'ta-IN': {
     tabYou: 'நீங்கள்',
+    tabPlan: 'திட்டம்',
     tabLog: 'பதிவு',
+    tabStats: 'புள்ளி',
     tabClub: 'குழு',
     hiPrefix: 'வணக்கம்',
     todayTapToLog: 'இன்று · பதிவு செய்ய தட்டவும்',
@@ -360,7 +368,9 @@ const COPY_BY_LANGUAGE: Record<SupportedLanguageCode, UiCopy> = {
   },
   'te-IN': {
     tabYou: 'మీరు',
+    tabPlan: 'ప్లాన్',
     tabLog: 'లాగ్',
+    tabStats: 'గణాంకాలు',
     tabClub: 'క్లబ్',
     hiPrefix: 'నమస్కారం',
     todayTapToLog: 'ఈరోజు · లాగ్ చేయడానికి తాకండి',
@@ -418,7 +428,9 @@ const COPY_BY_LANGUAGE: Record<SupportedLanguageCode, UiCopy> = {
   },
   'kn-IN': {
     tabYou: 'ನೀವು',
+    tabPlan: 'ಯೋಜನೆ',
     tabLog: 'ಲಾಗ್',
+    tabStats: 'ಅಂಕಿಅಂಶ',
     tabClub: 'ಕ್ಲಬ್',
     hiPrefix: 'ನಮಸ್ಕಾರ',
     todayTapToLog: 'ಇಂದು · ಲಾಗ್ ಮಾಡಲು ಟ್ಯಾಪ್ ಮಾಡಿ',
@@ -476,7 +488,9 @@ const COPY_BY_LANGUAGE: Record<SupportedLanguageCode, UiCopy> = {
   },
   'ml-IN': {
     tabYou: 'നിങ്ങൾ',
+    tabPlan: 'പ്ലാൻ',
     tabLog: 'ലോഗ്',
+    tabStats: 'കണക്കുകൾ',
     tabClub: 'ക്ലബ്',
     hiPrefix: 'നമസ്കാരം',
     todayTapToLog: 'ഇന്ന് · ലോഗ് ചെയ്യാൻ ടാപ്പ് ചെയ്യൂ',
@@ -534,7 +548,9 @@ const COPY_BY_LANGUAGE: Record<SupportedLanguageCode, UiCopy> = {
   },
   'mr-IN': {
     tabYou: 'तुम्ही',
+    tabPlan: 'नियोजन',
     tabLog: 'लॉग',
+    tabStats: 'आकडेवारी',
     tabClub: 'क्लब',
     hiPrefix: 'नमस्कार',
     todayTapToLog: 'आज · लॉग करण्यासाठी टॅप करा',
@@ -592,7 +608,9 @@ const COPY_BY_LANGUAGE: Record<SupportedLanguageCode, UiCopy> = {
   },
   'bn-IN': {
     tabYou: 'আপনি',
+    tabPlan: 'প্ল্যান',
     tabLog: 'লগ',
+    tabStats: 'পরিসংখ্যান',
     tabClub: 'ক্লাব',
     hiPrefix: 'নমস্কার',
     todayTapToLog: 'আজ · লগ করতে ট্যাপ করুন',
@@ -650,7 +668,9 @@ const COPY_BY_LANGUAGE: Record<SupportedLanguageCode, UiCopy> = {
   },
   'gu-IN': {
     tabYou: 'તમે',
+    tabPlan: 'પ્લાન',
     tabLog: 'લોગ',
+    tabStats: 'આંકડા',
     tabClub: 'ક્લબ',
     hiPrefix: 'નમસ્તે',
     todayTapToLog: 'આજે · લોગ કરવા ટૅપ કરો',
@@ -708,7 +728,9 @@ const COPY_BY_LANGUAGE: Record<SupportedLanguageCode, UiCopy> = {
   },
   'pa-IN': {
     tabYou: 'ਤੁਸੀਂ',
+    tabPlan: 'ਪਲਾਨ',
     tabLog: 'ਲੌਗ',
+    tabStats: 'ਅੰਕੜੇ',
     tabClub: 'ਕਲੱਬ',
     hiPrefix: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ',
     todayTapToLog: 'ਅੱਜ · ਲੌਗ ਕਰਨ ਲਈ ਟੈਪ ਕਰੋ',
@@ -766,7 +788,9 @@ const COPY_BY_LANGUAGE: Record<SupportedLanguageCode, UiCopy> = {
   },
   'od-IN': {
     tabYou: 'ଆପଣ',
+    tabPlan: 'ଯୋଜନା',
     tabLog: 'ଲଗ୍',
+    tabStats: 'ତଥ୍ୟ',
     tabClub: 'କ୍ଲବ୍',
     hiPrefix: 'ନମସ୍କାର',
     todayTapToLog: 'ଆଜି · ଲଗ୍ କରିବାକୁ ଟ୍ୟାପ୍ କରନ୍ତୁ',

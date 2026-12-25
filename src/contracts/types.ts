@@ -1,8 +1,52 @@
 export type SeasonThemeId = 'winter_christmas' | 'spring' | 'summer' | 'autumn' | 'festive';
-export type TabId = 'you' | 'log' | 'club';
+export type TabId = 'you' | 'plan' | 'log' | 'stats' | 'club';
 export type ReadinessDecision = 'push' | 'steady' | 'go_easy';
 export type ClubVisibility = 'friends' | 'public';
 export type MilestoneType = 'checkpoint' | 'pr' | 'event_prep';
+export type SetTag = 'normal' | 'warmup' | 'drop' | 'failure';
+export type TrackingMode = 'weighted' | 'bodyweight' | 'timed' | 'distance';
+export type WorkoutLayoutMode = 'cards' | 'list' | 'compact' | 'focus';
+export type MuscleMapMode = 'volume' | 'fatigue' | 'strength';
+export type BodyDiagramGender = 'male' | 'female';
+export type PlanMode = 'fixed_week' | 'rotation';
+
+export interface CatalogExercise {
+  id: string;
+  n: string;
+  hi?: string;
+  m: MuscleGroup[];
+  e: string;
+  t: TrackingMode;
+  s?: string[];
+  isCustom?: boolean;
+}
+
+export interface GymEquipmentProfile {
+  id: string;
+  name: string;
+  barWeightKg: number;
+  availablePlatesKg: number[];
+  ownedEquipment: string[];
+}
+
+export interface RoutineExerciseSpec {
+  name: string;
+  muscleGroups: MuscleGroup[];
+  targetSets: number;
+  targetReps: string;
+  trackingMode?: TrackingMode;
+  equipment?: string;
+  supersetGroup?: string;
+}
+
+export interface WorkoutRoutine {
+  id: string;
+  name: string;
+  weekday?: number;
+  rotationOrder: number;
+  focusTag?: string;
+  exercises: RoutineExerciseSpec[];
+}
 
 export const INDIAN_LANGUAGE_CODES = [
   'hi-IN',
@@ -101,6 +145,14 @@ export interface UserProfile {
   inviteCode: string;
   activeThemeId: SeasonThemeId;
   isDemoMode: boolean;
+  seasonalAtmosphere?: boolean;
+  bodyDiagramGender?: BodyDiagramGender;
+  showRirColumn?: boolean;
+  showPlateMath?: boolean;
+  planMode?: PlanMode;
+  rotationCursor?: number;
+  workoutLayout?: WorkoutLayoutMode;
+  equipmentProfile?: GymEquipmentProfile;
 }
 
 export interface SetEntry {
@@ -110,6 +162,11 @@ export interface SetEntry {
   reps: number;
   completed: boolean;
   prevLabel?: string;
+  setType?: SetTag;
+  rir?: number;
+  note?: string;
+  distanceMeters?: number;
+  durationSec?: number;
 }
 
 export interface ExerciseBlock {
@@ -117,6 +174,10 @@ export interface ExerciseBlock {
   name: string;
   muscleGroups: MuscleGroup[];
   sets: SetEntry[];
+  equipment?: string;
+  trackingMode?: TrackingMode;
+  supersetGroup?: string;
+  note?: string;
 }
 
 export interface WorkoutCheckpoint {
