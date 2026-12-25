@@ -1,0 +1,131 @@
+{
+  "schemaVersion": "1.0.0",
+  "defaultThemeId": "winter_christmas",
+  "themes": {
+    "winter_christmas": {
+      "id": "winter_christmas",
+      "label": "Winter · Christmas",
+      "season": "winter",
+      "terrainMotif": "pine_snow_minimal",
+      "tokens": {
+        "--bg-canvas": "#FAF9F7",
+        "--bg-surface": "#F2F0EC",
+        "--bg-surface-alt": "#FFFFFF",
+        "--border-subtle": "#E3DFD8",
+        "--ink-primary": "#1A1918",
+        "--ink-muted": "#5F5C58",
+        "--brand-primary": "#2B5D47",
+        "--brand-primary-ink": "#FFFFFF",
+        "--brand-primary-soft": "#E6F0EB",
+        "--brand-accent": "#B5382A",
+        "--brand-accent-ink": "#FFFFFF",
+        "--brand-accent-soft": "#FAEAE8",
+        "--hold-wave-bg": "#1C2621",
+        "--path-track": "#DDD8CF",
+        "--cta-disabled-bg": "#E8E5DF",
+        "--cta-disabled-ink": "#6E6A65",
+        "--desktop-backdrop": "#EDEAE4"
+      }
+    },
+    "spring": {
+      "id": "spring",
+      "label": "Spring · Botanical",
+      "season": "spring",
+      "terrainMotif": "leaf_sprig_minimal",
+      "tokens": {
+        "--bg-canvas": "#FBFBF7",
+        "--bg-surface": "#F1F3EC",
+        "--bg-surface-alt": "#FFFFFF",
+        "--border-subtle": "#DFE5DA",
+        "--ink-primary": "#1B211C",
+        "--ink-muted": "#566158",
+        "--brand-primary": "#2F6B4F",
+        "--brand-primary-ink": "#FFFFFF",
+        "--brand-primary-soft": "#E6F2EC",
+        "--brand-accent": "#B84A62",
+        "--brand-accent-ink": "#FFFFFF",
+        "--brand-accent-soft": "#FCECEF",
+        "--hold-wave-bg": "#1D2922",
+        "--path-track": "#D9E0D4",
+        "--cta-disabled-bg": "#E6EAE3",
+        "--cta-disabled-ink": "#667068",
+        "--desktop-backdrop": "#E9EDE4"
+      }
+    },
+    "summer": {
+      "id": "summer",
+      "label": "Summer · Warm Linen",
+      "season": "summer",
+      "terrainMotif": "sun_arc_minimal",
+      "tokens": {
+        "--bg-canvas": "#FCF9F4",
+        "--bg-surface": "#F4EFE6",
+        "--bg-surface-alt": "#FFFFFF",
+        "--border-subtle": "#E7DFD3",
+        "--ink-primary": "#211C17",
+        "--ink-muted": "#635A51",
+        "--brand-primary": "#9E4B28",
+        "--brand-primary-ink": "#FFFFFF",
+        "--brand-primary-soft": "#F7EAE4",
+        "--brand-accent": "#2B6A84",
+        "--brand-accent-ink": "#FFFFFF",
+        "--brand-accent-soft": "#E6F1F5",
+        "--hold-wave-bg": "#2A211B",
+        "--path-track": "#E3DACB",
+        "--cta-disabled-bg": "#EBE4D9",
+        "--cta-disabled-ink": "#70665C",
+        "--desktop-backdrop": "#EFE9DE"
+      }
+    },
+    "autumn": {
+      "id": "autumn",
+      "label": "Autumn · Golden Larch",
+      "season": "autumn",
+      "terrainMotif": "drifting_leaf_minimal",
+      "tokens": {
+        "--bg-canvas": "#FAF7F2",
+        "--bg-surface": "#F1EBE1",
+        "--bg-surface-alt": "#FFFFFF",
+        "--border-subtle": "#E4DACB",
+        "--ink-primary": "#221C16",
+        "--ink-muted": "#655B50",
+        "--brand-primary": "#7C4B27",
+        "--brand-primary-ink": "#FFFFFF",
+        "--brand-primary-soft": "#F3EAE3",
+        "--brand-accent": "#A63D2B",
+        "--brand-accent-ink": "#FFFFFF",
+        "--brand-accent-soft": "#F9E9E6",
+        "--hold-wave-bg": "#292019",
+        "--path-track": "#DFD4C3",
+        "--cta-disabled-bg": "#E8E0D4",
+        "--cta-disabled-ink": "#6F655B",
+        "--desktop-backdrop": "#ECE4D7"
+      }
+    },
+    "festive": {
+      "id": "festive",
+      "label": "Festive · Celebration",
+      "season": "festive",
+      "terrainMotif": "diya_sparkle_minimal",
+      "tokens": {
+        "--bg-canvas": "#FCF9F2",
+        "--bg-surface": "#F5EFE0",
+        "--bg-surface-alt": "#FFFFFF",
+        "--border-subtle": "#E9DEC8",
+        "--ink-primary": "#231A14",
+        "--ink-muted": "#66584C",
+        "--brand-primary": "#8A5A10",
+        "--brand-primary-ink": "#FFFFFF",
+        "--brand-primary-soft": "#F8F0DF",
+        "--brand-accent": "#B03025",
+        "--brand-accent-ink": "#FFFFFF",
+        "--brand-accent-soft": "#FCEAE8",
+        "--hold-wave-bg": "#2B1E14",
+        "--path-track": "#E4D7BE",
+        "--cta-disabled-bg": "#ECE4D4",
+        "--cta-disabled-ink": "#706256",
+        "--desktop-backdrop": "#F0E8D6"
+      }
+    }
+  }
+}
