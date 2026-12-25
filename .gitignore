@@ -1,0 +1,22 @@
+# Secrets & local environment overrides (NEVER commit)
+.env
+.env.local
+.env.*.local
+
+# Dependencies & build outputs
+node_modules/
+dist/
+.vercel/
+
+# Mobile native build caches
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.keystore
+*.jks
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db

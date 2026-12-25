@@ -1,0 +1,38 @@
+name: Larch CI Quality & Security Gate
+
+on:
+  push:
+    branches: [main, integration/*, feat/*]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test:all
+      - run: pnpm build
+      - name: Embargo Hygiene Gate
+        run: |
+          if grep -rnE "v4-pro|sarvam-preview|buildwithfern" src api public README.md; then
+            echo "EMBARGO LEAK DETECTED"
+            exit 1
+          fi

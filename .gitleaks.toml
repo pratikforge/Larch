@@ -1,0 +1,24 @@
+title = "Larch Secret & Embargo Scanning Policy"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "sarvam-api-key"
+description = "Hardcoded Sarvam API subscription key"
+regex = '''(?i)(?:sarvam[_-]?api[_-]?key|api-subscription-key)\s*[:=]\s*["']?([a-zA-Z0-9_\-]{20,})["']?'''
+tags = ["key", "sarvam"]
+
+[[rules]]
+id = "sarvam-preview-link"
+description = "Embargoed preview link or internal preview identifier"
+regex = '''(?i)sarvam-preview[a-z0-9._/-]*'''
+tags = ["embargo", "sarvam"]
+
+[allowlist]
+description = "Allow secret-scanning configuration and CI hygiene gate definitions"
+paths = [
+  '''\.gitleaks\.toml$''',
+  '''\.github/workflows/ci\.yml$''',
+  '''\.githooks/''',
+]
