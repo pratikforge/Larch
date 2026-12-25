@@ -1,12 +1,15 @@
 import Dexie, { type Table } from 'dexie';
 import { VAULT_DB_NAME } from '../config/brand';
 import type {
+  CatalogExercise,
   ClubPost,
   LocalProgressPhoto,
   MutualFriend,
   UserProfile,
   WorkoutCheckpoint,
+  WorkoutRoutine,
 } from '../contracts/types';
+import { STARTER_PLAN_BUNDLES } from './proLifter';
 import { createDemoProfile, SEED_DEMO_CHECKPOINTS } from './seedData';
 
 class LarchLocalVault extends Dexie {
@@ -15,6 +18,8 @@ class LarchLocalVault extends Dexie {
   photos!: Table<LocalProgressPhoto, string>;
   clubPosts!: Table<ClubPost, string>;
   friends!: Table<MutualFriend, string>;
+  routines!: Table<WorkoutRoutine, string>;
+  customExercises!: Table<CatalogExercise, string>;
 
   constructor() {
     super(VAULT_DB_NAME);
@@ -25,6 +30,15 @@ class LarchLocalVault extends Dexie {
       clubPosts: 'id, visibility, createdAt',
       friends: 'id, status, inviteCode',
     });
+    this.version(2).stores({
+      profile: 'id',
+      checkpoints: 'id, checkpointNumber, dateISO, createdAt',
+      photos: 'id, checkpointId, dateISO, createdAt',
+      clubPosts: 'id, visibility, createdAt',
+      friends: 'id, status, inviteCode',
+      routines: 'id, rotationOrder, weekday',
+      customExercises: 'id, n',
+    });
   }
 }
 
@@ -34,18 +48,40 @@ export async function loadAppState(): Promise<{
   profile: UserProfile | null;
   checkpoints: WorkoutCheckpoint[];
   photos: LocalProgressPhoto[];
+  routines: WorkoutRoutine[];
+  customExercises: CatalogExercise[];
 }> {
-  const [profiles, checkpoints, photos] = await Promise.all([
+  const [profiles, checkpoints, photos, routines, customExercises] = await Promise.all([
     larchDb.profile.toArray(),
     larchDb.checkpoints.orderBy('checkpointNumber').toArray(),
     larchDb.photos.orderBy('createdAt').reverse().toArray(),
+    larchDb.routines.orderBy('rotationOrder').toArray(),
+    larchDb.customExercises.toArray(),
   ]);
 
   return {
     profile: profiles[0] ?? null,
     checkpoints,
     photos,
+    routines: routines.length > 0 ? routines : [...STARTER_PLAN_BUNDLES[0].routines],
+    customExercises,
   };
+}
+
+export async function saveRoutines(routines: WorkoutRoutine[]): Promise<void> {
+  await larchDb.transaction('rw', larchDb.routines, async () => {
+    await larchDb.routines.clear();
+    await larchDb.routines.bulkPut(routines);
+  });
+}
+
+export async function saveCustomExercise(exercise: CatalogExercise): Promise<void> {
+  await larchDb.customExercises.put({ ...exercise, isCustom: true });
+}
+
+export async function bulkImportCheckpoints(cps: WorkoutCheckpoint[]): Promise<void> {
+  if (cps.length === 0) return;
+  await larchDb.checkpoints.bulkPut(cps);
 }
 
 export async function saveUserProfile(profile: UserProfile): Promise<void> {
@@ -101,24 +137,31 @@ export async function resetLocalDatabase(): Promise<void> {
     larchDb.photos.clear(),
     larchDb.clubPosts.clear(),
     larchDb.friends.clear(),
+    larchDb.routines.clear(),
+    larchDb.customExercises.clear(),
   ]);
 }
 
 export async function seedDemoWorkspace(): Promise<{
   profile: UserProfile;
   checkpoints: WorkoutCheckpoint[];
+  routines: WorkoutRoutine[];
 }> {
   const profile = createDemoProfile();
-  await larchDb.transaction('rw', larchDb.profile, larchDb.checkpoints, async () => {
+  const defaultRoutines = [...STARTER_PLAN_BUNDLES[0].routines];
+  await larchDb.transaction('rw', larchDb.profile, larchDb.checkpoints, larchDb.routines, async () => {
     await larchDb.profile.clear();
     await larchDb.checkpoints.clear();
+    await larchDb.routines.clear();
     await larchDb.profile.put(profile);
     await larchDb.checkpoints.bulkPut(SEED_DEMO_CHECKPOINTS);
+    await larchDb.routines.bulkPut(defaultRoutines);
   });
 
   return {
     profile,
     checkpoints: [...SEED_DEMO_CHECKPOINTS],
+    routines: defaultRoutines,
   };
 }
 
