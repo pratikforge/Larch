@@ -99,15 +99,19 @@ h4,
   align-items: stretch;
 }
 
+.larch-desktop-rail {
+  display: none;
+}
+
 .larch-shell {
   position: relative;
   width: 100%;
-  min-height: 100dvh;
+  height: 100dvh;
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
   display: flex;
   flex-direction: column;
-  overflow-x: hidden;
+  overflow: hidden;
   padding-top: env(safe-area-inset-top, 0px);
 }
 
@@ -125,6 +129,24 @@ h4,
     max-height: calc(100dvh - 40px);
     border-radius: 32px;
     border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-shell);
+    overflow: hidden;
+  }
+}
+
+@media (min-width: 1080px) {
+  .larch-viewport {
+    gap: 28px;
+  }
+
+  .larch-desktop-rail {
+    display: flex;
+    flex-direction: column;
+    width: 360px;
+    max-height: min(844px, calc(100dvh - 40px));
+    border-radius: 28px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-surface-alt);
     box-shadow: var(--shadow-shell);
     overflow: hidden;
   }

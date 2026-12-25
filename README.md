@@ -10,7 +10,8 @@ Larch is a mobile-first gym habit companion and co-motivating lifting club built
 
 ## Core Design & Product Architecture
 
-- **10 Indian Languages + English (End-to-End):** Instant 1-tap switching across **Hindi (`hi-IN`), Tamil (`ta-IN`), Telugu (`te-IN`), Kannada (`kn-IN`), Malayalam (`ml-IN`), Marathi (`mr-IN`), Bengali (`bn-IN`), Gujarati (`gu-IN`), Punjabi (`pa-IN`), Odia (`od-IN`)**, and **Indian English (`en-IN`)**. Native-script UI copy (`src/lib/i18n.ts`), voice logging, reflection dictation, partner cheers, Document AI split parsing, and 1-tap Club feed translation all operate in the chosen language.
+- **100% Localized 10 Indian Languages + English (End-to-End):** Instant 1-tap switching across **Hindi (`hi-IN`), Tamil (`ta-IN`), Telugu (`te-IN`), Kannada (`kn-IN`), Malayalam (`ml-IN`), Marathi (`mr-IN`), Bengali (`bn-IN`), Gujarati (`gu-IN`), Punjabi (`pa-IN`), Odia (`od-IN`)**, and **Indian English (`en-IN`)**. Native-script UI copy (`src/lib/i18n.ts`), voice logging, reflection dictation, partner cheers, Document AI split parsing, Weekly Cowork Coach plans, and 1-tap Club feed translation all operate in the chosen language.
+- **Desktop Judge Telemetry Rail:** On desktop viewports (`>= 1080px`), a calm warm-daylight Swiss editorial companion panel renders beside the mobile shell, streaming real-time latency, cache/live status, and active locale across all 11 Sarvam AI products with zero change on mobile viewports.
 - **Calm Daylight Living Themes (OTA):** Opens in Winter/Christmas daylight (`public/themes/themes.json`) with instant `0ms` switching across Winter, Spring, Summer, Autumn (Golden Larch), and Festive themes. Zero dark-mode bloat, zero ads, zero calorie guilt.
 - **15-Second Emotional Start:** Four-screen Stage 1 onboarding culminating in **`Hold. Breathe. Begin.`** (`2.4s` radial wave + 6-color confetti) -> **`Starts are this simple, {Name}.`** + 1-click **`Preview Demo Account`**, followed by non-blocking Stage 2 personalization (`Let's know YOU better`).
 - **Your Own Journey First (`You -> Log -> Club`):**
@@ -21,7 +22,7 @@ Larch is a mobile-first gym habit companion and co-motivating lifting club built
 
 ---
 
-## All 10 Sarvam AI Integrations (Server-Side Only)
+## All 11 Sarvam AI Integrations (Server-Side Only)
 
 Every Sarvam API call runs inside Web Standard serverless routes (`api/sarvam/*`) with strict Zod `.strict()` validation, CORS allowlist, magic-byte upload checks, per-IP rate limiting, bounded LRU response caching, and deterministic offline fallback. `SARVAM_API_KEY` never enters client JavaScript.
 
@@ -37,6 +38,7 @@ Every Sarvam API call runs inside Web Standard serverless routes (`api/sarvam/*`
 | 8 | **Token Factory** | `POST /api/sarvam/journey-wrap` | `gemma4` (`/v2/chat/completions`, `deepseekv4.1-flash-1017` fallback) | Synthesizes Spotify-Wrapped weekly consistency summaries and Event Prep pacing cues |
 | 9 | **Content Studio** | `POST /api/sarvam/content-studio` | `/dubbing/jobs`, `/voices`, `/voices/clone` | Multilingual milestone audio dubbing jobs and consented personal partner voice cheers |
 | 10 | **Voice Agents** | `POST /api/sarvam/voice-agent` | `/v2/responses` (`sarvam-105b-conversations`) + `Saaras` + `Bulbul` (+ optional Samvaad sync) | Hands-free spoken 1-to-1 "Larch Partner" post-workout check-in dialogue in all 10 Indian languages |
+| 11 | **Cowork** | `POST /api/sarvam/cowork-agent` | Managed Agents API (`/v2/agents`, `/v1/conversations`, `/v1/responses`) | Weekly Accountability & Event Prep Coach generating 3 balanced sessions with 1-tap Load into Log |
 
 ---
 
