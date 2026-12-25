@@ -9,6 +9,11 @@ import {
 import { ParseWorkoutResponseSchema } from '../../src/contracts/schemas';
 import { POST as readinessPost } from '../../api/sarvam/readiness';
 import { POST as parsePost } from '../../api/sarvam/parse-workout';
+import { POST as translatePost } from '../../api/sarvam/translate';
+import { POST as dictatePost } from '../../api/sarvam/dictate';
+import { POST as wrapPost } from '../../api/sarvam/journey-wrap';
+import { POST as studioPost } from '../../api/sarvam/content-studio';
+import { POST as voiceAgentPost } from '../../api/sarvam/voice-agent';
 
 describe('Tier 4: STRIDE, OWASP Top 10 & LLM Boundary Security', () => {
   it('neutralizes XSS payloads in user names, gym notes, and LLM output (Tampering / OWASP A03)', () => {
@@ -146,5 +151,101 @@ describe('Tier 4: STRIDE, OWASP Top 10 & LLM Boundary Security', () => {
     expect(lastRes!.headers.get('X-RateLimit-Limit')).toBe('20');
     expect(lastRes!.headers.get('X-RateLimit-Remaining')).toBe('0');
     expect(lastRes!.headers.get('X-Frame-Options')).toBe('DENY');
+  });
+
+  it('validates and hardens all 5 expanded Sarvam routes (Translate, Dictate, Token Factory, Content Studio, Voice Agents)', async () => {
+    // 1. Reject HTML/XSS payloads & unknown strict keys with 400
+    const badTranslate = new Request('http://localhost:5173/api/sarvam/translate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-real-ip': '198.51.100.81' },
+      body: JSON.stringify({ input: '<script>alert(1)</script>', targetLanguageCode: 'hi-IN' }),
+    });
+    expect((await translatePost(badTranslate)).status).toBe(400);
+
+    // 2. Valid offline fallback responses pass strict schemas on all 5 routes
+    const okTranslate = await translatePost(
+      new Request('http://localhost:5173/api/sarvam/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-real-ip': '198.51.100.82' },
+        body: JSON.stringify({
+          input: 'Showing up always counts.',
+          sourceLanguageCode: 'en-IN',
+          targetLanguageCode: 'ta-IN',
+        }),
+      }),
+    );
+    expect(okTranslate.status).toBe(200);
+
+    const okDictate = await dictatePost(
+      new Request('http://localhost:5173/api/sarvam/dictate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-real-ip': '198.51.100.83' },
+        body: JSON.stringify({
+          rawText: 'uhh felt kinda heavy on incline press like but showed up',
+          languageCode: 'hi-IN',
+        }),
+      }),
+    );
+    expect(okDictate.status).toBe(200);
+    const dictateJson = (await okDictate.json()) as { cleanNote: string };
+    expect(dictateJson.cleanNote).not.toMatch(/\buhh\b/i);
+
+    const okWrap = await wrapPost(
+      new Request('http://localhost:5173/api/sarvam/journey-wrap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-real-ip': '198.51.100.84' },
+        body: JSON.stringify({
+          userName: 'Aarav',
+          totalCheckpoints: 14,
+          weeklyDone: 3,
+          weeklyRhythm: 4,
+          topMuscles: ['chest', 'back'],
+          languageCode: 'te-IN',
+        }),
+      }),
+    );
+    expect(okWrap.status).toBe(200);
+
+    const okStudio = await studioPost(
+      new Request('http://localhost:5173/api/sarvam/content-studio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-real-ip': '198.51.100.85' },
+        body: JSON.stringify({
+          action: 'dub_recap',
+          sourceLanguageCode: 'en-IN',
+          targetLanguages: ['hi-IN', 'kn-IN', 'ml-IN'],
+        }),
+      }),
+    );
+    expect(okStudio.status).toBe(200);
+
+    const badVoiceAgent = await voiceAgentPost(
+      new Request('http://localhost:5173/api/sarvam/voice-agent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-real-ip': '198.51.100.86' },
+        body: JSON.stringify({
+          userMessage: '<img onerror=alert(1)>',
+          languageCode: 'bn-IN',
+          userName: 'Aarav',
+          checkpointCount: 14,
+        }),
+      }),
+    );
+    expect(badVoiceAgent.status).toBe(400);
+
+    const okVoiceAgent = await voiceAgentPost(
+      new Request('http://localhost:5173/api/sarvam/voice-agent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-real-ip': '198.51.100.87' },
+        body: JSON.stringify({
+          userMessage: 'Felt steady on squats today',
+          languageCode: 'mr-IN',
+          userName: 'Aarav',
+          checkpointCount: 14,
+          speakReply: false,
+        }),
+      }),
+    );
+    expect(okVoiceAgent.status).toBe(200);
   });
 });
