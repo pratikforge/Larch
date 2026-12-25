@@ -4,6 +4,22 @@ export type ReadinessDecision = 'push' | 'steady' | 'go_easy';
 export type ClubVisibility = 'friends' | 'public';
 export type MilestoneType = 'checkpoint' | 'pr' | 'event_prep';
 
+export const INDIAN_LANGUAGE_CODES = [
+  'hi-IN',
+  'ta-IN',
+  'te-IN',
+  'kn-IN',
+  'ml-IN',
+  'mr-IN',
+  'bn-IN',
+  'gu-IN',
+  'pa-IN',
+  'od-IN',
+] as const;
+
+export const SUPPORTED_LANGUAGE_CODES = ['en-IN', ...INDIAN_LANGUAGE_CODES] as const;
+export type SupportedLanguageCode = (typeof SUPPORTED_LANGUAGE_CODES)[number];
+
 export type MuscleGroup =
   | 'chest'
   | 'back'
@@ -245,6 +261,108 @@ export interface CheerResponse {
   fallbackUsed: boolean;
 }
 
+export interface TranslateRequest {
+  input: string;
+  sourceLanguageCode: SupportedLanguageCode | 'auto';
+  targetLanguageCode: SupportedLanguageCode;
+  mode?: 'formal' | 'modern-colloquial' | 'classic-colloquial';
+}
+
+export interface TranslateResponse {
+  translatedText: string;
+  detectedSourceLanguage: string;
+  targetLanguageCode: SupportedLanguageCode;
+  modelUsed: string;
+  latencyMs: number;
+  cached: boolean;
+  fallbackUsed: boolean;
+}
+
+export interface DictateRequest {
+  rawText?: string;
+  sampleId?: string;
+  languageCode: SupportedLanguageCode;
+}
+
+export interface DictateNoteResponse {
+  rawTranscript: string;
+  cleanNote: string;
+  detectedLanguage: string;
+  modelUsed: string;
+  latencyMs: number;
+  cached: boolean;
+  fallbackUsed: boolean;
+}
+
+export interface JourneyWrapRequest {
+  userName: string;
+  totalCheckpoints: number;
+  weeklyDone: number;
+  weeklyRhythm: number;
+  topMuscles: MuscleGroup[];
+  eventPrepName?: string;
+  daysOut?: number;
+  languageCode: SupportedLanguageCode;
+}
+
+export interface JourneyWrapResponse {
+  headline: string;
+  summary: string;
+  pacingCue: string;
+  modelUsed: string;
+  latencyMs: number;
+  cached: boolean;
+  fallbackUsed: boolean;
+}
+
+export interface ContentStudioRequest {
+  action: 'list_voices' | 'dub_recap' | 'clone_cheer';
+  sourceLanguageCode?: SupportedLanguageCode;
+  targetLanguages?: SupportedLanguageCode[];
+  text?: string;
+  voiceId?: string;
+}
+
+export interface ContentStudioResponse {
+  action: 'list_voices' | 'dub_recap' | 'clone_cheer';
+  status: string;
+  jobId?: string;
+  voiceCount?: number;
+  targetLanguages: SupportedLanguageCode[];
+  audioBase64?: string;
+  mimeType?: string;
+  note: string;
+  latencyMs: number;
+  cached: boolean;
+  fallbackUsed: boolean;
+}
+
+export interface VoiceAgentTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface VoiceAgentRequest {
+  userMessage: string;
+  languageCode: SupportedLanguageCode;
+  userName: string;
+  checkpointCount: number;
+  history?: VoiceAgentTurn[];
+  speakReply?: boolean;
+}
+
+export interface VoiceAgentResponse {
+  userTranscript: string;
+  agentReplyText: string;
+  audioBase64: string;
+  mimeType: string;
+  languageCode: SupportedLanguageCode;
+  responseId?: string;
+  latencyMs: number;
+  cached: boolean;
+  fallbackUsed: boolean;
+}
+
 export type OverlayState =
   | null
   | { type: 'node_preview'; checkpointId: string }
@@ -258,4 +376,6 @@ export type OverlayState =
   | { type: 'finish_celebration'; checkpointId: string }
   | { type: 'story_studio'; checkpointId: string }
   | { type: 'share_to_club'; checkpointId: string }
-  | { type: 'invite_friend' };
+  | { type: 'invite_friend' }
+  | { type: 'voice_partner' }
+  | { type: 'content_studio'; checkpointId?: string };

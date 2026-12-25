@@ -13,9 +13,11 @@ import {
 import type {
   LocalProgressPhoto,
   SeasonThemeId,
+  SupportedLanguageCode,
   UserProfile,
   WorkoutCheckpoint,
 } from '../../contracts/types';
+import { LANGUAGE_OPTIONS, getCopy, normalizeLanguageCode } from '../../lib/i18n';
 import { computeDaysOut, computeSCurveNodes } from '../../lib/workoutLogic';
 import { LarchLogo } from '../common/LarchLogo';
 
@@ -28,6 +30,7 @@ export interface YouPathTabProps {
   onOpenStage2: () => void;
   onOpenSettings: () => void;
   onOpenJourney: () => void;
+  onQuickLanguageChange?: (code: SupportedLanguageCode) => void;
   terrainMotif?: string;
 }
 
@@ -191,10 +194,13 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
   onOpenStage2,
   onOpenSettings,
   onOpenJourney,
+  onQuickLanguageChange,
   terrainMotif,
 }) => {
   const [stage2Dismissed, setStage2Dismissed] = useState(false);
   const [visibleLimit, setVisibleLimit] = useState(DEFAULT_WINDOW_SIZE);
+  const activeLanguage = normalizeLanguageCode(profile.voiceLanguage);
+  const copy = getCopy(activeLanguage);
 
   const sortedCheckpoints = useMemo(
     () => [...checkpoints].sort((a, b) => b.checkpointNumber - a.checkpointNumber),
@@ -244,15 +250,48 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
           <LarchLogo size={26} showWordmark={false} />
           <div className="min-w-0">
             <h1 className="truncate font-display text-[20px] leading-tight font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
-              Hi, {profile.name}
+              {copy.hiPrefix}, {profile.name}
             </h1>
             <p className="num-tabular text-[12px] font-semibold text-[var(--ink-muted)]">
-              {weeklyDone}/{profile.weeklyRhythm} this week · {checkpoints.length} checkpoints
+              {weeklyDone}/{profile.weeklyRhythm} {copy.thisWeekLabel} · {checkpoints.length}{' '}
+              {copy.checkpointsLabel}
             </p>
           </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
+          <div className="relative inline-flex h-11 items-center">
+            <select
+              aria-label="App language"
+              value={activeLanguage}
+              onChange={(event) =>
+                onQuickLanguageChange?.(event.target.value as SupportedLanguageCode)
+              }
+              className="h-11 max-w-[92px] cursor-pointer appearance-none rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-0 pr-6 pl-3 text-[12px] leading-[42px] font-bold text-[var(--ink-primary)] focus:border-[var(--brand-primary)]"
+            >
+              {LANGUAGE_OPTIONS.map((option) => (
+                <option key={option.code} value={option.code}>
+                  {option.nativeLabel}
+                </option>
+              ))}
+            </select>
+            <svg
+              aria-hidden="true"
+              width="12"
+              height="12"
+              viewBox="0 0 12 12"
+              fill="none"
+              className="pointer-events-none absolute right-2.5 text-[var(--ink-muted)]"
+            >
+              <path
+                d="M3 4.5L6 7.5L9 4.5"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
           <button
             type="button"
             aria-label="Seasonal themes"
@@ -398,7 +437,7 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
               className="mb-1.5 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1 text-[11px] font-bold text-[var(--brand-primary)]"
               style={{ boxShadow: 'var(--shadow-card)' }}
             >
-              Today · Tap to Log
+              {copy.todayTapToLog}
             </span>
 
             <div className="relative flex items-center justify-center">

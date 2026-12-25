@@ -1,12 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Check, Fingerprint, Sparkles } from 'lucide-react';
-import { BRAND_TAGLINE } from '../../config/brand';
+import type { SupportedLanguageCode } from '../../contracts/types';
+import { LANGUAGE_OPTIONS, getCopy, normalizeLanguageCode } from '../../lib/i18n';
 import { triggerHaptic } from '../../lib/nativeBridge';
 import { LarchLogo } from '../common/LarchLogo';
 
 export interface Stage1OnboardingProps {
   onComplete: (name: string, rhythm: 2 | 3 | 4 | 5) => void;
   onLoadDemo: () => void;
+  languageCode?: SupportedLanguageCode;
+  onSelectLanguage?: (code: SupportedLanguageCode) => void;
 }
 
 type Step = 1 | 2 | 3 | 4;
@@ -43,7 +46,20 @@ interface ConfettiParticle {
 export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
   onComplete,
   onLoadDemo,
+  languageCode,
+  onSelectLanguage,
 }) => {
+  const [localLanguage, setLocalLanguage] = useState<SupportedLanguageCode>(() =>
+    normalizeLanguageCode(languageCode),
+  );
+  const activeLanguage = languageCode ? normalizeLanguageCode(languageCode) : localLanguage;
+  const copy = getCopy(activeLanguage);
+
+  const handleLanguagePick = (code: SupportedLanguageCode) => {
+    setLocalLanguage(code);
+    onSelectLanguage?.(code);
+  };
+
   const [step, setStep] = useState<Step>(1);
   const [name, setName] = useState('');
   const [rhythm, setRhythm] = useState<2 | 3 | 4 | 5 | null>(null);
@@ -271,20 +287,56 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
           </span>
         </div>
 
-        {/* Center Hero Message */}
-        <div className="relative z-10 my-auto flex flex-col items-start py-10">
+        {/* Language Strip (10 Indian languages + English) */}
+        <div className="relative z-10 mt-4">
+          <p className="mb-1.5 text-[11px] font-bold tracking-[0.02em] text-[var(--ink-muted)]">
+            {copy.languageLabel} · 10 Indian languages + English
+          </p>
           <div
-            className="mb-6 flex h-16 w-16 items-center justify-center rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]"
+            role="group"
+            aria-label="Choose language"
+            className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1"
+          >
+            {LANGUAGE_OPTIONS.map((option) => {
+              const selected = activeLanguage === option.code;
+              return (
+                <button
+                  key={option.code}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => handleLanguagePick(option.code)}
+                  className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-bold transition-colors"
+                  style={{
+                    backgroundColor: selected
+                      ? 'var(--brand-primary)'
+                      : 'var(--bg-surface-alt)',
+                    color: selected
+                      ? 'var(--brand-primary-ink)'
+                      : 'var(--ink-primary)',
+                    borderColor: selected ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                  }}
+                >
+                  <span>{option.nativeLabel}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Center Hero Message */}
+        <div className="relative z-10 my-auto flex flex-col items-start py-6">
+          <div
+            className="mb-5 flex h-16 w-16 items-center justify-center rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]"
             style={{ boxShadow: 'var(--shadow-card)' }}
           >
             <LarchLogo size={38} showWordmark={false} />
           </div>
 
           <h1 className="font-display text-[32px] leading-[1.12] font-extrabold tracking-[-0.03em] text-[var(--ink-primary)]">
-            Show up for your own journey.
+            {copy.welcomeHeadline}
           </h1>
           <p className="mt-3 max-w-[280px] text-[16px] leading-[1.45] font-medium text-[var(--ink-muted)]">
-            {BRAND_TAGLINE}
+            {copy.welcomeSub}
           </p>
         </div>
 
@@ -295,7 +347,7 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
             onClick={() => setStep(2)}
             className="larch-flow-btn flex min-h-[56px] w-full items-center justify-center rounded-full bg-[var(--brand-primary)] px-6 text-[16px] font-bold tracking-[-0.01em] text-[var(--brand-primary-ink)]"
           >
-            Begin Together
+            {copy.beginCta}
           </button>
 
           <button
@@ -303,7 +355,7 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
             onClick={onLoadDemo}
             className="larch-flow-btn flex min-h-[44px] w-full items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 text-[14px] font-bold text-[var(--ink-muted)]"
           >
-            Preview Demo Account
+            {copy.previewDemoCta}
           </button>
         </div>
       </section>
@@ -521,7 +573,7 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
 
             <button
               type="button"
-              aria-label="Hold. Breathe. Begin. Press and hold for 2 seconds."
+              aria-label={`${copy.holdBreatheBegin} Press and hold for 2 seconds.`}
               onPointerDown={(event) => {
                 event.currentTarget.setPointerCapture?.(event.pointerId);
                 startHold();
@@ -557,7 +609,7 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
             className="mt-5 font-display text-[20px] font-bold tracking-[-0.02em]"
             style={{ color: isWaveDark ? '#FFFFFF' : 'var(--ink-primary)' }}
           >
-            Hold. Breathe. Begin.
+            {copy.holdBreatheBegin}
           </p>
 
           <p
@@ -609,7 +661,7 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
         </span>
 
         <h1 className="font-display text-[34px] leading-[1.12] font-extrabold tracking-[-0.03em] text-white">
-          Starts are this simple, {trimmedName || 'friend'}.
+          {copy.startsSimplePrefix}, {trimmedName || 'friend'}.
         </h1>
         <p className="mt-3 max-w-[280px] text-[16px] leading-[1.45] font-medium text-white/80">
           We&apos;re right beside you from checkpoint one.
