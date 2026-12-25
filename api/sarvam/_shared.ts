@@ -6,6 +6,7 @@ import {
 
 export const textRateLimiter = new SlidingWindowRateLimiter(20, 60_000);
 export const mediaRateLimiter = new SlidingWindowRateLimiter(8, 60_000);
+export const coworkRateLimiter = new SlidingWindowRateLimiter(4, 60_000);
 
 export function buildCorsHeaders(origin: string | null): Headers {
   const headers = new Headers({
