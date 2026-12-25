@@ -1,14 +1,37 @@
 import type {
+  CheerRequest,
+  CheerResponse,
+  ContentStudioRequest,
+  ContentStudioResponse,
+  DictateNoteResponse,
+  ImportSplitResponse,
+  JourneyWrapRequest,
+  JourneyWrapResponse,
   ParseWorkoutResponse,
   ReadinessRequest,
   ReadinessResponse,
+  SupportedLanguageCode,
+  TranscribeResponse,
+  TranslateRequest,
+  TranslateResponse,
+  VoiceAgentRequest,
+  VoiceAgentResponse,
 } from '../contracts/types';
 import { resolveApiBaseUrl } from './nativeBridge';
 import { sanitizeUserText } from './sanitizer';
+import { SAMPLE_TRAINER_SPLIT, SAMPLE_VOICE_CLIPS } from './seedData';
 import { BoundedLruCache, parseWorkoutFallback } from './workoutLogic';
 
 const readinessCache = new BoundedLruCache<ReadinessResponse>(32, 10 * 60_000);
+const transcribeCache = new BoundedLruCache<TranscribeResponse>(32, 30 * 60_000);
 const parseCache = new BoundedLruCache<ParseWorkoutResponse>(48, 30 * 60_000);
+const splitCache = new BoundedLruCache<ImportSplitResponse>(16, 30 * 60_000);
+const cheerCache = new BoundedLruCache<CheerResponse>(32, 60 * 60_000);
+const translateCache = new BoundedLruCache<TranslateResponse>(64, 30 * 60_000);
+const dictateCache = new BoundedLruCache<DictateNoteResponse>(32, 30 * 60_000);
+const journeyWrapCache = new BoundedLruCache<JourneyWrapResponse>(24, 30 * 60_000);
+const contentStudioCache = new BoundedLruCache<ContentStudioResponse>(24, 30 * 60_000);
+const voiceAgentCache = new BoundedLruCache<VoiceAgentResponse>(32, 20 * 60_000);
 
 const inFlightControllers = new Map<string, AbortController>();
 
@@ -51,10 +74,86 @@ function isReadinessResponse(v: unknown): v is ReadinessResponse {
   );
 }
 
+function isTranscribeResponse(v: unknown): v is TranscribeResponse {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return typeof o.transcript === 'string' && o.transcript.length > 0 && typeof o.detectedLanguage === 'string';
+}
+
 function isParseWorkoutResponse(v: unknown): v is ParseWorkoutResponse {
   if (!v || typeof v !== 'object') return false;
   const o = v as Record<string, unknown>;
   return Array.isArray(o.exercises) && o.exercises.length > 0 && typeof o.relativeMilestoneHint === 'string';
+}
+
+function isImportSplitResponse(v: unknown): v is ImportSplitResponse {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return typeof o.splitTitle === 'string' && Array.isArray(o.days) && o.days.length > 0;
+}
+
+function isCheerResponse(v: unknown): v is CheerResponse {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return typeof o.audioBase64 === 'string' && typeof o.captionText === 'string';
+}
+
+function isTranslateResponse(v: unknown): v is TranslateResponse {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.translatedText === 'string' &&
+    o.translatedText.length > 0 &&
+    typeof o.detectedSourceLanguage === 'string' &&
+    typeof o.targetLanguageCode === 'string' &&
+    typeof o.modelUsed === 'string'
+  );
+}
+
+function isDictateNoteResponse(v: unknown): v is DictateNoteResponse {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.rawTranscript === 'string' &&
+    typeof o.cleanNote === 'string' &&
+    o.cleanNote.length > 0 &&
+    typeof o.detectedLanguage === 'string' &&
+    typeof o.modelUsed === 'string'
+  );
+}
+
+function isJourneyWrapResponse(v: unknown): v is JourneyWrapResponse {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.headline === 'string' &&
+    typeof o.summary === 'string' &&
+    typeof o.pacingCue === 'string' &&
+    typeof o.modelUsed === 'string'
+  );
+}
+
+function isContentStudioResponse(v: unknown): v is ContentStudioResponse {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return (
+    (o.action === 'list_voices' || o.action === 'dub_recap' || o.action === 'clone_cheer') &&
+    typeof o.status === 'string' &&
+    Array.isArray(o.targetLanguages) &&
+    typeof o.note === 'string'
+  );
+}
+
+function isVoiceAgentResponse(v: unknown): v is VoiceAgentResponse {
+  if (!v || typeof v !== 'object') return false;
+  const o = v as Record<string, unknown>;
+  return (
+    typeof o.userTranscript === 'string' &&
+    typeof o.agentReplyText === 'string' &&
+    o.agentReplyText.length > 0 &&
+    typeof o.audioBase64 === 'string' &&
+    typeof o.languageCode === 'string'
+  );
 }
 
 function localReadinessFallback(req: ReadinessRequest, startedAt: number): ReadinessResponse {
@@ -107,6 +206,65 @@ export async function fetchReadiness(req: ReadinessRequest): Promise<ReadinessRe
   }
 }
 
+export async function transcribeAudio(input: {
+  audioBlob?: Blob;
+  sampleId?: string;
+  languageCode?: string;
+}): Promise<TranscribeResponse> {
+  const startedAt = performance.now();
+
+  if (input.sampleId) {
+    const cached = transcribeCache.get(`sample:${input.sampleId}`);
+    if (cached) {
+      return { ...cached, cached: true };
+    }
+  }
+
+  const { signal, cleanup } = beginAction('transcribe', 15_000);
+  try {
+    let response: Response;
+    if (input.audioBlob) {
+      const form = new FormData();
+      form.append('audio', input.audioBlob, 'voice-log.webm');
+      if (input.languageCode) {
+        form.append('languageCode', input.languageCode);
+      }
+      response = await fetch(apiUrl('/api/sarvam/transcribe'), {
+        method: 'POST',
+        body: form,
+        signal,
+      });
+    } else {
+      response = await fetch(apiUrl('/api/sarvam/transcribe'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sampleId: input.sampleId ?? SAMPLE_VOICE_CLIPS[0].id }),
+        signal,
+      });
+    }
+
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data: unknown = await response.json();
+    if (!isTranscribeResponse(data)) throw new Error('Invalid transcribe payload');
+    if (input.sampleId) {
+      transcribeCache.set(`sample:${input.sampleId}`, data);
+    }
+    return data;
+  } catch {
+    const sample =
+      SAMPLE_VOICE_CLIPS.find((c) => c.id === input.sampleId) ?? SAMPLE_VOICE_CLIPS[0];
+    return {
+      transcript: sample.transcript,
+      detectedLanguage: sample.lang,
+      latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+      cached: false,
+      fallbackUsed: true,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
 export async function parseWorkoutTranscript(input: {
   transcript: string;
   languageHint?: string;
@@ -141,6 +299,425 @@ export async function parseWorkoutTranscript(input: {
     const fallback = parseWorkoutFallback(cleanTranscript);
     return {
       ...fallback,
+      latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+      cached: false,
+      fallbackUsed: true,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+export async function importTrainerSplit(input: {
+  imageFile?: File;
+  sampleId?: string;
+  languageCode?: SupportedLanguageCode;
+}): Promise<ImportSplitResponse> {
+  const startedAt = performance.now();
+  const cacheKey = input.sampleId ? `sample:${input.sampleId}` : null;
+  if (cacheKey) {
+    const cached = splitCache.get(cacheKey);
+    if (cached) {
+      return { ...cached, cached: true };
+    }
+  }
+
+  const { signal, cleanup } = beginAction('import-split', 25_000);
+  try {
+    let res: Response;
+    if (input.imageFile) {
+      const form = new FormData();
+      form.append('image', input.imageFile, input.imageFile.name || 'trainer-split.png');
+      if (input.languageCode) {
+        form.append('language', input.languageCode);
+      }
+      res = await fetch(apiUrl('/api/sarvam/import-split'), {
+        method: 'POST',
+        body: form,
+        signal,
+      });
+    } else {
+      res = await fetch(apiUrl('/api/sarvam/import-split'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sampleId: input.sampleId ?? 'default-trainer-split' }),
+        signal,
+      });
+    }
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data: unknown = await res.json();
+    if (!isImportSplitResponse(data)) throw new Error('Invalid split payload');
+    if (cacheKey) {
+      splitCache.set(cacheKey, data);
+    }
+    return data;
+  } catch {
+    return {
+      ...SAMPLE_TRAINER_SPLIT,
+      latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+      cached: false,
+      fallbackUsed: true,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+export async function fetchPartnerCheer(req: CheerRequest): Promise<CheerResponse> {
+  const cacheKey = `${req.userName}|${req.checkpointCount}|${req.milestoneType}|${req.eventName ?? ''}|${req.languageCode}`;
+  const cached = cheerCache.get(cacheKey);
+  if (cached) {
+    return { ...cached, cached: true };
+  }
+
+  const startedAt = performance.now();
+  const { signal, cleanup } = beginAction('cheer', 92_000);
+  try {
+    const res = await fetch(apiUrl('/api/sarvam/cheer'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req),
+      signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data: unknown = await res.json();
+    if (!isCheerResponse(data)) throw new Error('Invalid cheer payload');
+    cheerCache.set(cacheKey, data);
+    return data;
+  } catch {
+    const safeName = sanitizeUserText(req.userName, 30) || 'Friend';
+    const captionText = req.eventName
+      ? `Checkpoint ${req.checkpointCount} locked in, ${safeName}. One calm step closer to ${sanitizeUserText(req.eventName, 40)}.`
+      : `Checkpoint ${req.checkpointCount} locked in, ${safeName}. Showing up always counts.`;
+    return {
+      audioBase64: '',
+      mimeType: 'audio/wav',
+      captionText,
+      latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+      cached: false,
+      fallbackUsed: true,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+export async function translateText(req: TranslateRequest): Promise<TranslateResponse> {
+  const cleanInput = sanitizeUserText(req.input, 600);
+  const mode = req.mode ?? 'modern-colloquial';
+  const cacheKey = `${req.sourceLanguageCode}|${req.targetLanguageCode}|${mode}|${cleanInput}`;
+  const cached = translateCache.get(cacheKey);
+  if (cached) {
+    return { ...cached, cached: true };
+  }
+
+  const startedAt = performance.now();
+  const { signal, cleanup } = beginAction('translate', 12_000);
+  try {
+    const res = await fetch(apiUrl('/api/sarvam/translate'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        input: cleanInput,
+        sourceLanguageCode: req.sourceLanguageCode,
+        targetLanguageCode: req.targetLanguageCode,
+        mode,
+      }),
+      signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data: unknown = await res.json();
+    if (!isTranslateResponse(data)) throw new Error('Invalid translate payload');
+    translateCache.set(cacheKey, data);
+    return data;
+  } catch {
+    const detectedSource = req.sourceLanguageCode === 'auto' ? 'en-IN' : req.sourceLanguageCode;
+    return {
+      translatedText:
+        req.targetLanguageCode === detectedSource
+          ? cleanInput
+          : `[${req.targetLanguageCode}] ${cleanInput}`,
+      detectedSourceLanguage: detectedSource,
+      targetLanguageCode: req.targetLanguageCode,
+      modelUsed: 'mayura:v1-offline',
+      latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+      cached: false,
+      fallbackUsed: true,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+function localCleanFillers(raw: string): string {
+  const sanitized = sanitizeUserText(raw, 800);
+  const cleaned = sanitized
+    .replace(/\b(?:um+|uh+|erm+|hmm+|you know|basically|actually)\b[,.]?\s*/gi, ' ')
+    .replace(/(?:^|,\s*)\blike\b[,.]?\s*/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const base = cleaned || sanitized;
+  return base ? base.charAt(0).toUpperCase() + base.slice(1) : '';
+}
+
+export async function dictateGymNote(input: {
+  audioBlob?: Blob;
+  rawText?: string;
+  sampleId?: string;
+  languageCode: SupportedLanguageCode;
+}): Promise<DictateNoteResponse> {
+  const startedAt = performance.now();
+  const cacheKey = !input.audioBlob
+    ? `${input.languageCode}|${input.sampleId ?? ''}|${(input.rawText ?? '').trim().toLowerCase()}`
+    : null;
+  if (cacheKey) {
+    const cached = dictateCache.get(cacheKey);
+    if (cached) {
+      return { ...cached, cached: true };
+    }
+  }
+
+  const { signal, cleanup } = beginAction('dictate', 16_000);
+  try {
+    let res: Response;
+    if (input.audioBlob) {
+      const form = new FormData();
+      form.append('audio', input.audioBlob, 'dictate-note.webm');
+      form.append('languageCode', input.languageCode);
+      res = await fetch(apiUrl('/api/sarvam/dictate'), {
+        method: 'POST',
+        body: form,
+        signal,
+      });
+    } else {
+      res = await fetch(apiUrl('/api/sarvam/dictate'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          rawText: input.rawText ? sanitizeUserText(input.rawText, 600) : undefined,
+          sampleId: input.sampleId,
+          languageCode: input.languageCode,
+        }),
+        signal,
+      });
+    }
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data: unknown = await res.json();
+    if (!isDictateNoteResponse(data)) throw new Error('Invalid dictate payload');
+    if (cacheKey) {
+      dictateCache.set(cacheKey, data);
+    }
+    return data;
+  } catch {
+    const sample =
+      SAMPLE_VOICE_CLIPS.find((c) => c.id === input.sampleId) ?? SAMPLE_VOICE_CLIPS[0];
+    const rawTranscript = sanitizeUserText(input.rawText ?? sample.transcript, 800);
+    return {
+      rawTranscript,
+      cleanNote: localCleanFillers(rawTranscript) || rawTranscript,
+      detectedLanguage: input.languageCode,
+      modelUsed: 'dictate-v1-local-clean',
+      latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+      cached: false,
+      fallbackUsed: true,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+export async function fetchJourneyWrap(req: JourneyWrapRequest): Promise<JourneyWrapResponse> {
+  const cacheKey = [
+    req.userName,
+    req.totalCheckpoints,
+    req.weeklyDone,
+    req.weeklyRhythm,
+    req.topMuscles.join(','),
+    req.eventPrepName ?? '',
+    req.daysOut ?? '',
+    req.languageCode,
+  ].join('|');
+  const cached = journeyWrapCache.get(cacheKey);
+  if (cached) {
+    return { ...cached, cached: true };
+  }
+
+  const startedAt = performance.now();
+  const { signal, cleanup } = beginAction('journey-wrap', 15_000);
+  try {
+    const res = await fetch(apiUrl('/api/sarvam/journey-wrap'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(req),
+      signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data: unknown = await res.json();
+    if (!isJourneyWrapResponse(data)) throw new Error('Invalid journey wrap payload');
+    journeyWrapCache.set(cacheKey, data);
+    return data;
+  } catch {
+    const safeName = sanitizeUserText(req.userName, 30) || 'Friend';
+    const focus = req.topMuscles.length > 0 ? req.topMuscles.slice(0, 3).join(', ') : 'full-body work';
+    return {
+      headline: `${safeName}, ${req.totalCheckpoints} steady checkpoints logged`,
+      summary: `You completed ${req.weeklyDone} of ${req.weeklyRhythm} planned sessions this week with steady focus across ${focus}.`,
+      pacingCue: 'Keep your next session calm and controlled. Showing up on rhythm counts most.',
+      modelUsed: 'gemma4-offline',
+      latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+      cached: false,
+      fallbackUsed: true,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+export async function runContentStudio(
+  input: ContentStudioRequest & { refAudioBlob?: Blob },
+): Promise<ContentStudioResponse> {
+  const startedAt = performance.now();
+  const sourceLang = input.sourceLanguageCode ?? 'en-IN';
+  const targetLangs =
+    input.targetLanguages && input.targetLanguages.length > 0
+      ? input.targetLanguages
+      : input.action === 'dub_recap'
+        ? (['hi-IN', 'ta-IN'] as SupportedLanguageCode[])
+        : [sourceLang];
+
+  const cacheKey = !input.refAudioBlob
+    ? `${input.action}|${sourceLang}|${targetLangs.join(',')}|${input.voiceId ?? ''}|${input.text ?? ''}`
+    : null;
+  if (cacheKey) {
+    const cached = contentStudioCache.get(cacheKey);
+    if (cached) {
+      return { ...cached, cached: true };
+    }
+  }
+
+  const { signal, cleanup } = beginAction('content-studio', 24_000);
+  try {
+    let res: Response;
+    if (input.refAudioBlob && input.action === 'clone_cheer') {
+      const form = new FormData();
+      form.append('action', 'clone_cheer');
+      form.append('refAudio', input.refAudioBlob, 'ref-cheer.webm');
+      form.append('languageCode', sourceLang);
+      if (input.text) {
+        form.append('text', sanitizeUserText(input.text, 220));
+      }
+      res = await fetch(apiUrl('/api/sarvam/content-studio'), {
+        method: 'POST',
+        body: form,
+        signal,
+      });
+    } else {
+      res = await fetch(apiUrl('/api/sarvam/content-studio'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: input.action,
+          sourceLanguageCode: sourceLang,
+          targetLanguages: input.targetLanguages,
+          text: input.text ? sanitizeUserText(input.text, 220) : undefined,
+          voiceId: input.voiceId,
+        }),
+        signal,
+      });
+    }
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data: unknown = await res.json();
+    if (!isContentStudioResponse(data)) throw new Error('Invalid content studio payload');
+    if (cacheKey) {
+      contentStudioCache.set(cacheKey, data);
+    }
+    return data;
+  } catch {
+    return {
+      action: input.action,
+      status: 'offline_preview',
+      jobId: input.action === 'dub_recap' ? 'local-dub-preview' : undefined,
+      voiceCount: input.action === 'list_voices' ? 6 : undefined,
+      targetLanguages: targetLangs,
+      audioBase64: input.action === 'clone_cheer' ? '' : undefined,
+      mimeType: input.action === 'clone_cheer' ? 'audio/wav' : undefined,
+      note: 'Offline Content Studio preview active.',
+      latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+      cached: false,
+      fallbackUsed: true,
+    };
+  } finally {
+    cleanup();
+  }
+}
+
+export async function converseWithVoiceAgent(
+  input: VoiceAgentRequest & { audioBlob?: Blob },
+): Promise<VoiceAgentResponse> {
+  const startedAt = performance.now();
+  const cleanMsg = sanitizeUserText(input.userMessage, 400);
+  const cacheKey = !input.audioBlob
+    ? `${input.languageCode}|${input.userName}|${input.checkpointCount}|${input.speakReply !== false ? '1' : '0'}|${cleanMsg.toLowerCase()}|${input.history?.length ?? 0}`
+    : null;
+  if (cacheKey) {
+    const cached = voiceAgentCache.get(cacheKey);
+    if (cached) {
+      return { ...cached, cached: true };
+    }
+  }
+
+  const { signal, cleanup } = beginAction('voice-agent', 32_000);
+  try {
+    let res: Response;
+    if (input.audioBlob) {
+      const form = new FormData();
+      form.append('audio', input.audioBlob, 'voice-partner.webm');
+      form.append('languageCode', input.languageCode);
+      form.append('userName', sanitizeUserText(input.userName, 30) || 'Friend');
+      form.append('checkpointCount', String(input.checkpointCount));
+      form.append('speakReply', input.speakReply === false ? 'false' : 'true');
+      if (input.history && input.history.length > 0) {
+        form.append('historyJson', JSON.stringify(input.history.slice(-8)));
+      }
+      res = await fetch(apiUrl('/api/sarvam/voice-agent'), {
+        method: 'POST',
+        body: form,
+        signal,
+      });
+    } else {
+      res = await fetch(apiUrl('/api/sarvam/voice-agent'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userMessage: cleanMsg,
+          languageCode: input.languageCode,
+          userName: sanitizeUserText(input.userName, 30) || 'Friend',
+          checkpointCount: input.checkpointCount,
+          history: input.history?.slice(-8),
+          speakReply: input.speakReply ?? true,
+        }),
+        signal,
+      });
+    }
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data: unknown = await res.json();
+    if (!isVoiceAgentResponse(data)) throw new Error('Invalid voice agent payload');
+    if (cacheKey) {
+      voiceAgentCache.set(cacheKey, data);
+    }
+    return data;
+  } catch {
+    const safeName = sanitizeUserText(input.userName, 30) || 'Friend';
+    return {
+      userTranscript: cleanMsg || 'How should I pace my workout today?',
+      agentReplyText: `${safeName}, ${input.checkpointCount} checkpoints in and your rhythm is solid. Keep today's sets calm and steady.`,
+      audioBase64: '',
+      mimeType: 'audio/wav',
+      languageCode: input.languageCode,
       latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
       cached: false,
       fallbackUsed: true,
