@@ -46,14 +46,14 @@ export const ModalShell: React.FC<ModalShellProps> = ({
 
   const containerClass =
     variant === 'center'
-      ? 'w-full max-w-[366px] max-h-[86dvh] rounded-[24px]'
+      ? 'w-full max-w-[420px] max-h-[86dvh] rounded-[24px]'
       : variant === 'full'
         ? 'w-full h-full max-h-[100dvh] rounded-none'
-        : 'w-full max-w-[390px] max-h-[90dvh] rounded-t-[24px] sm:rounded-[24px]';
+        : 'w-full max-w-[520px] max-h-[90dvh] rounded-t-[24px] sm:rounded-[24px]';
 
   return (
     <div
-      className={`absolute inset-0 z-50 flex ${alignmentClass}`}
+      className={`fixed inset-0 z-50 flex ${alignmentClass}`}
       style={{ backgroundColor: 'rgba(26, 25, 24, 0.36)', backdropFilter: 'blur(4px)' }}
       onClick={(event) => {
         if (event.target === event.currentTarget) {

@@ -1,9 +1,19 @@
 import React, { useMemo } from 'react';
-import type { MuscleGroup, MuscleIntensityMap } from '../../contracts/types';
+import type {
+  BodyDiagramGender,
+  MuscleGroup,
+  MuscleIntensityMap,
+  MuscleMapMode,
+} from '../../contracts/types';
+import { getBodyPaths } from '../../data/bodyMapPaths';
 
 export interface MuscleHeatmapProps {
   intensity: MuscleIntensityMap;
+  mode?: MuscleMapMode;
+  gender?: BodyDiagramGender;
   compact?: boolean;
+  selectedMuscle?: MuscleGroup | 'all';
+  onSelectMuscle?: (muscle: MuscleGroup) => void;
   className?: string;
 }
 
@@ -20,301 +30,118 @@ const MUSCLE_LABELS: Record<MuscleGroup, string> = {
   core: 'Core',
 };
 
-function getIntensityFill(level: 0 | 1 | 2 | 3): string {
-  switch (level) {
-    case 1:
-      return 'color-mix(in srgb, var(--brand-primary) 30%, #FFFFFF)';
-    case 2:
-      return 'color-mix(in srgb, var(--brand-primary) 65%, #FFFFFF)';
-    case 3:
-      return 'var(--brand-primary)';
-    default:
-      return 'var(--bg-surface)';
+function getModeFill(level: 0 | 1 | 2 | 3, mode: MuscleMapMode): string {
+  if (level === 0) return 'color-mix(in srgb, var(--ink-muted) 14%, var(--bg-surface))';
+  if (mode === 'fatigue') {
+    if (level === 1) return 'color-mix(in srgb, var(--brand-accent) 28%, #FFFFFF)';
+    if (level === 2) return 'color-mix(in srgb, var(--brand-accent) 62%, #FFFFFF)';
+    return 'var(--brand-accent)';
   }
+  if (mode === 'strength') {
+    if (level === 1) return 'color-mix(in srgb, var(--brand-primary) 35%, #E8C56A)';
+    if (level === 2) return 'color-mix(in srgb, var(--brand-primary) 72%, #2B6A84)';
+    return 'var(--brand-primary)';
+  }
+  if (level === 1) return 'color-mix(in srgb, var(--brand-primary) 32%, #FFFFFF)';
+  if (level === 2) return 'color-mix(in srgb, var(--brand-primary) 68%, #FFFFFF)';
+  return 'var(--brand-primary)';
 }
 
-export const MuscleHeatmap: React.FC<MuscleHeatmapProps> = React.memo(({
-  intensity,
-  compact = false,
-  className = '',
-}) => {
-  const ariaLabel = useMemo(() => {
-    const workedMuscles = (Object.keys(intensity) as MuscleGroup[])
-      .filter((group) => intensity[group] > 0)
-      .sort((a, b) => intensity[b] - intensity[a])
-      .map((group) => MUSCLE_LABELS[group]);
+export const MuscleHeatmap: React.FC<MuscleHeatmapProps> = React.memo(
+  ({
+    intensity,
+    mode = 'volume',
+    gender = 'male',
+    compact = false,
+    selectedMuscle = 'all',
+    onSelectMuscle,
+    className = '',
+  }) => {
+    const bodyData = useMemo(() => getBodyPaths(gender), [gender]);
 
-    return workedMuscles.length > 0
-      ? `Muscle heatmap highlighting ${workedMuscles.join(', ')}`
-      : 'Muscle heatmap with no muscles logged yet';
-  }, [intensity]);
+    const ariaLabel = useMemo(() => {
+      const workedMuscles = (Object.keys(intensity) as MuscleGroup[])
+        .filter((group) => intensity[group] > 0)
+        .sort((a, b) => intensity[b] - intensity[a])
+        .map((group) => MUSCLE_LABELS[group]);
 
-  const outlineColor = '#8A857E';
-  const bodyBaseFill = 'var(--bg-surface)';
-  const svgHeight = compact ? 64 : 132;
-  const svgWidth = compact ? 92 : 196;
+      return workedMuscles.length > 0
+        ? `Anatomical muscle heatmap (${mode}) highlighting ${workedMuscles.join(', ')}`
+        : `Anatomical muscle heatmap (${mode}) with no muscles highlighted`;
+    }, [intensity, mode]);
 
-  return (
-    <div
-      role="img"
-      aria-label={ariaLabel}
-      className={`inline-flex flex-col items-center justify-center ${className}`}
-    >
-      <svg
-        width={svgWidth}
-        height={svgHeight}
-        viewBox="0 0 200 136"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
+    const figureHeight = compact ? 66 : 188;
+    const figureWidth = compact ? 38 : 108;
+    const outlineStroke = 'color-mix(in srgb, var(--ink-primary) 26%, transparent)';
+    const neutralBodyFill = 'color-mix(in srgb, var(--ink-muted) 11%, var(--bg-surface))';
+    const interactive = typeof onSelectMuscle === 'function';
+
+    const renderSide = (
+      side: 'front' | 'back',
+      regions: readonly { slug: string; group: MuscleGroup | 'body'; paths: readonly string[] }[],
+      viewBox: string,
+    ) => (
+      <div className="flex flex-col items-center">
+        <svg
+          width={figureWidth}
+          height={figureHeight}
+          viewBox={viewBox}
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+          aria-hidden="true"
+          className="select-none"
+        >
+          {regions.map((region) => {
+            const isMuscle = region.group !== 'body';
+            const group = region.group as MuscleGroup;
+            const level = isMuscle ? intensity[group] : 0;
+            const isSelected = isMuscle && selectedMuscle === group;
+            const fill = isMuscle ? getModeFill(level, mode) : neutralBodyFill;
+
+            return (
+              <g
+                key={`${side}-${region.slug}`}
+                onClick={interactive && isMuscle ? () => onSelectMuscle(group) : undefined}
+                style={{
+                  cursor: interactive && isMuscle ? 'pointer' : 'default',
+                  transition: 'opacity 150ms ease',
+                  opacity:
+                    selectedMuscle !== 'all' && isMuscle && !isSelected ? 0.42 : 1,
+                }}
+              >
+                {region.paths.map((d, idx) => (
+                  <path
+                    key={idx}
+                    d={d}
+                    fill={fill}
+                    stroke={isSelected ? 'var(--ink-primary)' : outlineStroke}
+                    strokeWidth={isSelected ? 10 : 4}
+                    strokeLinejoin="round"
+                  />
+                ))}
+              </g>
+            );
+          })}
+        </svg>
+        {!compact && (
+          <span className="mt-1 text-[11px] font-bold tracking-[0.04em] text-[var(--ink-muted)] uppercase">
+            {side === 'front' ? 'Front' : 'Back'}
+          </span>
+        )}
+      </div>
+    );
+
+    return (
+      <div
+        role="img"
+        aria-label={ariaLabel}
+        className={`inline-flex items-center justify-center ${compact ? 'gap-1.5' : 'gap-6'} ${className}`}
       >
-        {/* FRONT SILHOUETTE (Left half: x 0..95) */}
-        <g>
-          {/* Head */}
-          <circle
-            cx="48"
-            cy="14"
-            r="9.5"
-            fill={bodyBaseFill}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          {/* Shoulders (Front Delts) */}
-          <rect
-            x="24"
-            y="27"
-            width="12"
-            height="14"
-            rx="6"
-            fill={getIntensityFill(intensity.shoulders)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          <rect
-            x="60"
-            y="27"
-            width="12"
-            height="14"
-            rx="6"
-            fill={getIntensityFill(intensity.shoulders)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          {/* Chest */}
-          <rect
-            x="35"
-            y="28"
-            width="26"
-            height="18"
-            rx="7"
-            fill={getIntensityFill(intensity.chest)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          {/* Core / Abs */}
-          <rect
-            x="37"
-            y="48"
-            width="22"
-            height="24"
-            rx="7"
-            fill={getIntensityFill(intensity.core)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          {/* Biceps (Arms) */}
-          <rect
-            x="22"
-            y="43"
-            width="10"
-            height="25"
-            rx="5"
-            fill={getIntensityFill(intensity.biceps)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          <rect
-            x="64"
-            y="43"
-            width="10"
-            height="25"
-            rx="5"
-            fill={getIntensityFill(intensity.biceps)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          {/* Quads */}
-          <rect
-            x="34"
-            y="74"
-            width="12.5"
-            height="32"
-            rx="6"
-            fill={getIntensityFill(intensity.quads)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          <rect
-            x="49.5"
-            y="74"
-            width="12.5"
-            height="32"
-            rx="6"
-            fill={getIntensityFill(intensity.quads)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          {/* Front Lower Legs */}
-          <rect
-            x="35.5"
-            y="108"
-            width="9.5"
-            height="22"
-            rx="4.5"
-            fill={getIntensityFill(intensity.calves)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          <rect
-            x="51"
-            y="108"
-            width="9.5"
-            height="22"
-            rx="4.5"
-            fill={getIntensityFill(intensity.calves)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-        </g>
-
-        {/* BACK SILHOUETTE (Right half: x 105..200) */}
-        <g>
-          {/* Head */}
-          <circle
-            cx="152"
-            cy="14"
-            r="9.5"
-            fill={bodyBaseFill}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          {/* Rear Shoulders */}
-          <rect
-            x="128"
-            y="27"
-            width="12"
-            height="14"
-            rx="6"
-            fill={getIntensityFill(intensity.shoulders)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          <rect
-            x="164"
-            y="27"
-            width="12"
-            height="14"
-            rx="6"
-            fill={getIntensityFill(intensity.shoulders)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          {/* Upper & Mid Back */}
-          <rect
-            x="138"
-            y="28"
-            width="28"
-            height="33"
-            rx="8"
-            fill={getIntensityFill(intensity.back)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          {/* Triceps */}
-          <rect
-            x="126"
-            y="43"
-            width="10"
-            height="25"
-            rx="5"
-            fill={getIntensityFill(intensity.triceps)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          <rect
-            x="168"
-            y="43"
-            width="10"
-            height="25"
-            rx="5"
-            fill={getIntensityFill(intensity.triceps)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          {/* Glutes */}
-          <rect
-            x="138"
-            y="63"
-            width="28"
-            height="16"
-            rx="7"
-            fill={getIntensityFill(intensity.glutes)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          {/* Hamstrings */}
-          <rect
-            x="138"
-            y="81"
-            width="12.5"
-            height="26"
-            rx="6"
-            fill={getIntensityFill(intensity.hamstrings)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          <rect
-            x="153.5"
-            y="81"
-            width="12.5"
-            height="26"
-            rx="6"
-            fill={getIntensityFill(intensity.hamstrings)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          {/* Calves */}
-          <rect
-            x="139.5"
-            y="109"
-            width="9.5"
-            height="21"
-            rx="4.5"
-            fill={getIntensityFill(intensity.calves)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-          <rect
-            x="155"
-            y="109"
-            width="9.5"
-            height="21"
-            rx="4.5"
-            fill={getIntensityFill(intensity.calves)}
-            stroke={outlineColor}
-            strokeWidth="1"
-          />
-        </g>
-      </svg>
-
-      {!compact && (
-        <div className="mt-1.5 flex w-full max-w-[196px] justify-around text-[11px] font-semibold tracking-wide text-[var(--ink-muted)]">
-          <span>Front</span>
-          <span>Back</span>
-        </div>
-      )}
-    </div>
-  );
-});
+        {renderSide('front', bodyData.front, bodyData.viewBox.front)}
+        {renderSide('back', bodyData.back, bodyData.viewBox.back)}
+      </div>
+    );
+  },
+);
 
 MuscleHeatmap.displayName = 'MuscleHeatmap';
