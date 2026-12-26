@@ -22,7 +22,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
         onClick={toggle}
         aria-label={`Switch to ${mode === 'dark' ? 'light' : 'dark'} mode`}
         title={`Switch to ${mode === 'dark' ? 'light' : 'dark'} mode`}
-        className={`inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+        className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors cursor-pointer ${
           onDark
             ? 'border-white/20 bg-white/10 text-[#FAF8F4] backdrop-blur-md hover:border-[#F59E0B]'
             : 'border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)] hover:border-[var(--brand-primary)]'
@@ -41,7 +41,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
     <div
       role="group"
       aria-label="Color mode"
-      className={`inline-flex items-center rounded-lg border p-0.5 transition-colors ${
+      className={`inline-flex items-center rounded-full border p-0.5 transition-colors ${
         onDark
           ? 'border-white/20 bg-black/35 backdrop-blur-md'
           : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
@@ -52,7 +52,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
         onClick={() => setMode('light')}
         aria-pressed={mode === 'light'}
         aria-label="Light mode"
-        className="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[11.5px] font-bold transition-colors cursor-pointer"
+        className="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[11.5px] font-bold transition-colors cursor-pointer"
         style={{
           backgroundColor:
             mode === 'light'
@@ -79,7 +79,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
         onClick={() => setMode('dark')}
         aria-pressed={mode === 'dark'}
         aria-label="Dark mode"
-        className="inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[11.5px] font-bold transition-colors cursor-pointer"
+        className="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[11.5px] font-bold transition-colors cursor-pointer"
         style={{
           backgroundColor:
             mode === 'dark'

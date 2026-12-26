@@ -94,12 +94,45 @@ function lintSvg(content, relPath) {
   return hits;
 }
 
+const INTERACTIVE_TAG_RE = /<([A-Za-z][A-Za-z0-9._-]*)\b([^<>]*)$/s;
+const INTERACTIVE_TAG_NAMES = new Set(['button', 'a', 'flowbutton', 'link', 'navlink']);
+const INTERACTIVE_ROLE_RE = /\brole\s*=\s*["'](?:button|switch|group|radiogroup|tablist|tab)["']/i;
+const CSS_BUTTON_SEL_RE = /(?:\bbutton\b|\ba\b|\.(?:[a-z0-9_-]*(?:btn|button|cta|toggle|switch)[a-z0-9_-]*))/i;
+
+function isInteractiveControlElement(content, attrStart) {
+  const startBound = Math.max(0, attrStart - 1400);
+  let braceDepth = 0;
+  let tagStart = -1;
+  for (let i = attrStart - 1; i >= startBound; i -= 1) {
+    const ch = content[i];
+    if (ch === '}') {
+      braceDepth += 1;
+    } else if (ch === '{') {
+      if (braceDepth > 0) braceDepth -= 1;
+    } else if (braceDepth === 0) {
+      if (ch === '>') return false;
+      if (ch === '<') {
+        tagStart = i;
+        break;
+      }
+    }
+  }
+  if (tagStart === -1) return false;
+  const tagPrefix = content.slice(tagStart, attrStart);
+  if (tagPrefix.startsWith('</')) return false;
+  const m = /^<([A-Za-z][A-Za-z0-9._-]*)\b/.exec(tagPrefix);
+  if (!m) return false;
+  if (INTERACTIVE_TAG_NAMES.has(m[1].toLowerCase())) return true;
+  return INTERACTIVE_ROLE_RE.test(tagPrefix);
+}
+
 function lintCode(content, relPath) {
   const hits = [];
   for (const m of content.matchAll(CLASS_ATTR_RE)) {
     const classStr = m[1] ?? m[2] ?? '';
     if (!classStr.includes('rounded-full')) continue;
     if (isExplicitSquareTailwind(classStr)) continue;
+    if (isInteractiveControlElement(content, m.index ?? 0)) continue;
     hits.push({
       rule: 'NO-PILL-01',
       file: relPath,
@@ -108,6 +141,7 @@ function lintCode(content, relPath) {
     });
   }
   for (const m of content.matchAll(INLINE_PILL_RE)) {
+    if (isInteractiveControlElement(content, m.index ?? 0)) continue;
     hits.push({
       rule: 'NO-PILL-02',
       file: relPath,
@@ -139,7 +173,7 @@ function lintCss(content, relPath) {
     }
 
     const rMatch = CSS_PILL_RADIUS_RE.exec(body);
-    if (rMatch && !CSS_EQUAL_DIM_RE.test(body)) {
+    if (rMatch && !CSS_EQUAL_DIM_RE.test(body) && !CSS_BUTTON_SEL_RE.test(selector)) {
       hits.push({
         rule: 'NO-PILL-02',
         file: relPath,
