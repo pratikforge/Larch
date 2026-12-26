@@ -1,6 +1,9 @@
 @import "@fontsource-variable/plus-jakarta-sans";
 @import "@fontsource-variable/nunito";
 @import "@fontsource-variable/newsreader";
+@import "@fontsource/anton";
+@import "@fontsource/barlow-condensed/600.css";
+@import "@fontsource/barlow-condensed/700.css";
 @import "tailwindcss";
 @import "./styles/fcore.css";
 
@@ -44,6 +47,8 @@
   --confetti-6: #FCC000;
 
   /* Typography */
+  --font-condensed: "Anton", "Barlow Condensed", "Impact", sans-serif;
+  --font-condensed-ui: "Barlow Condensed", "Plus Jakarta Sans Variable", sans-serif;
   --font-serif: "Newsreader Variable", "Newsreader", Georgia, "Times New Roman", serif;
   --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Nunito Variable", "Nunito", "SF Pro Rounded", system-ui, -apple-system, sans-serif;
   --font-body: "Nunito Variable", "Nunito", "Plus Jakarta Sans Variable", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -120,6 +125,16 @@ h4,
 .font-serif-editorial {
   font-family: var(--font-serif);
   font-optical-sizing: auto;
+}
+
+.font-condensed {
+  font-family: var(--font-condensed);
+  text-transform: uppercase;
+  letter-spacing: -0.01em;
+}
+
+.font-condensed-ui {
+  font-family: var(--font-condensed-ui);
 }
 
 .num-tabular {

@@ -4,51 +4,57 @@ import App from '../../src/App';
 import { LandingPage } from '../../src/components/landing/LandingPage';
 import { resetLocalDatabase } from '../../src/lib/db';
 
-describe('Tier 3: Larch Minimal 3-Pillar Website, Sarvam-Style Footer, Mobile Demo & Club Splits', () => {
+describe('Tier 3: Larch Editorial Kinetic Website, Mobile Replica Demo, Pro Logger & Club Splits', () => {
   afterEach(async () => {
     cleanup();
     localStorage.clear();
     await resetLocalDatabase();
   });
 
-  it('renders minimal 3-pillar LandingPage (For You, Sharing, Club), Sarvam-style footer, black-amber dark toggle, and 11-Sarvam timeline', async () => {
+  it('renders HEAT-choreographed Larch LandingPage with For You, Sharing, Club, interactive Rhythm Finder, 11-Sarvam timeline, black-amber dark toggle, and kinetic LARCH footer', async () => {
     const onNavigate = vi.fn();
     render(<LandingPage onNavigate={onNavigate} />);
 
-    // Announcement ribbon, fake reviews, and raw /api/sarvam UI strings are absent
+    // Announcement ribbon, fake Google reviews, and raw /api/sarvam UI strings are absent
     expect(screen.queryByText(/Built for Sarvam AI Year-End Hackathon/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Google reviews/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/\/api\/sarvam\//i)).not.toBeInTheDocument();
 
-    // Minimal editorial serif Hero + 3-World Showcase
+    // Hero, ticker, THE METHOD accordion, FIND YOUR RHYTHM, FOLLOWABLE SPLITS, HOW IT WORKS
     expect(
-      screen.getByRole('heading', { level: 1, name: /Starts are this simple\./i }),
+      screen.getByRole('heading', { level: 1, name: /STARTS ARE THIS SIMPLE/i }),
     ).toBeInTheDocument();
-    const showcaseTabs = screen.getByRole('tablist', {
-      name: /Larch three-world product showcase/i,
-    });
-    expect(within(showcaseTabs).getByRole('tab', { name: /For You/i })).toBeInTheDocument();
-    expect(within(showcaseTabs).getByRole('tab', { name: /Sharing/i })).toBeInTheDocument();
-    expect(within(showcaseTabs).getByRole('tab', { name: /Club/i })).toBeInTheDocument();
-
-    // Switch through Sharing (Strava-style story cards) & Club (followable profiles + splits)
-    await act(async () => {
-      fireEvent.click(within(showcaseTabs).getByRole('tab', { name: /Sharing/i }));
-    });
-    expect(screen.getByText(/9:16 Story PNG/i)).toBeInTheDocument();
-
-    await act(async () => {
-      fireEvent.click(within(showcaseTabs).getByRole('tab', { name: /Club/i }));
-    });
-    expect(screen.getByText(/HYROX & Strength 4-Day/i)).toBeInTheDocument();
-
-    // 11 Sarvam AI products timeline + live mobile demo + Sarvam-style 5-column footer
+    expect(screen.getByRole('heading', { level: 2, name: /THE METHOD/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /FIND YOUR/i })).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { level: 2, name: /Eleven Sarvam AI products/i }),
+      screen.getByRole('heading', { level: 2, name: /Followable Club Splits/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /HOW IT WORKS/i })).toBeInTheDocument();
+
+    // Expand THE METHOD -> 03 3-Mode Muscle Map & switch rhythm finder to 3x / wk
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /3-Mode Muscle Map/i }));
+    });
+    expect(screen.getByRole('button', { name: /^fatigue$/i })).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /3x \/ wk/i }));
+    });
+    expect(screen.getByText(/3-DAY PUSH \/ PULL \/ LEGS/i)).toBeInTheDocument();
+
+    // Live phone stage, 11 Sarvam timeline, Club lifters, THIS WEEK, HYROX, Bibs, FAQ, Kinetic Footer
+    expect(screen.getByRole('heading', { level: 2, name: /HOLD IT/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: /11 SARVAM AI PRODUCTS/i }),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/Sarvam Cowork/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Hold it in your hand\./i)).toBeInTheDocument();
-    expect(screen.getByText(/Find us at/i)).toBeInTheDocument();
-    expect(screen.getByText(/© 2026 Larch\./i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /FOLLOW REAL/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /THIS WEEK/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /HYROX MUMBAI/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: /SHARE YOUR CHECKPOINT/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /SEE YOU ON THE FLOOR/i })).toBeInTheDocument();
 
     // Central Light / Dark mode toggle applies pure black + amber gold dark tokens
     const darkBtn = screen.getByRole('button', { name: /^Dark mode$/i });
@@ -82,7 +88,6 @@ describe('Tier 3: Larch Minimal 3-Pillar Website, Sarvam-Style Footer, Mobile De
   it('auto-seeds /demo mode and supports Plan, Pro Logger, 3-Mode Stats, and Club Followable Profiles + Split Adoption', async () => {
     render(<App autoSeedDemo embed />);
 
-    // Mobile-only shell with zero desktop sidebar
     expect(await screen.findByRole('navigation', { name: /Primary navigation/i })).toBeInTheDocument();
     expect(screen.queryByRole('complementary', { name: /Workspace sidebar/i })).not.toBeInTheDocument();
 

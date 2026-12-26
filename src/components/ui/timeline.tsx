@@ -298,7 +298,7 @@ export default function Timeline({
             <p className="text-[11.5px] font-bold tracking-[0.14em] text-[var(--brand-primary)] uppercase">
               {periodLabel}
             </p>
-            <h2 className="font-serif-editorial mt-2 text-[34px] leading-[1.08] font-normal tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[46px]">
+            <h2 className="font-condensed mt-2 text-[42px] leading-[0.96] text-[var(--ink-primary)] sm:text-[56px]">
               {title}
             </h2>
           </div>
