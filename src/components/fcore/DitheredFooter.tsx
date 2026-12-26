@@ -11,11 +11,11 @@ const FOOTER_COLUMNS = [
   {
     heading: 'Product',
     links: [
-      { label: 'For You', href: '#method' },
+      { label: 'For You', href: '#worlds' },
+      { label: 'Active Log', href: '#log-demo' },
       { label: 'Sharing', href: '#sharing' },
-      { label: 'Club & Splits', href: '#club' },
+      { label: 'Club & Splits', href: '#club-demo' },
       { label: 'Live Demo', route: '/demo' },
-      { label: 'Fresh Start', route: '/app' },
     ],
   },
   {
@@ -23,9 +23,9 @@ const FOOTER_COLUMNS = [
     links: [
       { label: 'Checkpoint Trail', href: '#worlds' },
       { label: '9:16 Story Cards', href: '#sharing' },
-      { label: '3-Mode Muscle Map', href: '#method' },
+      { label: '3-Mode Muscle Map', href: '#stats-demo' },
       { label: 'Followable Splits', href: '#splits' },
-      { label: 'Mutual Friends Board', href: '#sharing' },
+      { label: 'Mutual Friends Board', href: '#demo' },
     ],
   },
   {

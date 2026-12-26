@@ -18,10 +18,9 @@ import {
 } from './HeatStyleLowerSections';
 import {
   ClubSplitsStaircaseSection,
-  FindYourRhythmSection,
-  HowItWorksSection,
   MethodAccordionSection,
 } from './HeatStyleSections';
+import { MobileDemoSection } from './MobileDemoShowcase';
 
 export interface LandingPageProps {
   onNavigate: (path: string) => void;
@@ -30,9 +29,9 @@ export interface LandingPageProps {
 const GITHUB_URL = 'https://github.com/pratikforge/Larch';
 
 const NAV_ITEMS = [
-  { label: 'For You', href: '#method' },
+  { label: 'For You', href: '#worlds' },
   { label: 'Sharing', href: '#sharing' },
-  { label: 'Club', href: '#club' },
+  { label: 'Club', href: '#club-demo' },
   { label: '11 Sarvam', href: '#sarvam' },
 ] as const;
 
@@ -59,13 +58,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
   }, []);
 
   const overHero = navStage !== 'content';
-
-  const handleAnchorJump = (id: string) => {
-    const target = document.getElementById(id);
-    if (target) {
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
 
   return (
     <div
@@ -149,9 +141,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 text="STARTS ARE THIS SIMPLE"
                 className="font-condensed text-[54px] leading-[0.94] tracking-[-0.01em] text-[#FAF8F4] drop-shadow-[0_12px_36px_rgba(0,0,0,0.72)] sm:text-[88px] lg:text-[120px]"
               />
-              <p className="mt-5 max-w-md text-[15.5px] leading-[1.55] font-medium text-white/90 drop-shadow-[0_4px_18px_rgba(0,0,0,0.82)] sm:text-[18px]">
-                Calm gym checkpoints for yourself, Strava-style progress cards to share, and real
-                friends whose workout splits you can follow.
+              <p className="mt-5 max-w-md text-[17px] leading-[1.6] font-medium text-white/92 drop-shadow-[0_4px_18px_rgba(0,0,0,0.82)] sm:text-[20px]">
+                Start messy. Start now.
+                <span className="mt-2 block font-mono text-[13px] font-bold tracking-[0.22em] text-[#F59E0B] uppercase sm:text-[14px]">
+                  Start · Log · Share
+                </span>
               </p>
 
               <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -175,149 +169,96 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           </div>
         </section>
 
-        {/* 3. Two Worlds Split Photographic Stage (exact HEAT "Two Places to Train") */}
-        <section id="worlds" className="scroll-mt-20 py-16 sm:py-24">
-          <div className="mx-auto w-[92%] max-w-[1260px]">
-            <p className="mb-6 text-[16px] font-bold text-[var(--ink-primary)]">
-              Three Parts. One Calm Habit.
-            </p>
+        {/* 2. Mobile Demo of "You" (Checkpoint Trail & Weekly Rhythm) */}
+        <MobileDemoSection
+          id="worlds"
+          eyebrow="01 · You · Checkpoint Trail"
+          headlineLines={['YOUR OWN', 'GYM TRAIL']}
+          body="Every finished workout becomes a permanent checkpoint along your scrollable trail. Tap any past node for an instant quick preview or tap Today to begin, with zero broken streaks."
+          specs={[
+            { label: 'Mental Model', value: 'Permanent checkpoints' },
+            { label: 'Weekly Rhythm', value: '2 to 5 days / wk' },
+            { label: 'Visual Vault', value: 'On-device only' },
+          ]}
+          phoneSrc="/demo?embed=1&tab=you"
+          phoneTitle="Larch You checkpoint trail mobile demo"
+          phoneSide="right"
+          surface="canvas"
+          ctaLabel="Open You in Full Demo"
+          onLaunchDemo={() => onNavigate('/demo?tab=you')}
+        />
 
-            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-              {/* Left Split Card: For You (Logging & Tracking) */}
-              <div className="flex flex-col">
-                <div className="group relative aspect-[4/3] overflow-hidden rounded-lg bg-[#141210]">
-                  <img
-                    src="/images/editorial/iron-chalk.jpg"
-                    alt="Sculptural iron weight suspended in a haze of white chalk dust against deep black shadow"
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0"
-                    style={{
-                      background:
-                        'linear-gradient(180deg, rgba(10,9,7,0.12) 0%, rgba(10,9,7,0.38) 45%, rgba(10,9,7,0.88) 100%)',
-                    }}
-                  />
-                  <div className="absolute right-6 bottom-6 left-6 text-[#FAF8F4]">
-                    <p className="text-[12px] font-bold text-[#F59E0B]">
-                      01 · For You · Logging &amp; Tracking
-                    </p>
-                    <h2 className="font-condensed mt-1.5 text-[42px] leading-[0.94] sm:text-[52px]">
-                      SHOW UP BEFORE
-                      <br />
-                      THE NOISE DOES
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => handleAnchorJump('method')}
-                      className="mt-4 inline-flex min-h-[38px] items-center rounded-md bg-[#FAF8F4] px-4 text-[12.5px] font-bold text-[#141210] transition-colors hover:bg-[#F59E0B] cursor-pointer"
-                    >
-                      Explore For You
-                    </button>
-                  </div>
-                </div>
-
-                <dl className="mt-4 grid grid-cols-3 gap-3 text-[12px]">
-                  <div>
-                    <dt className="font-semibold text-[var(--ink-muted)]">Trail</dt>
-                    <dd className="mt-0.5 font-bold text-[var(--ink-primary)]">
-                      Permanent checkpoints
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="font-semibold text-[var(--ink-muted)]">Logging</dt>
-                    <dd className="mt-0.5 font-bold text-[var(--ink-primary)]">
-                      Voice &amp; tap, 1,326 lifts
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="font-semibold text-[var(--ink-muted)]">Visual Vault</dt>
-                    <dd className="mt-0.5 font-bold text-[var(--ink-primary)]">
-                      Stored on-device only
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-
-              {/* Right Split Card: Sharing & Club */}
-              <div className="flex flex-col">
-                <div className="group relative aspect-[4/3] overflow-hidden rounded-lg bg-[#141210]">
-                  <img
-                    src="/images/editorial/partners-dawn.jpg"
-                    alt="Two athletes silhouetted side by side against an amber sunrise reflected over calm water"
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-0"
-                    style={{
-                      background:
-                        'linear-gradient(180deg, rgba(10,9,7,0.12) 0%, rgba(10,9,7,0.38) 45%, rgba(10,9,7,0.88) 100%)',
-                    }}
-                  />
-                  <div className="absolute right-6 bottom-6 left-6 text-[#FAF8F4]">
-                    <p className="text-[12px] font-bold text-[#F59E0B]">
-                      02 &amp; 03 · Sharing &amp; Club
-                    </p>
-                    <h2 className="font-condensed mt-1.5 text-[42px] leading-[0.94] sm:text-[52px]">
-                      STRENGTH THAT
-                      <br />
-                      SHOWS UP TOGETHER
-                    </h2>
-                    <button
-                      type="button"
-                      onClick={() => handleAnchorJump('club')}
-                      className="mt-4 inline-flex min-h-[38px] items-center rounded-md bg-[#FAF8F4] px-4 text-[12.5px] font-bold text-[#141210] transition-colors hover:bg-[#F59E0B] cursor-pointer"
-                    >
-                      Sharing &amp; Club
-                    </button>
-                  </div>
-                </div>
-
-                <dl className="mt-4 grid grid-cols-3 gap-3 text-[12px]">
-                  <div>
-                    <dt className="font-semibold text-[var(--ink-muted)]">Story Cards</dt>
-                    <dd className="mt-0.5 font-bold text-[var(--ink-primary)]">
-                      9:16 Strava-style PNG
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="font-semibold text-[var(--ink-muted)]">Friends</dt>
-                    <dd className="mt-0.5 font-bold text-[var(--ink-primary)]">
-                      @Partner tag &amp; board
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="font-semibold text-[var(--ink-muted)]">Club Splits</dt>
-                    <dd className="mt-0.5 font-bold text-[var(--ink-primary)]">
-                      Follow &amp; adopt in 1 tap
-                    </dd>
-                  </div>
-                </dl>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* 4. THE METHOD Sticky-Left Accordion + Interactive Muscle Map & Story Preview */}
+        {/* 3. THE METHOD Sticky-Left Accordion + Interactive Muscle Map & Story Preview */}
         <MethodAccordionSection />
 
-        {/* 5. FIND YOUR RHYTHM Full-Bleed Dark Photo + Interactive Starting Split Finder */}
-        <FindYourRhythmSection onLaunchDemo={() => onNavigate('/demo')} />
+        {/* 4A. Mobile Demo of Log & Plan Rotation */}
+        <MobileDemoSection
+          id="log-demo"
+          eyebrow="02 · Log · Voice & Tap"
+          headlineLines={['LOG BETWEEN', 'BREATHS']}
+          body="Speak Hinglish sets between rests or tap clean barbell plate math, set tags, and 1-tap machine swaps across 1,326 offline exercises. Switch to Plan to adjust your A/B/C rotation."
+          specs={[
+            { label: 'Voice Input', value: '10 Indian languages + English' },
+            { label: 'Offline Library', value: '1,326 exercises' },
+            { label: 'Barbell Math', value: 'Plate calc & 1-tap swaps' },
+          ]}
+          phoneSrc="/demo?embed=1&tab=log"
+          phoneTitle="Larch active workout logger mobile demo"
+          phoneSide="left"
+          surface="subtle"
+          tabs={[
+            { id: 'log', label: 'Active Log', src: '/demo?embed=1&tab=log' },
+            { id: 'plan', label: 'Plan A/B/C', src: '/demo?embed=1&tab=plan' },
+          ]}
+          ctaLabel="Try Active Logger"
+          onLaunchDemo={() => onNavigate('/demo?tab=log')}
+        />
 
-        {/* 6. FOLLOWABLE CLUB SPLITS Stepped Staircase Wipe Reveal Cards */}
-        <ClubSplitsStaircaseSection onOpenDemo={() => onNavigate('/demo')} />
+        {/* 4B. Mobile Demo of Stats & 3-Mode Muscle Map */}
+        <MobileDemoSection
+          id="stats-demo"
+          eyebrow="03 · Stats · Body & 1RM"
+          headlineLines={['SEE WHAT', 'GREW']}
+          body="Switch seamlessly between weekly set volume, 48-hour recovery fatigue, and Epley 1RM across male and female anatomy, alongside your consistency heatmap and private on-device photo vault."
+          specs={[
+            { label: 'Anatomy Views', value: 'Sets · 48h Fatigue · 1RM' },
+            { label: 'Geometry', value: 'Male & Female silhouette' },
+            { label: 'Photo Vault', value: 'Local IndexedDB only' },
+          ]}
+          phoneSrc="/demo?embed=1&tab=stats&statsView=muscles"
+          phoneTitle="Larch stats and 3-mode muscle map mobile demo"
+          phoneSide="right"
+          surface="canvas"
+          ctaLabel="Inspect Stats in Demo"
+          onLaunchDemo={() => onNavigate('/demo?tab=stats&statsView=muscles')}
+        />
 
-        {/* 7. HOW IT WORKS Odometer Rolling 01 02 03 04 */}
-        <HowItWorksSection />
+        {/* 5. FOLLOWABLE CLUB SPLITS Stepped Staircase Wipe Reveal Cards */}
+        <ClubSplitsStaircaseSection onOpenDemo={() => onNavigate('/demo?tab=club&clubView=profiles')} />
 
-        {/* 8. HOLD IT IN YOUR HAND Dark Live 19.5:9 Phone Centerpiece + Rolling Telemetry */}
+        {/* 6. Mobile Demo of Club / Follow & 1-Tap Split Adoption */}
+        <MobileDemoSection
+          id="club-demo"
+          eyebrow="04 · Club · Follow & Adopt"
+          headlineLines={['FOLLOW REAL', 'SPLITS']}
+          body="Browse real training profiles inside Club, follow friends who keep you consistent, inspect the exact day-by-day workout split they shared, and adopt it into your Plan in one tap."
+          specs={[
+            { label: 'Profiles', value: 'Follow & inspect consistency' },
+            { label: 'Shared Splits', value: '1-tap Add Split to My Plan' },
+            { label: 'Translation', value: '10 Indian languages' },
+          ]}
+          phoneSrc="/demo?embed=1&tab=club&clubView=profiles"
+          phoneTitle="Larch Club follow profiles and split adoption mobile demo"
+          phoneSide="left"
+          surface="subtle"
+          ctaLabel="Browse Club Profiles"
+          onLaunchDemo={() => onNavigate('/demo?tab=club&clubView=profiles')}
+        />
+
+        {/* 7. Dark Live 19.5:9 Phone Centerpiece: Mutual Friends Leaderboard + Rolling Telemetry */}
         <LivePhoneDarkStage onNavigate={onNavigate} />
 
-        {/* 9. 11 Sarvam AI Products Horizontal Scroll Timeline */}
+        {/* 8. 11 Sarvam AI Products Horizontal Scroll Timeline */}
         <Timeline
           title="11 SARVAM AI PRODUCTS"
           periodLabel="Scroll down or use arrows · 01 to 11"
@@ -327,13 +268,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           mutedTextColor="var(--ink-muted)"
         />
 
-        {/* 10. FOLLOW REAL LIFTERS + THIS WEEK IN CLUB */}
-        <ClubProfilesAndWeekSection onOpenDemo={() => onNavigate('/demo')} />
+        {/* 9. FOLLOW REAL LIFTERS 3-Card Portrait Showcase */}
+        <ClubProfilesAndWeekSection onOpenDemo={() => onNavigate('/demo?tab=club&clubView=profiles')} />
 
-        {/* 11. HYROX MUMBAI PREP Countdown + Terracotta-Amber SHARE YOUR CHECKPOINT Bibs */}
+        {/* 10. HYROX MUMBAI PREP Countdown + Terracotta-Amber SHARE YOUR CHECKPOINT Bibs */}
         <HyroxEventAndBibsSection onNavigate={onNavigate} />
 
-        {/* 12. QUESTIONS Sticky-Left FAQ */}
+        {/* 11. QUESTIONS Sticky-Left FAQ */}
         <SplitFaqSection githubUrl={GITHUB_URL} />
       </main>
 

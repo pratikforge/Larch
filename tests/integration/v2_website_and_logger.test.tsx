@@ -11,48 +11,60 @@ describe('Tier 3: Larch Editorial Kinetic Website, Mobile Replica Demo, Pro Logg
     await resetLocalDatabase();
   });
 
-  it('renders HEAT-choreographed Larch LandingPage with For You, Sharing, Club, interactive Rhythm Finder, 11-Sarvam timeline, black-amber dark toggle, and kinetic LARCH footer', async () => {
+  it('renders mobile-demo-first Larch LandingPage with zero competitor names, You/Log/Stats/Club/Board live phone demos, 11-Sarvam timeline, dark toggle, and tapestry footer', async () => {
     const onNavigate = vi.fn();
     render(<LandingPage onNavigate={onNavigate} />);
 
-    // Announcement ribbon, fake Google reviews, raw /api/sarvam strings, cost/$0 claims, and floating widgets are absent
+    // Announcement ribbon, fake reviews, raw /api/sarvam strings, cost/$0 claims, floating widgets, removed sections, and competitor names are absent
     expect(screen.queryByText(/Built for Sarvam AI Year-End Hackathon/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Google reviews/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/\/api\/sarvam\//i)).not.toBeInTheDocument();
     expect(screen.queryByText(/\$0/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Open page contents/i })).not.toBeInTheDocument();
     expect(screen.queryByText(/07:32/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Strava/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hevy/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/FitNotes/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: /FIND YOUR/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: /HOW IT WORKS/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: /THIS WEEK/i })).not.toBeInTheDocument();
 
-    // Hero, ticker, THE METHOD accordion, FIND YOUR RHYTHM, FOLLOWABLE SPLITS, HOW IT WORKS
+    // Hero with concise aspirational copy
     expect(
       screen.getByRole('heading', { level: 1, name: /STARTS ARE THIS SIMPLE/i }),
     ).toBeInTheDocument();
+    expect(screen.getByText(/Start messy\. Start now\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Start · Log · Share/i)).toBeInTheDocument();
+
+    // Live Mobile Demo Sections: You, Log (+ Plan tab), Stats, Club/Follow, Mutual Friends Board
+    expect(screen.getByRole('heading', { level: 2, name: /YOUR OWN/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /THE METHOD/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: /FIND YOUR/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /LOG BETWEEN/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /SEE WHAT/i })).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 2, name: /Followable Club Splits/i }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: /HOW IT WORKS/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /FOLLOW REAL\s*SPLITS/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /FRIENDS WHO/i })).toBeInTheDocument();
 
-    // Expand THE METHOD -> 03 3-Mode Muscle Map & switch rhythm finder to 3x / wk
+    // Expand THE METHOD -> 03 3-Mode Muscle Map & toggle Log -> Plan tab
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /3-Mode Muscle Map/i }));
     });
     expect(screen.getByRole('button', { name: /^fatigue$/i })).toBeInTheDocument();
 
+    const planTabBtn = screen.getByRole('tab', { name: /Plan A\/B\/C/i });
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /3x \/ wk/i }));
+      fireEvent.click(planTabBtn);
     });
-    expect(screen.getByText(/3-DAY PUSH \/ PULL \/ LEGS/i)).toBeInTheDocument();
+    expect(planTabBtn).toHaveAttribute('aria-selected', 'true');
 
-    // Live phone stage, 11 Sarvam timeline, Club lifters, THIS WEEK, HYROX, Bibs, FAQ, Kinetic Footer
-    expect(screen.getByRole('heading', { level: 2, name: /HOLD IT/i })).toBeInTheDocument();
+    // 11 Sarvam timeline, Club lifters, HYROX, Bibs, FAQ, Tapestry Footer
     expect(
       screen.getByRole('heading', { level: 2, name: /11 SARVAM AI PRODUCTS/i }),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/Sarvam Cowork/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole('heading', { level: 2, name: /FOLLOW REAL/i })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: /THIS WEEK/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /FOLLOW REAL\s*LIFTERS/i })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /HYROX MUMBAI/i })).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { level: 2, name: /SHARE YOUR CHECKPOINT/i }),

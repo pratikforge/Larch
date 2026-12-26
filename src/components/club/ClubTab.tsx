@@ -42,6 +42,7 @@ export interface ClubTabProps {
   posts: ClubPost[];
   friends: MutualFriend[];
   clubSource: 'supabase' | 'local_fallback';
+  initialSubView?: 'feed' | 'profiles' | 'board';
   onToggleRespect: (postId: string) => Promise<void>;
   onAddComment: (postId: string, text: string) => Promise<void>;
   onAcceptFriend: (id: string) => Promise<void>;
@@ -74,6 +75,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
   posts,
   friends,
   clubSource,
+  initialSubView = 'feed',
   onToggleRespect,
   onAddComment,
   onAcceptFriend,
@@ -81,7 +83,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
   onAddFriendByCode,
   onAdoptSplit,
 }) => {
-  const [subView, setSubView] = useState<'feed' | 'profiles' | 'board'>('feed');
+  const [subView, setSubView] = useState<'feed' | 'profiles' | 'board'>(initialSubView);
   const [profileFilter, setProfileFilter] = useState<'all' | 'following'>('all');
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [followingIds, setFollowingIds] = useState<Record<string, boolean>>(() => {
