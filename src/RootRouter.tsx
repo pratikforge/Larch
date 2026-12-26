@@ -5,6 +5,9 @@ import { MobileReplicaFrame } from './components/common/MobileReplicaFrame';
 interface AppRouteProps {
   autoSeedDemo?: boolean;
   embed?: boolean;
+  initialTab?: 'you' | 'plan' | 'log' | 'stats' | 'club';
+  initialClubSubView?: 'feed' | 'profiles' | 'board';
+  initialStatsSubView?: 'overview' | 'muscles' | 'lifts' | 'vault';
 }
 
 const LazyLandingPage = lazy(() =>
@@ -83,18 +86,55 @@ export const RootRouter: React.FC = () => {
   const searchParams = new URLSearchParams(location.search);
   const isEmbed = searchParams.get('embed') === '1';
 
+  const rawTab = searchParams.get('tab');
+  const initialTab: AppRouteProps['initialTab'] =
+    rawTab === 'you' ||
+    rawTab === 'plan' ||
+    rawTab === 'log' ||
+    rawTab === 'stats' ||
+    rawTab === 'club'
+      ? rawTab
+      : undefined;
+
+  const rawClubView = searchParams.get('clubView');
+  const initialClubSubView: AppRouteProps['initialClubSubView'] =
+    rawClubView === 'feed' || rawClubView === 'profiles' || rawClubView === 'board'
+      ? rawClubView
+      : undefined;
+
+  const rawStatsView = searchParams.get('statsView');
+  const initialStatsSubView: AppRouteProps['initialStatsSubView'] =
+    rawStatsView === 'overview' ||
+    rawStatsView === 'muscles' ||
+    rawStatsView === 'lifts' ||
+    rawStatsView === 'vault'
+      ? rawStatsView
+      : undefined;
+
   if (normalized === '/demo') {
     if (isEmbed) {
       return (
         <Suspense fallback={<RouteFallback />}>
-          <LazyApp autoSeedDemo embed />
+          <LazyApp
+            autoSeedDemo
+            embed
+            initialTab={initialTab}
+            initialClubSubView={initialClubSubView}
+            initialStatsSubView={initialStatsSubView}
+          />
         </Suspense>
       );
     }
     return (
       <MobileReplicaFrame mode="demo" onNavigate={navigate}>
         <Suspense fallback={<RouteFallback />}>
-          <LazyApp autoSeedDemo embed />
+          <LazyApp
+            autoSeedDemo
+            embed
+            initialTab={initialTab}
+            initialClubSubView={initialClubSubView}
+            initialStatsSubView={initialStatsSubView}
+          />
         </Suspense>
       </MobileReplicaFrame>
     );

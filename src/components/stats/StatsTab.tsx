@@ -43,6 +43,7 @@ export interface StatsTabProps {
   profile: UserProfile;
   checkpoints: WorkoutCheckpoint[];
   photos: LocalProgressPhoto[];
+  initialSubTab?: StatsSubTab;
   onAddPhoto: (file: File) => Promise<void>;
   onDeletePhoto: (photoId: string) => Promise<void>;
   onSeedDemoPhotos: () => Promise<void>;
@@ -91,6 +92,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
   profile,
   checkpoints,
   photos,
+  initialSubTab = 'overview',
   onAddPhoto,
   onDeletePhoto,
   onSeedDemoPhotos,
@@ -101,7 +103,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
   const activeLanguage = normalizeLanguageCode(profile.voiceLanguage);
   const copy = getCopy(activeLanguage);
 
-  const [subTab, setSubTab] = useState<StatsSubTab>('overview');
+  const [subTab, setSubTab] = useState<StatsSubTab>(initialSubTab);
   const [muscleMode, setMuscleMode] = useState<MuscleMapMode>('volume');
   const [diagramGender, setDiagramGender] = useState<BodyDiagramGender>(
     profile.bodyDiagramGender ?? 'male',

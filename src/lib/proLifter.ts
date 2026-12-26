@@ -689,7 +689,7 @@ export function findBackupExercises(
 }
 
 // ---------------------------------------------------------------------------
-// 6. Hardened Client-Side Strong / Hevy / FitNotes CSV Importer
+// 6. Hardened Client-Side Workout CSV Importer
 //    - Linear O(N) RFC-4180 state machine (zero backtracking regex / ReDoS)
 //    - 2 MB byte cap, 10,000 row cap, 32 column cap
 //    - Object.create(null) header map (zero prototype pollution)
@@ -837,7 +837,7 @@ export function parseStrongHevyCsv(
       ok: false,
       checkpoints: [],
       importedRows: 0,
-      error: 'Could not detect Strong, Hevy, or FitNotes exercise column.',
+      error: 'Could not detect an exercise column in this CSV file.',
     };
   }
 

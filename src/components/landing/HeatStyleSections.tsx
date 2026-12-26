@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { ArrowRight } from 'lucide-react';
 import type {
   BodyDiagramGender,
   MuscleIntensityMap,
@@ -7,7 +6,7 @@ import type {
 } from '../../contracts/types';
 import { LarchLogo } from '../common/LarchLogo';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
-import { OdometerNumber, SteppedPhotoCard } from './KineticPrimitives';
+import { SteppedPhotoCard } from './KineticPrimitives';
 
 const METHOD_ITEMS = [
   {
@@ -49,7 +48,7 @@ const METHOD_ITEMS = [
   },
   {
     num: '04',
-    title: 'Strava-Style Sharing',
+    title: 'Progress Story Cards',
     body: 'Render crisp 9:16 story cards locally on your phone with muscle silhouette, HYROX prep stamps, and @Partner accompaniment while exact kg stay private by default.',
     meta: [
       { k: 'Format', v: '1080x1920 PNG' },
@@ -61,7 +60,7 @@ const METHOD_ITEMS = [
   {
     num: '05',
     title: 'Followable Club Splits',
-    body: 'Follow real training partners like Strava and Hevy. Open their profile to inspect the exact workout split they shared and adopt it straight into your Plan in one tap.',
+    body: 'Follow real training partners inside Club. Open their profile to inspect the exact workout split they shared and adopt it straight into your Plan in one tap.',
     meta: [
       { k: 'Profiles', v: 'Follow & inspect' },
       { k: 'Split Adoption', v: '1-tap to Plan' },
@@ -292,195 +291,6 @@ export const MethodAccordionSection: React.FC = () => {
   );
 };
 
-export interface FindYourRhythmSectionProps {
-  onLaunchDemo: () => void;
-}
-
-const RHYTHM_RECOMMENDATIONS: Record<
-  number,
-  { trackNum: string; name: string; desc: string }
-> = {
-  2: {
-    trackNum: '01',
-    name: '2-DAY CALM FULL BODY',
-    desc: 'Busy weeks welcome. Two compound sessions keep every major muscle strong.',
-  },
-  3: {
-    trackNum: '02',
-    name: '3-DAY PUSH / PULL / LEGS',
-    desc: 'Balanced weekly rhythm with built-in A/B/C rotation that never breaks on missed days.',
-  },
-  4: {
-    trackNum: '03',
-    name: 'HYROX & UPPER / LOWER',
-    desc: 'Four focused blocks pairing strength lifts with sled push, carries, and wall balls.',
-  },
-  5: {
-    trackNum: '04',
-    name: '5-DAY HYBRID ATHLETE',
-    desc: 'High-consistency track with automatic 48h fatigue map and Sarvam Cowork pacing.',
-  },
-};
-
-export const FindYourRhythmSection: React.FC<FindYourRhythmSectionProps> = ({
-  onLaunchDemo,
-}) => {
-  const [days, setDays] = useState<2 | 3 | 4 | 5>(4);
-  const [focus, setFocus] = useState<'strength' | 'hyrox' | 'habit'>('hyrox');
-  const rec = RHYTHM_RECOMMENDATIONS[days] ?? RHYTHM_RECOMMENDATIONS[4];
-
-  return (
-    <section id="rhythm" className="relative scroll-mt-16 overflow-hidden py-24 sm:py-32">
-      {/* Full-Bleed Dark Editorial Backdrop (exact HEAT "FIND YOUR LANE") */}
-      <img
-        src="/images/editorial/hero-controlled-motion.jpg"
-        alt=""
-        aria-hidden="true"
-        loading="lazy"
-        className="absolute inset-0 h-full w-full object-cover object-center"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0"
-        style={{
-          background:
-            'linear-gradient(90deg, rgba(8, 7, 5, 0.72) 0%, rgba(8, 7, 5, 0.44) 52%, rgba(8, 7, 5, 0.36) 100%)',
-        }}
-      />
-
-      <div className="relative z-10 mx-auto w-[92%] max-w-[1260px]">
-        <div className="grid items-center gap-10 lg:grid-cols-12">
-          {/* Left Dramatic Display Headline */}
-          <div className="text-[#FAFAFA] lg:col-span-6">
-            <h2 className="font-condensed text-[60px] leading-[0.9] sm:text-[82px] lg:text-[96px]">
-              FIND YOUR
-              <br />
-              RHYTHM
-            </h2>
-            <p className="mt-5 max-w-md text-[16px] leading-[1.6] text-white/80">
-              Two calm choices and we shape your trail, A/B/C rotation, and weekly checkpoints.
-              Zero pressure, zero broken streaks.
-            </p>
-          </div>
-
-          {/* Right Floating Interactive Rhythm Card */}
-          <div className="lg:col-span-6">
-            <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-6 shadow-[0_28px_68px_rgba(0,0,0,0.45)] sm:p-8">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-[13px] font-bold text-[var(--ink-muted)]">
-                  How many days feel right for us each week?
-                </p>
-                <span className="text-[12px] font-bold text-[var(--brand-primary)]">
-                  Flexible A/B/C
-                </span>
-              </div>
-
-              <div className="mt-3 text-center">
-                <span className="num-tabular font-condensed text-[54px] leading-none text-[var(--ink-primary)]">
-                  {days} DAYS
-                </span>
-                <div className="mt-3 grid grid-cols-4 gap-2" role="group" aria-label="Weekly gym days">
-                  {([2, 3, 4, 5] as const).map((d) => {
-                    const active = days === d;
-                    return (
-                      <button
-                        key={d}
-                        type="button"
-                        onClick={() => setDays(d)}
-                        aria-pressed={active}
-                        className="num-tabular rounded-lg border py-2.5 text-[13.5px] font-bold transition-colors cursor-pointer"
-                        style={{
-                          backgroundColor: active
-                            ? 'var(--ink-primary)'
-                            : 'var(--bg-surface)',
-                          borderColor: active
-                            ? 'var(--ink-primary)'
-                            : 'var(--border-subtle)',
-                          color: active ? 'var(--bg-canvas)' : 'var(--ink-primary)',
-                        }}
-                      >
-                        {d}x / wk
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="mt-6">
-                <p className="text-[13px] font-bold text-[var(--ink-muted)]">
-                  What are we training toward?
-                </p>
-                <div className="mt-2.5 grid grid-cols-3 gap-2" role="group" aria-label="Training focus">
-                  {(
-                    [
-                      { id: 'habit', label: 'Calm Habit' },
-                      { id: 'strength', label: 'Strength' },
-                      { id: 'hyrox', label: 'HYROX Prep' },
-                    ] as const
-                  ).map((item) => {
-                    const active = focus === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setFocus(item.id)}
-                        aria-pressed={active}
-                        className="rounded-lg border py-2.5 text-[13px] font-bold transition-colors cursor-pointer"
-                        style={{
-                          backgroundColor: active
-                            ? 'var(--brand-primary)'
-                            : 'var(--bg-surface)',
-                          borderColor: active
-                            ? 'var(--brand-primary)'
-                            : 'var(--border-subtle)',
-                          color: active ? 'var(--brand-primary-ink)' : 'var(--ink-primary)',
-                        }}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div
-                className="mt-6 pt-5"
-                style={{ borderTop: '1px solid var(--border-subtle)' }}
-              >
-                <div className="flex items-start gap-4">
-                  <span className="num-tabular font-condensed text-[44px] leading-none text-[var(--brand-primary)]">
-                    {rec.trackNum}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[11.5px] font-bold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
-                      Your Starting Split · {focus === 'hyrox' ? 'Event Prep Ready' : focus === 'strength' ? 'Progressive Overload' : 'Zero Guilt'}
-                    </p>
-                    <p className="font-condensed mt-0.5 text-[30px] leading-tight text-[var(--ink-primary)]">
-                      {rec.name}
-                    </p>
-                    <p className="mt-1 text-[13px] leading-snug text-[var(--ink-muted)]">
-                      {rec.desc}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={onLaunchDemo}
-                  className="mt-6 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[var(--ink-primary)] px-5 text-[14px] font-bold text-[var(--bg-canvas)] transition-opacity hover:opacity-90 cursor-pointer"
-                >
-                  <span>Start This Rhythm in Live Demo</span>
-                  <ArrowRight size={15} />
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  );
-};
-
 export interface ClubSplitsStaircaseSectionProps {
   onOpenDemo: () => void;
 }
@@ -504,7 +314,7 @@ export const ClubSplitsStaircaseSection: React.FC<ClubSplitsStaircaseSectionProp
           </button>
         </div>
 
-        {/* 4 Stepped Staircase Reveal Portrait Cards (exact HEAT Programmes grid) */}
+        {/* 4 Stepped Staircase Reveal Portrait Cards */}
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <SteppedPhotoCard
             imageSrc="/images/editorial/track-stillness.jpg"
@@ -547,70 +357,6 @@ export const ClubSplitsStaircaseSection: React.FC<ClubSplitsStaircaseSectionProp
             delayMs={270}
             onClick={onOpenDemo}
           />
-        </div>
-      </div>
-    </section>
-  );
-};
-
-const HOW_STEPS = [
-  {
-    num: '01',
-    title: 'HOLD. BREATHE. BEGIN.',
-    body: '15-second onboarding with zero auth wall. Set your name and weekly rhythm, then step onto your trail.',
-  },
-  {
-    num: '02',
-    title: 'LOG BY VOICE OR TAP',
-    body: 'Speak Hinglish sets between rests or tap clean plate math and 1-tap machine swaps offline.',
-  },
-  {
-    num: '03',
-    title: "SHARE TODAY'S CARD",
-    body: 'Render a crisp 9:16 Strava-style progress card right on your device and tag the friend who spotted you.',
-  },
-  {
-    num: '04',
-    title: 'FOLLOW REAL SPLITS',
-    body: 'Open any lifter in Club to browse their shared split and adopt it directly into your Plan.',
-  },
-] as const;
-
-export const HowItWorksSection: React.FC = () => {
-  return (
-    <section
-      className="bg-[var(--bg-surface)] py-20 sm:py-28"
-      style={{ borderTop: '1px solid var(--border-subtle)' }}
-    >
-      <div className="mx-auto w-[92%] max-w-[1260px]">
-        <div className="flex flex-col justify-between gap-6 pb-10 md:flex-row md:items-end">
-          <h2 className="font-condensed text-[54px] leading-[0.94] text-[var(--ink-primary)] sm:text-[72px]">
-            HOW IT WORKS
-          </h2>
-          <p className="max-w-sm text-[15px] leading-[1.6] text-[var(--ink-muted)]">
-            Four calm steps from your first checkpoint to sharing progress with friends who keep it
-            honest.
-          </p>
-        </div>
-
-        <div
-          className="grid grid-cols-1 gap-8 pt-10 sm:grid-cols-2 lg:grid-cols-4"
-          style={{ borderTop: '1px solid var(--border-subtle)' }}
-        >
-          {HOW_STEPS.map((step) => (
-            <div key={step.num}>
-              <OdometerNumber
-                value={step.num}
-                className="font-condensed text-[56px] text-[var(--brand-primary)] sm:text-[66px]"
-              />
-              <h3 className="font-condensed mt-4 text-[26px] leading-[1.05] text-[var(--ink-primary)]">
-                {step.title}
-              </h3>
-              <p className="mt-2.5 text-[14px] leading-[1.6] text-[var(--ink-muted)]">
-                {step.body}
-              </p>
-            </div>
-          ))}
         </div>
       </div>
     </section>

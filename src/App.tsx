@@ -48,6 +48,9 @@ import { useColorMode } from './lib/colorMode';
 export interface AppProps {
   autoSeedDemo?: boolean;
   embed?: boolean;
+  initialTab?: TabId;
+  initialClubSubView?: 'feed' | 'profiles' | 'board';
+  initialStatsSubView?: 'overview' | 'muscles' | 'lifts' | 'vault';
 }
 
 const PlanTab = lazy(() =>
@@ -210,7 +213,13 @@ const OverlayFallback: React.FC = () => (
   </div>
 );
 
-export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
+export function App({
+  autoSeedDemo = false,
+  embed = false,
+  initialTab = 'you',
+  initialClubSubView = 'feed',
+  initialStatsSubView = 'overview',
+}: AppProps = {}) {
   const clubRepo = useMemo(() => createClubRepository(), []);
   const cheerAudioRef = useRef<HTMLAudioElement | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -227,7 +236,7 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
   const [friends, setFriends] = useState<MutualFriend[]>([]);
   const [clubSource, setClubSource] = useState<'supabase' | 'local_fallback'>('local_fallback');
 
-  const [activeTab, setActiveTab] = useState<TabId>('you');
+  const [activeTab, setActiveTab] = useState<TabId>(initialTab);
   const [overlay, setOverlay] = useState<OverlayState>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [onboardingLang, setOnboardingLang] = useState<SupportedLanguageCode>('en-IN');
@@ -777,6 +786,7 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
                       profile={profile}
                       checkpoints={checkpoints}
                       photos={photos}
+                      initialSubTab={initialStatsSubView}
                       onAddPhoto={handleAddVaultPhoto}
                       onDeletePhoto={handleDeleteVaultPhoto}
                       onSeedDemoPhotos={handleSeedDemoPhotos}
@@ -795,6 +805,7 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
                       posts={posts}
                       friends={friends}
                       clubSource={clubSource}
+                      initialSubView={initialClubSubView}
                       onToggleRespect={handleToggleRespect}
                       onAddComment={handleAddComment}
                       onAcceptFriend={handleAcceptFriend}

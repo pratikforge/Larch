@@ -1,46 +1,23 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ArrowRight, ArrowUpRight, Plus, X } from 'lucide-react';
-import { LarchLogo } from '../common/LarchLogo';
 import { OdometerNumber } from './KineticPrimitives';
+import { LiveDemoPhone } from './MobileDemoShowcase';
 
 /* ============================================================================
-   1. LivePhoneDarkStage (exact HEAT "RUN YOUR 40" black centerpiece)
+   1. LivePhoneDarkStage (Dark Centerpiece: Mutual Friends Leaderboard)
    ============================================================================ */
 export interface LivePhoneDarkStageProps {
   onNavigate: (path: string) => void;
 }
 
 const PHONE_SPLITS = [
-  { label: 'For You', detail: 'Scrollable checkpoint trail' },
-  { label: 'Active Log', detail: '1,326 exercises · plate math' },
-  { label: 'Sharing', detail: '9:16 Strava-style PNG' },
-  { label: 'Club', detail: 'Follow profiles · adopt splits' },
+  { label: 'Board', detail: 'Mutual Friends only' },
+  { label: 'Partner Tag', detail: 'Stamp @Friend on sessions' },
+  { label: 'Sharing', detail: '9:16 on-device PNG' },
+  { label: 'Privacy', detail: 'Zero global stranger ranks' },
 ] as const;
 
 export const LivePhoneDarkStage: React.FC<LivePhoneDarkStageProps> = ({ onNavigate }) => {
-  const observerRef = useRef<HTMLDivElement | null>(null);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    const el = observerRef.current;
-    if (!el || mounted) return;
-    if (typeof IntersectionObserver === 'undefined') {
-      setMounted(true);
-      return;
-    }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          setMounted(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: '260px 0px' },
-    );
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [mounted]);
-
   return (
     <section id="demo" className="scroll-mt-14 bg-[#000000] py-20 text-[#FAFAFA] sm:py-28">
       <div className="mx-auto w-[92%] max-w-[1260px]">
@@ -48,75 +25,41 @@ export const LivePhoneDarkStage: React.FC<LivePhoneDarkStageProps> = ({ onNaviga
           {/* Left Dramatic Condensed Headline */}
           <div className="lg:col-span-4">
             <h2 className="font-condensed text-[58px] leading-[0.92] text-[#FAFAFA] sm:text-[74px]">
-              HOLD IT
+              FRIENDS WHO
               <br />
-              IN YOUR HAND
+              SHOW UP
             </h2>
             <p className="mt-5 max-w-xs text-[15px] leading-[1.65] text-white/70">
-              Every Larch checkpoint starts right here: tap Today&apos;s node, speak a set in
-              Hinglish, preview a 9:16 story card, or follow a friend&apos;s split in Club.
+              Your leaderboard belongs strictly to mutual friends who lift with you. Track monthly
+              checkpoints, tag training partners, and cheer real consistency with zero stranger
+              noise.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <button
                 type="button"
-                onClick={() => onNavigate('/demo')}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#F59E0B] px-5 text-[13.5px] font-bold text-[#000000] transition-colors hover:bg-[#FBBF24] cursor-pointer"
+                onClick={() => onNavigate('/demo?tab=club&clubView=board')}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F59E0B] px-5 text-[13.5px] font-bold text-[#000000] transition-colors hover:bg-[#FBBF24] cursor-pointer"
               >
-                <span>Open Full Mobile Replica</span>
+                <span>Open Friends Board</span>
                 <ArrowRight size={15} />
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('/app')}
-                className="inline-flex min-h-[44px] items-center rounded-lg border border-white/22 px-4 text-[13.5px] font-bold text-[#FAFAFA] transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B] cursor-pointer"
+                className="inline-flex min-h-[44px] items-center rounded-full border border-white/22 px-5 text-[13.5px] font-bold text-[#FAFAFA] transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B] cursor-pointer"
               >
                 Start Fresh
               </button>
             </div>
           </div>
 
-          {/* Center: Exact Compact 19.5:9 Live Mobile Phone (Fits 100% Inside One Window) */}
-          <div ref={observerRef} className="flex justify-center lg:col-span-4">
-            <div className="relative rounded-[44px] bg-[#161616] p-[8px] ring-1 ring-white/18 shadow-[0_32px_80px_rgba(0,0,0,0.8)]">
-              <div
-                className="relative flex flex-col overflow-hidden rounded-[36px] bg-[var(--bg-canvas)]"
-                style={{ width: '283px', height: '614px' }}
-              >
-                <div className="flex h-[28px] shrink-0 items-center justify-between bg-[var(--bg-canvas)] px-4 text-[10px] font-bold text-[var(--ink-muted)]">
-                  <span className="num-tabular">9:41</span>
-                  <span className="h-[15px] w-[68px] rounded-[8px] bg-[#000000]" aria-hidden="true" />
-                  <span>5G</span>
-                </div>
-
-                <div className="relative flex-1 overflow-hidden">
-                  {mounted ? (
-                    <iframe
-                      src="/demo?embed=1"
-                      title="Larch interactive demo"
-                      loading="lazy"
-                      className="block border-0 bg-[var(--bg-canvas)]"
-                      style={{
-                        width: '393px',
-                        height: '814px',
-                        transform: 'scale(0.7201)',
-                        transformOrigin: 'top left',
-                      }}
-                    />
-                  ) : (
-                    <div className="flex h-full w-full flex-col items-center justify-center gap-4 px-6 text-center">
-                      <LarchLogo size={48} showWordmark={false} />
-                      <button
-                        type="button"
-                        onClick={() => setMounted(true)}
-                        className="rounded-lg bg-[#F59E0B] px-4 py-2 text-[13px] font-bold text-black cursor-pointer"
-                      >
-                        Load Live Demo
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
+          {/* Center: Exact Compact 19.5:9 Live Mobile Phone Opened to Mutual Friends Leaderboard */}
+          <div className="lg:col-span-4">
+            <LiveDemoPhone
+              src="/demo?embed=1&tab=club&clubView=board"
+              title="Larch mutual friends leaderboard mobile demo"
+              surface="dark"
+            />
           </div>
 
           {/* Right: Giant Tabular Readout + 4 Hairline Split Rows */}
@@ -250,90 +193,6 @@ const LIFTER_CARDS: readonly LifterCard[] = [
   },
 ];
 
-const WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-
-const WEEK_SESSIONS: ReadonlyArray<{
-  day: (typeof WEEK_DAYS)[number];
-  time: string;
-  title: string;
-  where: string;
-  lifter: string;
-  kind: 'friends' | 'splits';
-  progressPct: number;
-  statusLabel: string;
-}> = [
-  {
-    day: 'Mon',
-    time: '06:15',
-    title: 'UPPER PULL & CORE',
-    where: 'HYROX Mumbai Prep',
-    lifter: 'Meera Nair',
-    kind: 'friends',
-    progressPct: 80,
-    statusLabel: '4 of 5 respect',
-  },
-  {
-    day: 'Mon',
-    time: '06:45',
-    title: 'LOWER STRENGTH & HINGE',
-    where: 'Clean Push / Pull / Legs',
-    lifter: 'Kabir Malhotra',
-    kind: 'splits',
-    progressPct: 100,
-    statusLabel: 'Shared split live',
-  },
-  {
-    day: 'Tue',
-    time: '07:00',
-    title: 'HYROX SLED & WALL BALLS',
-    where: 'with @Aarav · Turf Block',
-    lifter: 'Rohan Deshmukh',
-    kind: 'friends',
-    progressPct: 90,
-    statusLabel: '5 friends cheered',
-  },
-  {
-    day: 'Wed',
-    time: '06:30',
-    title: 'UPPER PUSH RESET',
-    where: '3-Day Calm Full Body',
-    lifter: 'Priya Subramanian',
-    kind: 'splits',
-    progressPct: 65,
-    statusLabel: '3 of 3 wk rhythm',
-  },
-  {
-    day: 'Thu',
-    time: '18:30',
-    title: 'PULL & FARMERS CARRIES',
-    where: 'Hinglish voice logged',
-    lifter: 'Dev Kulkarni',
-    kind: 'splits',
-    progressPct: 88,
-    statusLabel: '27 checkpoints',
-  },
-  {
-    day: 'Fri',
-    time: '07:15',
-    title: 'RUNNER HOME DUMBBELLS',
-    where: 'Mumbai 10K · 28d out',
-    lifter: 'Ananya Verma',
-    kind: 'friends',
-    progressPct: 75,
-    statusLabel: '8 friends cheered',
-  },
-  {
-    day: 'Sat',
-    time: '08:00',
-    title: 'HALF-RACE SIMULATION',
-    where: 'with @Rohan · HYROX Prep',
-    lifter: 'Aarav (Demo)',
-    kind: 'friends',
-    progressPct: 100,
-    statusLabel: 'Checkpoint #14',
-  },
-];
-
 export interface ClubProfilesAndWeekSectionProps {
   onOpenDemo: () => void;
 }
@@ -342,19 +201,11 @@ export const ClubProfilesAndWeekSection: React.FC<ClubProfilesAndWeekSectionProp
   onOpenDemo,
 }) => {
   const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [selectedDay, setSelectedDay] = useState<'all' | (typeof WEEK_DAYS)[number]>('all');
-  const [kindFilter, setKindFilter] = useState<'all' | 'friends' | 'splits'>('all');
-
-  const filteredSessions = WEEK_SESSIONS.filter((s) => {
-    if (selectedDay !== 'all' && s.day !== selectedDay) return false;
-    if (kindFilter !== 'all' && s.kind !== kindFilter) return false;
-    return true;
-  });
 
   return (
     <section id="club" className="scroll-mt-16 py-20 sm:py-28">
       <div className="mx-auto w-[92%] max-w-[1260px]">
-        {/* Part A: Followable Club Lifters (exact HEAT "COACHED BY SPRINTERS") */}
+        {/* Followable Club Lifters */}
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
           <h2 className="font-condensed text-[54px] leading-[0.92] text-[var(--ink-primary)] sm:text-[72px]">
             FOLLOW REAL
@@ -362,8 +213,8 @@ export const ClubProfilesAndWeekSection: React.FC<ClubProfilesAndWeekSectionProp
             LIFTERS
           </h2>
           <p className="max-w-sm text-[15px] leading-[1.6] text-[var(--ink-muted)]">
-            Like Strava and Hevy, every profile in Club shows real consistency and the workout
-            split they chose to share. Tap + to inspect exercises.
+            Every profile in Club shows real consistency and the workout split they chose to share.
+            Tap + to inspect exercises.
           </p>
         </div>
 
@@ -433,139 +284,6 @@ export const ClubProfilesAndWeekSection: React.FC<ClubProfilesAndWeekSectionProp
             );
           })}
         </div>
-
-        {/* Part B: THIS WEEK in Club (exact HEAT "THIS WEEK" interactive table) */}
-        <div id="club-week" className="mt-24 scroll-mt-20">
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-            <h2 className="font-condensed text-[54px] leading-[0.94] text-[var(--ink-primary)] sm:text-[72px]">
-              THIS WEEK
-            </h2>
-            <div className="flex items-center gap-1.5" role="group" aria-label="Filter Club sessions">
-              {(
-                [
-                  { id: 'all', label: 'All' },
-                  { id: 'friends', label: 'Friends' },
-                  { id: 'splits', label: 'Splits' },
-                ] as const
-              ).map((f) => {
-                const active = kindFilter === f.id;
-                return (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setKindFilter(f.id)}
-                    aria-pressed={active}
-                    className="rounded-md border px-3.5 py-2 text-[12.5px] font-bold transition-colors cursor-pointer"
-                    style={{
-                      backgroundColor: active ? 'var(--ink-primary)' : 'transparent',
-                      borderColor: active ? 'var(--ink-primary)' : 'var(--border-subtle)',
-                      color: active ? 'var(--bg-canvas)' : 'var(--ink-muted)',
-                    }}
-                  >
-                    {f.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Select weekday">
-            <button
-              type="button"
-              onClick={() => setSelectedDay('all')}
-              aria-pressed={selectedDay === 'all'}
-              className="rounded-md border px-3.5 py-2 text-[12.5px] font-bold transition-colors cursor-pointer"
-              style={{
-                backgroundColor: selectedDay === 'all' ? 'var(--ink-primary)' : 'transparent',
-                borderColor:
-                  selectedDay === 'all' ? 'var(--ink-primary)' : 'var(--border-subtle)',
-                color: selectedDay === 'all' ? 'var(--bg-canvas)' : 'var(--ink-muted)',
-              }}
-            >
-              All Days
-            </button>
-            {WEEK_DAYS.map((day) => {
-              const active = selectedDay === day;
-              return (
-                <button
-                  key={day}
-                  type="button"
-                  onClick={() => setSelectedDay(day)}
-                  aria-pressed={active}
-                  className="rounded-md border px-3.5 py-2 text-[12.5px] font-bold transition-colors cursor-pointer"
-                  style={{
-                    backgroundColor: active ? 'var(--ink-primary)' : 'transparent',
-                    borderColor: active ? 'var(--ink-primary)' : 'var(--border-subtle)',
-                    color: active ? 'var(--bg-canvas)' : 'var(--ink-muted)',
-                  }}
-                >
-                  {day}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="mt-8">
-            {filteredSessions.map((row, idx) => (
-              <div
-                key={`${row.day}-${row.time}-${row.title}`}
-                className="grid grid-cols-1 items-center gap-4 py-5 md:grid-cols-12"
-                style={{
-                  borderTop: '1px solid var(--border-subtle)',
-                  borderBottom:
-                    idx === filteredSessions.length - 1
-                      ? '1px solid var(--border-subtle)'
-                      : undefined,
-                }}
-              >
-                <div className="flex items-baseline gap-4 md:col-span-4">
-                  <span className="num-tabular font-condensed text-[28px] leading-none text-[var(--ink-primary)]">
-                    {row.time}
-                  </span>
-                  <span className="font-condensed text-[24px] leading-none text-[var(--ink-primary)]">
-                    {row.title}
-                  </span>
-                </div>
-
-                <div className="md:col-span-3">
-                  <p className="text-[11px] font-bold text-[var(--ink-muted)] uppercase">Session</p>
-                  <p className="mt-0.5 text-[13.5px] font-bold text-[var(--ink-primary)]">
-                    {row.where}
-                  </p>
-                </div>
-
-                <div className="md:col-span-2">
-                  <p className="text-[11px] font-bold text-[var(--ink-muted)] uppercase">Lifter</p>
-                  <p className="mt-0.5 text-[13.5px] font-bold text-[var(--ink-primary)]">
-                    {row.lifter}
-                  </p>
-                </div>
-
-                <div className="md:col-span-2">
-                  <p className="text-[12px] font-semibold text-[var(--ink-muted)]">
-                    {row.statusLabel}
-                  </p>
-                  <div className="mt-1.5 h-[3px] w-full overflow-hidden bg-[var(--border-subtle)]">
-                    <div
-                      className="h-full bg-[var(--brand-primary)]"
-                      style={{ width: `${row.progressPct}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex md:col-span-1 md:justify-end">
-                  <button
-                    type="button"
-                    onClick={onOpenDemo}
-                    className="rounded-md bg-[var(--ink-primary)] px-4 py-2 text-[12.5px] font-bold text-[var(--bg-canvas)] transition-opacity hover:opacity-85 cursor-pointer"
-                  >
-                    Open
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
     </section>
   );
@@ -610,7 +328,7 @@ const BIB_INFO_TABS = {
   club: [
     {
       title: 'Follow real lifters',
-      body: 'Browse training profiles like Strava and Hevy without noisy algorithmic feeds.',
+      body: 'Browse real training profiles and honest consistency without noisy algorithmic feeds.',
     },
     {
       title: 'Inspect shared splits',
@@ -787,7 +505,7 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
                   value="9:16"
                   className="font-condensed text-[84px] leading-none text-[#181510]"
                 />
-                <p className="mt-1 text-[12px] font-bold text-[#9A6408]">Strava-style story PNG</p>
+                <p className="mt-1 text-[12px] font-bold text-[#9A6408]">on-device story PNG</p>
               </div>
               <div className="pt-4" style={{ borderTop: '1px solid #E5DCCB' }}>
                 <div className="flex items-baseline justify-between">
@@ -828,7 +546,7 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
                   <span className="text-[11px] font-bold text-[#61584A]">Splits &amp; Profiles</span>
                 </div>
                 <ul className="mt-3 space-y-1.5 text-[13px] font-semibold text-[#61584A]">
-                  <li>Follow friends like Strava &amp; Hevy</li>
+                  <li>Follow friends &amp; training partners</li>
                   <li>Inspect &amp; adopt shared splits</li>
                   <li>1-tap Mayura reflection translate</li>
                 </ul>
@@ -919,8 +637,8 @@ const FAQ_ROWS = [
     a: 'Voice transcription, Hinglish set parsing, readiness triage, 1-tap Club translation, trainer sheet OCR, spoken cheers, and adaptive Cowork weekly plans all run via validated server-side routes with offline fallbacks.',
   },
   {
-    q: 'Can I import my old logs from Strong or Hevy?',
-    a: 'Yes. Open Settings inside Larch to import Strong, Hevy, or FitNotes CSV files directly into local Dexie storage, or scan a paper split sheet with Document AI.',
+    q: 'Can I import my existing workout logs?',
+    a: 'Yes. Open Settings inside Larch to import standard workout CSV exports directly into local Dexie storage, or scan a paper split sheet with Document AI.',
   },
 ] as const;
 

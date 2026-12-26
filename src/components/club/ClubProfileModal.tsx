@@ -153,7 +153,7 @@ export const ClubProfileModal: React.FC<ClubProfileModalProps> = ({
           <MuscleHeatmap intensity={member.recentMuscleIntensity} compact />
         </div>
 
-        {/* Shared Workout Split (Strava / Hevy Style) */}
+        {/* Shared Workout Split */}
         {member.sharedSplitTitle && member.sharedSplitDays && member.sharedSplitDays.length > 0 && (
           <section
             aria-label={`${member.name} workout split`}

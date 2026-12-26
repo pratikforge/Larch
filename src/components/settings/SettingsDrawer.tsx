@@ -548,7 +548,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               <span>
                 {importingCsv
                   ? 'Importing CSV locally...'
-                  : 'Import Workout History (Strong / Hevy / FitNotes CSV)'}
+                  : 'Import Workout History (CSV)'}
               </span>
             </button>
 
