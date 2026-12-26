@@ -5,15 +5,15 @@ import {
   ImportSplitResponseSchema,
   SampleIdRequestSchema,
   SupportedLanguageCodeSchema,
-} from '../../src/contracts/schemas';
+} from '../../src/contracts/schemas.js';
 import type {
   ImportedSplitDay,
   ImportSplitResponse,
   SupportedLanguageCode,
-} from '../../src/contracts/types';
-import { sanitizeUserText, validateMagicBytes } from '../../src/lib/sanitizer';
-import { SAMPLE_TRAINER_SPLIT } from '../../src/lib/seedData';
-import { BoundedLruCache, inferMuscleGroups } from '../../src/lib/workoutLogic';
+} from '../../src/contracts/types.js';
+import { sanitizeUserText, validateMagicBytes } from '../../src/lib/sanitizer.js';
+import { SAMPLE_TRAINER_SPLIT } from '../../src/lib/seedData.js';
+import { BoundedLruCache, inferMuscleGroups } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
   fetchWithTimeout,
@@ -23,7 +23,7 @@ import {
   jsonResponse,
   mediaRateLimiter,
   readBoundedJson,
-} from './_shared';
+} from './_shared.js';
 
 const MAX_IMAGE_BYTES = Math.round(3.5 * 1024 * 1024);
 const MAX_MULTIPART_BYTES = 4_194_304;

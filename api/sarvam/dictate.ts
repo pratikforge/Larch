@@ -3,11 +3,11 @@ import {
   DictateNoteResponseSchema,
   DictateRequestSchema,
   SupportedLanguageCodeSchema,
-} from '../../src/contracts/schemas';
-import type { DictateNoteResponse, SupportedLanguageCode } from '../../src/contracts/types';
-import { sanitizeUserText, validateMagicBytes } from '../../src/lib/sanitizer';
-import { SAMPLE_VOICE_CLIPS } from '../../src/lib/seedData';
-import { BoundedLruCache } from '../../src/lib/workoutLogic';
+} from '../../src/contracts/schemas.js';
+import type { DictateNoteResponse, SupportedLanguageCode } from '../../src/contracts/types.js';
+import { sanitizeUserText, validateMagicBytes } from '../../src/lib/sanitizer.js';
+import { SAMPLE_VOICE_CLIPS } from '../../src/lib/seedData.js';
+import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
   fetchWithTimeout,
@@ -17,7 +17,7 @@ import {
   jsonResponse,
   mediaRateLimiter,
   readBoundedJson,
-} from './_shared';
+} from './_shared.js';
 
 const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
 const MAX_MULTIPART_BYTES = 4_194_304;

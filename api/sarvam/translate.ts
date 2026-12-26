@@ -2,14 +2,14 @@ import {
   SupportedLanguageCodeSchema,
   TranslateRequestSchema,
   TranslateResponseSchema,
-} from '../../src/contracts/schemas';
+} from '../../src/contracts/schemas.js';
 import type {
   SupportedLanguageCode,
   TranslateRequest,
   TranslateResponse,
-} from '../../src/contracts/types';
-import { sanitizeUserText } from '../../src/lib/sanitizer';
-import { BoundedLruCache } from '../../src/lib/workoutLogic';
+} from '../../src/contracts/types.js';
+import { sanitizeUserText } from '../../src/lib/sanitizer.js';
+import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
   fetchWithTimeout,
@@ -18,7 +18,7 @@ import {
   jsonResponse,
   readBoundedJson,
   textRateLimiter,
-} from './_shared';
+} from './_shared.js';
 
 const serverCache = new BoundedLruCache<TranslateResponse>(64, 30 * 60_000);
 

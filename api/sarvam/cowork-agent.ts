@@ -1,16 +1,16 @@
 import {
   CoworkPlanRequestSchema,
   CoworkPlanResponseSchema,
-} from '../../src/contracts/schemas';
+} from '../../src/contracts/schemas.js';
 import {
   ALL_MUSCLE_GROUPS,
   type CoworkPlanRequest,
   type CoworkPlanResponse,
   type CoworkPlannedSession,
   type MuscleGroup,
-} from '../../src/contracts/types';
-import { sanitizeUserText } from '../../src/lib/sanitizer';
-import { BoundedLruCache } from '../../src/lib/workoutLogic';
+} from '../../src/contracts/types.js';
+import { sanitizeUserText } from '../../src/lib/sanitizer.js';
+import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
   coworkRateLimiter,
@@ -19,7 +19,7 @@ import {
   handleOptionsRequest,
   jsonResponse,
   readBoundedJson,
-} from './_shared';
+} from './_shared.js';
 
 const COWORK_BASE_URL = 'https://chat.sarvamclaw.sarvam.ai';
 const COWORK_AGENT_NAME = 'larch-weekly-coach';

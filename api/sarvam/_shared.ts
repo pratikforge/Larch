@@ -2,7 +2,7 @@ import {
   extractClientIp,
   isAllowedOrigin,
   SlidingWindowRateLimiter,
-} from '../../src/lib/sanitizer';
+} from '../../src/lib/sanitizer.js';
 
 export const textRateLimiter = new SlidingWindowRateLimiter(20, 60_000);
 export const mediaRateLimiter = new SlidingWindowRateLimiter(8, 60_000);
