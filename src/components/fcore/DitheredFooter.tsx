@@ -1,5 +1,5 @@
 import React from 'react';
-import { Globe, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
+import { Globe, Smartphone } from 'lucide-react';
 import { LarchLogo } from '../common/LarchLogo';
 
 export interface DitheredFooterProps {
@@ -82,27 +82,11 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
         <div className="relative z-10 mx-auto flex w-[90%] max-w-[1200px] flex-col items-start justify-between gap-10 md:flex-row lg:gap-20">
           {/* Left Column: Wordmark, Tagline, 2 Square Trust Tiles, Social Row, Sharp-Cornered Legal Box */}
           <div className="flex w-full shrink-0 flex-col gap-6 md:w-[196px]">
-            <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-3">
               <LarchLogo size={34} />
               <p className="text-[12px] leading-none font-medium text-[var(--ink-muted)]">
                 Your own gym journey
               </p>
-
-              {/* Two 64x64 Quiet Trust Tiles (mirroring sarvam.ai's compliance tiles authentically) */}
-              <div className="mt-1 flex items-center gap-3">
-                <div className="flex h-16 w-16 flex-col items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-center">
-                  <ShieldCheck size={18} className="text-[var(--brand-primary)]" aria-hidden="true" />
-                  <span className="mt-1 text-[9px] font-bold tracking-[0.06em] text-[var(--ink-primary)] uppercase">
-                    Local
-                  </span>
-                </div>
-                <div className="flex h-16 w-16 flex-col items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-center">
-                  <Sparkles size={18} className="text-[var(--brand-primary)]" aria-hidden="true" />
-                  <span className="mt-1 text-[9px] font-bold tracking-[0.06em] text-[var(--ink-primary)] uppercase">
-                    MIT Open
-                  </span>
-                </div>
-              </div>
             </div>
 
             {/* Find us at */}

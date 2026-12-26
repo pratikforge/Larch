@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Minus, Plus } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 import type {
   BodyDiagramGender,
   MuscleIntensityMap,
@@ -137,148 +137,151 @@ export const MethodAccordionSection: React.FC = () => {
             {METHOD_ITEMS.map((item, idx) => {
               const isOpen = openIdx === idx;
               return (
-                <div
-                  key={item.num}
-                  style={{
-                    borderTop: '1px solid var(--border-subtle)',
-                    borderBottom:
-                      idx === METHOD_ITEMS.length - 1 ? '1px solid var(--border-subtle)' : undefined,
-                  }}
-                >
+                <div key={item.num} className="larch-accordion-row">
                   <button
                     type="button"
                     onClick={() => setOpenIdx(isOpen ? -1 : idx)}
                     aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between gap-4 py-6 text-left transition-colors hover:text-[var(--brand-primary)] cursor-pointer"
+                    className="group flex w-full items-center justify-between gap-4 py-6 text-left transition-colors hover:text-[var(--brand-primary)] cursor-pointer"
                   >
                     <div className="flex items-baseline gap-5">
-                      <span className="num-tabular font-mono text-[12px] font-bold text-[var(--ink-muted)]">
+                      <span className="num-tabular font-mono text-[12px] font-bold text-[var(--ink-muted)] transition-colors group-hover:text-[var(--brand-primary)]">
                         {item.num}
                       </span>
-                      <span className="font-condensed text-[34px] leading-none text-[var(--ink-primary)] sm:text-[42px]">
+                      <span className="font-condensed text-[34px] leading-none text-[var(--ink-primary)] transition-colors group-hover:text-[var(--brand-primary)] sm:text-[42px]">
                         {item.title}
                       </span>
                     </div>
-                    <span className="shrink-0 text-[var(--ink-muted)]">
-                      {isOpen ? <Minus size={20} /> : <Plus size={20} />}
-                    </span>
+                    <span
+                      aria-hidden="true"
+                      data-open={isOpen ? 'true' : 'false'}
+                      className="larch-accordion-icon text-[var(--ink-muted)] transition-colors group-hover:text-[var(--brand-primary)]"
+                    />
                   </button>
 
-                  {isOpen && (
-                    <div className="grid items-start gap-8 pb-8 pl-0 sm:grid-cols-12 sm:pl-10">
-                      <div className="sm:col-span-7">
-                        <p className="text-[15.5px] leading-[1.65] text-[var(--ink-muted)]">
-                          {item.body}
-                        </p>
-                        <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
-                          {item.meta.map((m) => (
-                            <div key={m.k}>
-                              <dt className="text-[11px] font-bold tracking-[0.06em] text-[var(--ink-muted)] uppercase">
-                                {m.k}
-                              </dt>
-                              <dd className="mt-1 text-[13.5px] font-bold text-[var(--ink-primary)]">
-                                {m.v}
-                              </dd>
-                            </div>
-                          ))}
-                        </dl>
-                      </div>
-
-                      <div className="sm:col-span-5">
-                        {item.kind === 'photo' && (
-                          <div className="aspect-[4/3] w-full overflow-hidden rounded-lg bg-[var(--bg-surface)]">
-                            <img
-                              src={item.image}
-                              alt={item.alt}
-                              loading="lazy"
-                              className="h-full w-full object-cover"
-                            />
-                          </div>
-                        )}
-
-                        {item.kind === 'muscle' && (
-                          <div className="flex flex-col items-center gap-3 rounded-xl bg-[var(--bg-surface)] p-4">
-                            <div className="flex flex-wrap justify-center gap-1.5">
-                              {(['volume', 'fatigue', 'strength'] as const).map((m) => (
-                                <button
-                                  key={m}
-                                  type="button"
-                                  onClick={() => setMapMode(m)}
-                                  aria-pressed={mapMode === m}
-                                  className="rounded-md px-2.5 py-1 text-[11px] font-bold capitalize cursor-pointer"
-                                  style={{
-                                    backgroundColor:
-                                      mapMode === m
-                                        ? 'var(--brand-primary)'
-                                        : 'var(--bg-surface-alt)',
-                                    color:
-                                      mapMode === m
-                                        ? 'var(--brand-primary-ink)'
-                                        : 'var(--ink-primary)',
-                                  }}
-                                >
-                                  {m}
-                                </button>
-                              ))}
-                              {(['male', 'female'] as const).map((g) => (
-                                <button
-                                  key={g}
-                                  type="button"
-                                  onClick={() => setMapGender(g)}
-                                  aria-pressed={mapGender === g}
-                                  className="rounded-md px-2 py-1 text-[11px] font-bold capitalize cursor-pointer"
-                                  style={{
-                                    backgroundColor:
-                                      mapGender === g ? 'var(--ink-primary)' : 'transparent',
-                                    color:
-                                      mapGender === g ? 'var(--bg-canvas)' : 'var(--ink-muted)',
-                                  }}
-                                >
-                                  {g}
-                                </button>
-                              ))}
-                            </div>
-                            <MuscleHeatmap
-                              intensity={MUSCLE_SAMPLES[mapMode]}
-                              mode={mapMode}
-                              gender={mapGender}
-                              compact
-                            />
-                          </div>
-                        )}
-
-                        {item.kind === 'story' && (
-                          <div
-                            className="rounded-xl p-4 text-[#FAFAFA]"
-                            style={{
-                              background: 'linear-gradient(155deg, #16120B 0%, #3F2808 100%)',
-                            }}
-                          >
-                            <div className="flex items-center justify-between">
-                              <LarchLogo size={20} inverted />
-                              <span className="num-tabular text-[10px] font-bold tracking-wider text-[#F59E0B]">
-                                CHECKPOINT #14
-                              </span>
-                            </div>
-                            <div className="my-3 flex items-center justify-between gap-2">
-                              <div>
-                                <p className="font-condensed text-[24px] leading-tight">
-                                  UPPER PUSH
-                                </p>
-                                <p className="mt-0.5 text-[11.5px] text-white/75">
-                                  with @Rohan · HYROX 41d out
-                                </p>
+                  <div
+                    data-open={isOpen ? 'true' : 'false'}
+                    aria-hidden={!isOpen}
+                    className="larch-accordion-panel"
+                  >
+                    <div className="larch-accordion-inner">
+                      <div className="grid items-start gap-8 pb-8 pl-0 sm:grid-cols-12 sm:pl-10">
+                        <div className="sm:col-span-7">
+                          <p className="text-[15.5px] leading-[1.65] text-[var(--ink-muted)]">
+                            {item.body}
+                          </p>
+                          <dl className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3">
+                            {item.meta.map((m) => (
+                              <div key={m.k}>
+                                <dt className="text-[11px] font-bold tracking-[0.06em] text-[var(--ink-muted)] uppercase">
+                                  {m.k}
+                                </dt>
+                                <dd className="mt-1 text-[13.5px] font-bold text-[var(--ink-primary)]">
+                                  {m.v}
+                                </dd>
                               </div>
-                              <MuscleHeatmap intensity={MUSCLE_SAMPLES.volume} compact />
+                            ))}
+                          </dl>
+                        </div>
+
+                        <div className="sm:col-span-5">
+                          {item.kind === 'photo' && (
+                            <div className="aspect-[4/3] w-full overflow-hidden rounded-lg bg-[var(--bg-surface)]">
+                              <img
+                                src={item.image}
+                                alt={item.alt}
+                                loading="lazy"
+                                className="h-full w-full object-cover"
+                              />
                             </div>
-                            <p className="text-[10.5px] font-semibold text-white/60">
-                              9:16 PNG rendered locally · Private kg
-                            </p>
-                          </div>
-                        )}
+                          )}
+
+                          {item.kind === 'muscle' && (
+                            <div className="flex flex-col items-center gap-3 rounded-xl bg-[var(--bg-surface)] p-4">
+                              <div className="flex flex-wrap justify-center gap-1.5">
+                                {(['volume', 'fatigue', 'strength'] as const).map((m) => (
+                                  <button
+                                    key={m}
+                                    type="button"
+                                    tabIndex={isOpen ? 0 : -1}
+                                    onClick={() => setMapMode(m)}
+                                    aria-pressed={mapMode === m}
+                                    className="rounded-md px-2.5 py-1 text-[11px] font-bold capitalize cursor-pointer"
+                                    style={{
+                                      backgroundColor:
+                                        mapMode === m
+                                          ? 'var(--brand-primary)'
+                                          : 'var(--bg-surface-alt)',
+                                      color:
+                                        mapMode === m
+                                          ? 'var(--brand-primary-ink)'
+                                          : 'var(--ink-primary)',
+                                    }}
+                                  >
+                                    {m}
+                                  </button>
+                                ))}
+                                {(['male', 'female'] as const).map((g) => (
+                                  <button
+                                    key={g}
+                                    type="button"
+                                    tabIndex={isOpen ? 0 : -1}
+                                    onClick={() => setMapGender(g)}
+                                    aria-pressed={mapGender === g}
+                                    className="rounded-md px-2 py-1 text-[11px] font-bold capitalize cursor-pointer"
+                                    style={{
+                                      backgroundColor:
+                                        mapGender === g ? 'var(--ink-primary)' : 'transparent',
+                                      color:
+                                        mapGender === g ? 'var(--bg-canvas)' : 'var(--ink-muted)',
+                                    }}
+                                  >
+                                    {g}
+                                  </button>
+                                ))}
+                              </div>
+                              <MuscleHeatmap
+                                intensity={MUSCLE_SAMPLES[mapMode]}
+                                mode={mapMode}
+                                gender={mapGender}
+                                compact
+                              />
+                            </div>
+                          )}
+
+                          {item.kind === 'story' && (
+                            <div
+                              className="rounded-xl p-4 text-[#FAFAFA]"
+                              style={{
+                                background: 'linear-gradient(155deg, #16120B 0%, #3F2808 100%)',
+                              }}
+                            >
+                              <div className="flex items-center justify-between">
+                                <LarchLogo size={20} inverted />
+                                <span className="num-tabular text-[10px] font-bold tracking-wider text-[#F59E0B]">
+                                  CHECKPOINT #14
+                                </span>
+                              </div>
+                              <div className="my-3 flex items-center justify-between gap-2">
+                                <div>
+                                  <p className="font-condensed text-[24px] leading-tight">
+                                    UPPER PUSH
+                                  </p>
+                                  <p className="mt-0.5 text-[11.5px] text-white/75">
+                                    with @Rohan · HYROX 41d out
+                                  </p>
+                                </div>
+                                <MuscleHeatmap intensity={MUSCLE_SAMPLES.volume} compact />
+                              </div>
+                              <p className="text-[10.5px] font-semibold text-white/60">
+                                9:16 PNG rendered locally · Private kg
+                              </p>
+                            </div>
+                          )}
+                        </div>
                       </div>
                     </div>
-                  )}
+                  </div>
                 </div>
               );
             })}

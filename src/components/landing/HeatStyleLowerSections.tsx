@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Minus, Plus, X } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Plus, X } from 'lucide-react';
 import { LarchLogo } from '../common/LarchLogo';
 import { OdometerNumber } from './KineticPrimitives';
 
@@ -224,8 +224,8 @@ const LIFTER_CARDS: readonly LifterCard[] = [
     handle: '@meera.n · Mumbai',
     split: 'HYROX & Strength 4-Day',
     rhythm: '19 checkpoints · 4d/wk',
-    image: '/images/editorial/amber-focus-portrait.jpg',
-    alt: 'Warm amber rim-lit profile of a female athlete in quiet focus against deep black shadow',
+    image: '/images/editorial/runner-twilight.jpg',
+    alt: 'Silhouette of a female runner in mid-stride along a waterfront at dusk',
     exercises: ['Lat Pulldown 4x10', 'Back Squat 4x6', 'Sled Push 4x15m', 'Wall Balls 3x20'],
   },
   {
@@ -957,30 +957,31 @@ export const SplitFaqSection: React.FC<SplitFaqSectionProps> = ({ githubUrl }) =
             {FAQ_ROWS.map((item, idx) => {
               const open = openFaq === idx;
               return (
-                <div
-                  key={item.q}
-                  style={{
-                    borderTop: '1px solid var(--border-subtle)',
-                    borderBottom:
-                      idx === FAQ_ROWS.length - 1 ? '1px solid var(--border-subtle)' : undefined,
-                  }}
-                >
+                <div key={item.q} className="larch-accordion-row">
                   <button
                     type="button"
                     onClick={() => setOpenFaq(open ? -1 : idx)}
                     aria-expanded={open}
-                    className="flex w-full items-center justify-between gap-4 py-6 text-left text-[17px] font-bold text-[var(--ink-primary)] transition-colors hover:text-[var(--brand-primary)] cursor-pointer"
+                    className="group flex w-full items-center justify-between gap-4 py-6 text-left text-[17px] font-bold text-[var(--ink-primary)] transition-colors hover:text-[var(--brand-primary)] cursor-pointer"
                   >
                     <span>{item.q}</span>
-                    <span className="shrink-0 text-[var(--ink-muted)]">
-                      {open ? <Minus size={18} /> : <Plus size={18} />}
-                    </span>
+                    <span
+                      aria-hidden="true"
+                      data-open={open ? 'true' : 'false'}
+                      className="larch-accordion-icon text-[var(--ink-muted)] transition-colors group-hover:text-[var(--brand-primary)]"
+                    />
                   </button>
-                  {open && (
-                    <p className="pb-6 pr-8 text-[14.5px] leading-[1.68] text-[var(--ink-muted)]">
-                      {item.a}
-                    </p>
-                  )}
+                  <div
+                    data-open={open ? 'true' : 'false'}
+                    aria-hidden={!open}
+                    className="larch-accordion-panel"
+                  >
+                    <div className="larch-accordion-inner">
+                      <p className="pb-6 pr-8 text-[14.5px] leading-[1.68] text-[var(--ink-muted)]">
+                        {item.a}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               );
             })}

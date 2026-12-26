@@ -38,37 +38,6 @@ const NAV_ITEMS = [
   { label: 'Live Demo', href: '#demo' },
 ] as const;
 
-const HERO_PANELS = [
-  {
-    time: '06:15',
-    caption: 'Before The Noise',
-    image: '/images/editorial/dawn-underdog.jpg',
-    pos: 'object-center',
-    alt: 'Solitary figure standing in misty golden dawn light casting a long shadow across an open field',
-  },
-  {
-    time: '06:30',
-    caption: 'First Pull',
-    image: '/images/editorial/barbell-chiaroscuro.jpg',
-    pos: 'object-[58%_center]',
-    alt: 'Lifter in deep chiaroscuro shadow standing over a steel barbell beneath a single overhead beam',
-  },
-  {
-    time: '06:55',
-    caption: 'Momentum',
-    image: '/images/editorial/sprint-momentum.jpg',
-    pos: 'object-center',
-    alt: 'Monochrome motion-blur study of an athlete sprinting across track lanes',
-  },
-  {
-    time: '07:15',
-    caption: 'Quiet Focus',
-    image: '/images/editorial/amber-focus-portrait.jpg',
-    pos: 'object-top',
-    alt: 'Warm amber rim-lit profile portrait of a calm athlete in deep shadow with hands clasped',
-  },
-] as const;
-
 const TICKER_ITEMS = [
   'FOR YOU: CHECKPOINTS',
   'STRAVA-STYLE 9:16 SHARING',
@@ -138,51 +107,40 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       </header>
 
       <main>
-        {/* 1. 4-Column Split Photographic Curtain Hero (exact HEAT opening shot) */}
+        {/* 1. Single Full-Bleed Aspirational Underdog Hero */}
         <section className="relative w-full overflow-hidden bg-[#0A0907]">
-          <div className="relative grid min-h-[78vh] grid-cols-2 md:grid-cols-4">
-            {HERO_PANELS.map((panel) => (
-              <div
-                key={panel.time}
-                className="relative min-h-[39vh] overflow-hidden border-r border-white/10 last:border-r-0 md:min-h-[78vh]"
-              >
-                <img
-                  src={panel.image}
-                  alt={panel.alt}
-                  className={`h-full w-full object-cover ${panel.pos}`}
-                />
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0"
-                  style={{
-                    background:
-                      'linear-gradient(180deg, rgba(8,7,5,0.28) 0%, rgba(8,7,5,0.46) 50%, rgba(8,7,5,0.82) 100%)',
-                  }}
-                />
-                <div className="absolute bottom-4 left-4 z-10 flex items-center gap-2 text-[11px] font-bold tracking-wide text-white/80">
-                  <span className="num-tabular font-mono text-[#F59E0B]">{panel.time}</span>
-                  <span>{panel.caption}</span>
-                </div>
-              </div>
-            ))}
+          <div className="relative flex min-h-[82vh] w-full items-center justify-center overflow-hidden">
+            <img
+              src="/images/editorial/hero-underdog-dawn.jpg"
+              alt="Solitary athlete running along a rain-slicked road toward a golden dawn horizon"
+              className="absolute inset-0 h-full w-full object-cover object-center"
+            />
+            <div
+              aria-hidden="true"
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(6,6,5,0.44) 0%, rgba(6,6,5,0.34) 44%, rgba(6,6,5,0.78) 100%)',
+              }}
+            />
 
             {/* Centered Massive Condensed Hero Overlay */}
-            <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center px-4 text-center">
+            <div className="relative z-20 flex flex-col items-center justify-center px-6 py-20 text-center">
               <ScrambleText
                 as="h1"
                 text="STARTS ARE THIS SIMPLE"
-                className="font-condensed text-[54px] leading-[0.94] tracking-[-0.01em] text-[#FAF8F4] drop-shadow-[0_12px_32px_rgba(0,0,0,0.65)] sm:text-[88px] lg:text-[118px]"
+                className="font-condensed text-[54px] leading-[0.94] tracking-[-0.01em] text-[#FAF8F4] drop-shadow-[0_12px_36px_rgba(0,0,0,0.72)] sm:text-[88px] lg:text-[120px]"
               />
-              <p className="mt-4 max-w-md text-[15.5px] leading-[1.55] font-medium text-white/88 drop-shadow-[0_4px_16px_rgba(0,0,0,0.75)] sm:text-[17.5px]">
+              <p className="mt-5 max-w-md text-[15.5px] leading-[1.55] font-medium text-white/90 drop-shadow-[0_4px_18px_rgba(0,0,0,0.82)] sm:text-[18px]">
                 Calm gym checkpoints for yourself, Strava-style progress cards to share, and real
                 friends whose workout splits you can follow.
               </p>
 
-              <div className="pointer-events-auto mt-7 flex flex-wrap items-center justify-center gap-3">
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => onNavigate('/demo')}
-                  className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#FAF8F4] px-6 text-[13.5px] font-bold text-[#141210] shadow-lg transition-colors hover:bg-[#F59E0B] cursor-pointer"
+                  className="inline-flex min-h-[46px] items-center gap-2 rounded-lg bg-[#FAF8F4] px-6 text-[13.5px] font-bold text-[#141210] shadow-lg transition-colors hover:bg-[#F59E0B] cursor-pointer"
                 >
                   <span>Try Live Demo</span>
                   <ArrowRight size={15} />
@@ -190,7 +148,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => onNavigate('/app')}
-                  className="inline-flex min-h-[44px] items-center rounded-lg border border-white/35 bg-[#0A0907]/55 px-6 text-[13.5px] font-bold text-[#FAF8F4] backdrop-blur-md transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B] cursor-pointer"
+                  className="inline-flex min-h-[46px] items-center rounded-lg border border-white/35 bg-[#0A0907]/55 px-6 text-[13.5px] font-bold text-[#FAF8F4] backdrop-blur-md transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B] cursor-pointer"
                 >
                   Start Fresh
                 </button>
