@@ -233,10 +233,10 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
         {/* Bottom Monumental Lowercase Masked Wordmark (exact sarvam.ai signature with Himalayan Golden Larch tapestry) */}
         <div
           aria-hidden="true"
-          className="relative -mb-2 mx-auto w-[96%] max-w-[1320px] select-none md:-mb-5"
+          className="relative -mb-2 mx-auto w-[96%] max-w-[1320px] select-none md:-mb-6"
         >
           <svg
-            viewBox="0 0 1280 286"
+            viewBox="0 0 1280 330"
             className="block h-auto w-full"
             xmlns="http://www.w3.org/2000/svg"
           >
@@ -250,7 +250,7 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
                 <image
                   href="/images/larch-footer-tapestry.jpg"
                   x="0"
-                  y="-210"
+                  y="-190"
                   width="1280"
                   height="720"
                   preserveAspectRatio="xMidYMid slice"
@@ -260,15 +260,15 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
             </defs>
             <text
               x="640"
-              y="272"
+              y="314"
               textAnchor="middle"
               fill="url(#larch-footer-tapestry-fill)"
               fontFamily="var(--font-display)"
-              fontSize="388"
-              fontWeight="700"
-              letterSpacing="-14"
+              fontSize="455"
+              fontWeight="800"
+              letterSpacing="-18"
             >
-              Larch
+              larch
             </text>
           </svg>
         </div>
