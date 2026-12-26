@@ -1,5 +1,5 @@
-import React from 'react';
-import { ArrowRight, ArrowUpRight } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
 import { LarchLogo } from '../common/LarchLogo';
 import {
   DitheredFooter,
@@ -35,7 +35,6 @@ const NAV_ITEMS = [
   { label: 'Sharing', href: '#sharing' },
   { label: 'Club', href: '#club' },
   { label: '11 Sarvam', href: '#sarvam' },
-  { label: 'Live Demo', href: '#demo' },
 ] as const;
 
 const TICKER_ITEMS = [
@@ -44,11 +43,31 @@ const TICKER_ITEMS = [
   'FOLLOWABLE CLUB SPLITS',
   '10 INDIAN LANGUAGES',
   '11 SARVAM AI PRODUCTS',
-  'ON-DEVICE PHOTO VAULT',
 ] as const;
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
+  const [navStage, setNavStage] = useState<'hero-top' | 'hero-mid' | 'content'>('hero-top');
+
   useProgressiveDisclosure('/');
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      const heroCutoff = Math.max(240, window.innerHeight * 0.74);
+      if (y <= 32) {
+        setNavStage('hero-top');
+      } else if (y < heroCutoff) {
+        setNavStage('hero-mid');
+      } else {
+        setNavStage('content');
+      }
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const overHero = navStage !== 'content';
 
   const handleAnchorJump = (id: string) => {
     const target = document.getElementById(id);
@@ -64,40 +83,49 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
     >
       <SmoothCursor />
 
-      {/* Minimal Translucent Sticky Navbar */}
+      {/* Forma-style Floating Transparent Minimal Navbar (far-left brand, far-right quiet nav + CTA) */}
       <header
-        className="sticky top-0 z-40 bg-[var(--bg-canvas)]/92 backdrop-blur-md"
-        style={{ borderBottom: '1px solid var(--border-subtle)' }}
+        className={`fixed top-0 right-0 left-0 z-40 transition-all duration-300 ${
+          navStage === 'hero-top'
+            ? 'bg-transparent'
+            : navStage === 'hero-mid'
+              ? 'bg-[#0A0907]/72 backdrop-blur-md'
+              : 'bg-[var(--bg-canvas)]/92 backdrop-blur-md'
+        }`}
+        style={{
+          borderBottom:
+            navStage === 'hero-top'
+              ? '1px solid transparent'
+              : navStage === 'hero-mid'
+                ? '1px solid rgba(255,255,255,0.08)'
+                : '1px solid var(--border-subtle)',
+        }}
       >
-        <div className="mx-auto flex h-[68px] w-[92%] max-w-[1260px] items-center justify-between gap-3">
+        <div className="mx-auto flex h-[70px] w-[92%] max-w-[1320px] items-center justify-between gap-4">
           <a
             href="#top"
             className="inline-flex items-center focus-visible:outline-none"
             aria-label="Larch home"
           >
-            <LarchLogo size={38} />
+            <LarchLogo size={34} inverted={overHero} />
           </a>
 
-          <div className="hidden items-center gap-5 md:flex">
-            <LetterSwapNav items={NAV_ITEMS} />
-          </div>
+          <div className="flex items-center gap-3 md:gap-5">
+            <div className="hidden items-center md:flex">
+              <LetterSwapNav items={NAV_ITEMS} onDark={overHero} />
+            </div>
 
-          <div className="flex items-center gap-2.5">
-            <ThemeToggle className="hidden sm:inline-flex" />
-            <ThemeToggle compact className="sm:hidden" />
-            <a
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 py-2 text-[12.5px] font-bold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-primary)] lg:inline-flex"
-            >
-              GitHub
-              <ArrowUpRight className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
-            </a>
+            <ThemeToggle onDark={overHero} className="hidden sm:inline-flex" />
+            <ThemeToggle compact onDark={overHero} className="sm:hidden" />
+
             <button
               type="button"
               onClick={() => onNavigate('/demo')}
-              className="inline-flex min-h-[38px] items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)] transition-opacity hover:opacity-90 cursor-pointer"
+              className={`inline-flex min-h-[38px] items-center gap-2 rounded-lg px-4 text-[13px] font-bold transition-colors cursor-pointer ${
+                overHero
+                  ? 'bg-[#FAF8F4] text-[#141210] hover:bg-[#F59E0B]'
+                  : 'bg-[var(--ink-primary)] text-[var(--bg-canvas)] hover:bg-[var(--brand-primary)] hover:text-[var(--brand-primary-ink)]'
+              }`}
             >
               <span>Try Live Demo</span>
               <ArrowRight size={14} />
@@ -107,9 +135,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       </header>
 
       <main>
-        {/* 1. Single Full-Bleed Controlled-Motion Hero */}
+        {/* 1. Single Full-Bleed Controlled-Motion Hero (extends cleanly beneath floating navbar) */}
         <section className="relative w-full overflow-hidden bg-[#0A0907]">
-          <div className="relative flex min-h-[82vh] w-full items-center justify-center overflow-hidden">
+          <div className="relative flex min-h-[90vh] w-full items-center justify-center overflow-hidden pt-[70px]">
             <img
               src="/images/editorial/sprint-momentum.jpg"
               alt="Monochrome panning motion-blur photograph of an athlete sprinting smoothly across dark track lanes"
