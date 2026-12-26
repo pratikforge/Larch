@@ -63,12 +63,12 @@ All website and footer photography in `public/images/` consists of real editoria
 
 | Asset | Source & Photographer | License |
 | --- | --- | --- |
-| `public/images/editorial/dawn-underdog.jpg` | Unsplash [h4W_7pYklMQ](https://unsplash.com/photos/silhouette-of-person-standing-on-green-grass-field-during-sunset-h4W_7pYklMQ) by Rosan Harmens | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
+| `public/images/editorial/hero-underdog-dawn.jpg` | Unsplash [JnoNcfFwrNA](https://unsplash.com/photos/silhouette-photo-of-a-person-running-on-road-JnoNcfFwrNA) by Lucas Favre | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
 | `public/images/editorial/barbell-chiaroscuro.jpg` | Unsplash [4dlhin0ghOk](https://unsplash.com/photos/man-lifting-barbell-in-dark-gym-4dlhin0ghOk) by Anastase Maragos | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
 | `public/images/editorial/iron-chalk.jpg` | Unsplash [JWK2H-2qz1Y](https://unsplash.com/photos/a-black-and-white-photo-of-a-dumbbell-JWK2H-2qz1Y) by Paweł Bulwan | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
 | `public/images/editorial/stairs-spotlight.jpg` | Unsplash [FxlYmu_To7o](https://unsplash.com/photos/man-running-on-staircase-FxlYmu_To7o) by Steven Erixon | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
 | `public/images/editorial/sprint-momentum.jpg` | Unsplash [aSCLH78o23E](https://unsplash.com/photos/person-sprinting-on-track-in-blur-aSCLH78o23E) by Uyannah Nicholas | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
-| `public/images/editorial/amber-focus-portrait.jpg` | Unsplash [7hkdk0IecKA](https://unsplash.com/photos/woman-wearing-black-sleeveless-top-7hkdk0IecKA) by devn | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
+| `public/images/editorial/runner-twilight.jpg` | Unsplash [RYvOI54rmPw](https://unsplash.com/photos/silhouette-photo-of-woman-running-RYvOI54rmPw) by Zac Ong | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
 | `public/images/editorial/grit-portrait.jpg` | Unsplash [h4Lm_WDe_rM](https://unsplash.com/photos/man-portrait-in-black-and-white-h4Lm_WDe_rM) by maks_d | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
 | `public/images/editorial/track-stillness.jpg` | Unsplash [sY1WAP31WwQ](https://unsplash.com/photos/athlete-resting-on-a-running-track-sY1WAP31WwQ) by Leonardo Iribe | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
 | `public/images/editorial/partners-dawn.jpg` | Unsplash [8qhlp9fw6r8](https://unsplash.com/photos/two-people-jogging-against-orange-sky-8qhlp9fw6r8) by Andrei Sidorov | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |

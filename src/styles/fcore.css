@@ -568,6 +568,79 @@
     overflow: hidden;
   }
 
+  /* Smooth Accordion Reveal (Method & Questions sections) */
+  .larch-accordion-row {
+    border-top: 1px solid color-mix(in srgb, var(--ink-primary) 16%, transparent);
+    transition: border-color 220ms ease;
+  }
+
+  .larch-accordion-row:last-child {
+    border-bottom: 1px solid color-mix(in srgb, var(--ink-primary) 16%, transparent);
+  }
+
+  .larch-accordion-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      grid-template-rows 340ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 260ms ease,
+      visibility 0ms linear 340ms;
+  }
+
+  .larch-accordion-panel[data-open="true"] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    visibility: visible;
+    transition:
+      grid-template-rows 360ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 280ms ease 40ms,
+      visibility 0ms linear 0ms;
+  }
+
+  .larch-accordion-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  .larch-accordion-icon {
+    position: relative;
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  .larch-accordion-icon::before,
+  .larch-accordion-icon::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    background-color: currentColor;
+    border-radius: 1px;
+    transition:
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms ease;
+  }
+
+  .larch-accordion-icon::before {
+    width: 16px;
+    height: 1.75px;
+    transform: translate(-50%, -50%);
+  }
+
+  .larch-accordion-icon::after {
+    width: 1.75px;
+    height: 16px;
+    transform: translate(-50%, -50%) scaleY(1);
+  }
+
+  .larch-accordion-icon[data-open="true"]::after {
+    transform: translate(-50%, -50%) rotate(90deg) scaleY(0);
+    opacity: 0;
+  }
+
   /* ------------------------------------------------------------------------
      5. First-Run Progressive Disclosure & Deferred Rendering
      ------------------------------------------------------------------------ */
@@ -731,7 +804,10 @@
   .fc-rls-secondary,
   .fc-nav-underline,
   .fc-faq-panel,
-  .fc-faq-chevron {
+  .fc-faq-chevron,
+  .larch-accordion-panel,
+  .larch-accordion-icon::before,
+  .larch-accordion-icon::after {
     transition-duration: 0.01ms !important;
   }
 
