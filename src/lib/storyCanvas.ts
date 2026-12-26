@@ -76,7 +76,7 @@ function drawRoundedRect(
   ctx.closePath();
 }
 
-function drawPill(
+function drawTagRule(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -84,17 +84,18 @@ function drawPill(
   bgColor: string,
   textColor: string,
   fontSize = 26,
-  padX = 28,
-  height = 56,
+  padX = 24,
+  height = 52,
 ): number {
   ctx.save();
   ctx.font = `700 ${fontSize}px ${BODY_FONT}`;
   const metrics = ctx.measureText(text);
   const w = Math.ceil(metrics.width + padX * 2);
-  drawRoundedRect(ctx, x, y, w, height, height / 2);
+  drawRoundedRect(ctx, x, y, w, height, 8);
   ctx.fillStyle = bgColor;
   ctx.fill();
   ctx.fillStyle = textColor;
+  ctx.fillRect(x, y + 8, 5, height - 16);
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(text, x + padX, y + height / 2 + 1);
@@ -355,7 +356,7 @@ export async function renderStoryCardToCanvas(
   const daysOut = opts.profile.activeEventPrep
     ? computeDaysOut(opts.profile.activeEventPrep.targetDateISO)
     : null;
-  const eventPrepPillText = opts.profile.activeEventPrep
+  const eventPrepTagText = opts.profile.activeEventPrep
     ? `${opts.profile.activeEventPrep.name.toUpperCase()} · ${daysOut} DAYS OUT`
     : opts.checkpoint.eventPrepLabel
       ? opts.checkpoint.eventPrepLabel.toUpperCase()
@@ -384,8 +385,8 @@ export async function renderStoryCardToCanvas(
     ctx.fillStyle = scrim;
     ctx.fillRect(0, 880, CANVAS_W, CANVAS_H - 880);
 
-    // Top badge
-    drawPill(
+    // Top label
+    drawTagRule(
       ctx,
       SAFE_X,
       SAFE_TOP,
@@ -393,12 +394,12 @@ export async function renderStoryCardToCanvas(
       'rgba(255, 255, 255, 0.92)',
       inkPrimary,
       24,
-      26,
-      54,
+      24,
+      52,
     );
 
-    if (eventPrepPillText) {
-      drawPill(ctx, SAFE_X, SAFE_TOP + 72, eventPrepPillText, accentSoft, accent, 22, 24, 48);
+    if (eventPrepTagText) {
+      drawTagRule(ctx, SAFE_X, SAFE_TOP + 68, eventPrepTagText, accentSoft, accent, 22, 22, 46);
     }
 
     // Floating frosted light editorial summary card (y: 1200..1600)
@@ -434,7 +435,7 @@ export async function renderStoryCardToCanvas(
     );
 
     if (!opts.hideExactWeights && opts.checkpoint.prHighlight) {
-      drawPill(
+      drawTagRule(
         ctx,
         SAFE_X + 40,
         cardY + 242,
@@ -442,7 +443,7 @@ export async function renderStoryCardToCanvas(
         accentSoft,
         accent,
         22,
-        22,
+        20,
         46,
       );
     }
@@ -570,8 +571,8 @@ export async function renderStoryCardToCanvas(
       2,
     );
 
-    if (eventPrepPillText) {
-      drawPill(ctx, SAFE_X, 1492, eventPrepPillText, accentSoft, accent, 24, 28, 54);
+    if (eventPrepTagText) {
+      drawTagRule(ctx, SAFE_X, 1492, eventPrepTagText, accentSoft, accent, 24, 24, 52);
     }
 
     drawHonestFooter(ctx, inkMuted, primary);
@@ -586,11 +587,11 @@ export async function renderStoryCardToCanvas(
   ctx.fillText(`CHECKPOINT #${opts.checkpoint.checkpointNumber}`, SAFE_X, 340);
 
   let nextY = 446;
-  if (eventPrepPillText) {
-    drawPill(ctx, SAFE_X, nextY, eventPrepPillText, accentSoft, accent, 24, 28, 54);
+  if (eventPrepTagText) {
+    drawTagRule(ctx, SAFE_X, nextY, eventPrepTagText, accentSoft, accent, 24, 24, 52);
     nextY += 80;
   } else {
-    drawPill(
+    drawTagRule(
       ctx,
       SAFE_X,
       nextY,
@@ -598,8 +599,8 @@ export async function renderStoryCardToCanvas(
       primarySoft,
       primary,
       24,
-      28,
-      54,
+      24,
+      52,
     );
     nextY += 80;
   }
@@ -658,7 +659,7 @@ export async function renderStoryCardToCanvas(
   );
 
   if (!opts.hideExactWeights && opts.checkpoint.prHighlight) {
-    drawPill(
+    drawTagRule(
       ctx,
       SAFE_X,
       afterMilestoneY + 16,
@@ -666,11 +667,11 @@ export async function renderStoryCardToCanvas(
       accentSoft,
       accent,
       24,
-      28,
-      54,
+      24,
+      52,
     );
   } else if (opts.checkpoint.partnerTag) {
-    drawPill(
+    drawTagRule(
       ctx,
       SAFE_X,
       afterMilestoneY + 16,
@@ -678,8 +679,8 @@ export async function renderStoryCardToCanvas(
       primarySoft,
       primary,
       24,
-      28,
-      54,
+      24,
+      52,
     );
   }
 

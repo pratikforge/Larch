@@ -236,7 +236,7 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
             type="button"
             disabled={phase === 'thinking'}
             onClick={() => void handleToggleMic()}
-            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14px] font-bold"
+            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
             style={{
               backgroundColor:
                 phase === 'recording' ? 'var(--brand-accent)' : 'var(--brand-primary)',
@@ -328,7 +328,7 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
                       onClick={() =>
                         void playTurnAudio(turn.id, turn.audioBase64 as string, turn.mimeType)
                       }
-                      className="larch-flow-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--brand-primary-soft)] px-3.5 text-[12px] font-bold text-[var(--brand-primary)]"
+                      className="larch-flow-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--brand-primary-soft)] px-3.5 text-[12px] font-bold text-[var(--brand-primary)]"
                     >
                       {playingTurnId === turn.id ? <VolumeX size={15} /> : <Volume2 size={15} />}
                       <span>{playingTurnId === turn.id ? 'Stop Audio' : 'Replay Voice'}</span>
@@ -350,13 +350,13 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
             disabled={phase === 'thinking' || phase === 'recording'}
             placeholder={copy.askPartnerPlaceholder}
             aria-label={copy.askPartnerPlaceholder}
-            className="min-h-[44px] flex-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+            className="min-h-[44px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
           />
           <button
             type="submit"
             disabled={!draft.trim() || phase === 'thinking' || phase === 'recording'}
             aria-label={copy.sendBtn}
-            className="larch-flow-btn flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-bold"
+            className="larch-flow-btn flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-[13px] font-bold"
             style={{
               backgroundColor: 'var(--brand-primary)',
               color: 'var(--brand-primary-ink)',

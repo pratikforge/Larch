@@ -200,7 +200,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
               Your Rhythm, Zero Guilt
             </h1>
           </div>
-          <span className="num-tabular shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1 text-[12px] font-bold text-[var(--brand-primary)]">
+          <span className="num-tabular shrink-0 text-[12px] font-bold text-[var(--brand-primary)]">
             {sortedRoutines.length} sessions
           </span>
         </div>
@@ -258,13 +258,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className="rounded-full px-2.5 py-0.5 text-[11px] font-extrabold tracking-[0.04em] uppercase"
-                  style={{
-                    backgroundColor: 'var(--brand-primary-soft)',
-                    color: 'var(--brand-primary)',
-                  }}
-                >
+                <span className="text-[11px] font-extrabold tracking-[0.06em] text-[var(--brand-primary)] uppercase">
                   Up Next · Step {ROTATION_LETTERS[cursorIndex] ?? cursorIndex + 1}
                 </span>
                 <span className="text-[12px] font-semibold text-[var(--ink-muted)]">
@@ -294,7 +288,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
             {upNextRoutine.exercises.map((ex, i) => (
               <span
                 key={`${upNextRoutine.id}-up-${i}`}
-                className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--ink-primary)]"
+                className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--ink-primary)]"
               >
                 {ex.name} · {ex.targetSets}x{ex.targetReps}
               </span>
@@ -389,7 +383,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                 <button
                   type="button"
                   onClick={() => onStartRoutine(selectedDayRoutines[0])}
-                  className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
+                  className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
                 >
                   <Play size={14} fill="currentColor" />
                   <span>Start</span>
@@ -434,13 +428,10 @@ export const PlanTab: React.FC<PlanTabProps> = ({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span
-                        className="rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                        className="text-[11px] font-extrabold tracking-[0.05em] uppercase"
                         style={{
-                          backgroundColor: isUpNext
-                            ? 'var(--brand-primary-soft)'
-                            : 'var(--bg-surface)',
                           color: isUpNext ? 'var(--brand-primary)' : 'var(--ink-muted)',
                         }}
                       >
@@ -475,7 +466,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                   {routine.exercises.map((ex, exIdx) => (
                     <span
                       key={`${routine.id}-ex-${exIdx}`}
-                      className="rounded-full bg-[var(--bg-surface)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--ink-primary)]"
+                      className="rounded-md bg-[var(--bg-surface)] px-2.5 py-1 text-[11.5px] font-semibold text-[var(--ink-primary)]"
                     >
                       {ex.name}
                     </span>
@@ -510,7 +501,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2.5">
           {STARTER_PLAN_BUNDLES.map((bundle) => {
             const isSelected = activeBundleId === bundle.id;
             const isBusy = swappingBundleId === bundle.id;
@@ -539,7 +530,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                       <Check size={12} strokeWidth={2.8} />
                     </span>
                   ) : (
-                    <span className="num-tabular shrink-0 rounded-full bg-[var(--bg-surface)] px-2 py-0.5 text-[11px] font-bold text-[var(--ink-muted)]">
+                    <span className="num-tabular shrink-0 text-[11.5px] font-bold text-[var(--ink-muted)]">
                       {bundle.daysPerWeek}d
                     </span>
                   )}
@@ -620,7 +611,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                     <button
                       type="button"
                       onClick={() => onLoadCoworkSession(session)}
-                      className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] px-3.5 text-[12.5px] font-bold text-[var(--brand-primary)]"
+                      className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] px-3.5 text-[12.5px] font-bold text-[var(--brand-primary)]"
                     >
                       <span>Load into Log</span>
                       <ArrowRight size={14} />
@@ -631,7 +622,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                     {session.exercises.map((ex, eIdx) => (
                       <span
                         key={`${session.dayLabel}-ex-${eIdx}`}
-                        className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--ink-primary)]"
+                        className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2.5 py-0.5 text-[11.5px] font-semibold text-[var(--ink-primary)]"
                       >
                         {ex.name} · {ex.sets}x{ex.reps}
                       </span>

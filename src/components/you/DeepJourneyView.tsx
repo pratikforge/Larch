@@ -477,7 +477,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
             <button
               type="button"
               onClick={() => onCreateStory(latestCheckpoint.id)}
-              className="larch-flow-btn mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-bold text-[#1A1918]"
+              className="larch-flow-btn mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white px-4 text-[13px] font-bold text-[#1A1918]"
             >
               <Sparkles size={15} strokeWidth={2.3} />
               Create 9:16 Journey Story
@@ -503,7 +503,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
               type="button"
               disabled={wrapLoading}
               onClick={() => void handleGenerateWrap()}
-              className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-primary-soft)] px-3.5 text-[12px] font-bold text-[var(--brand-primary)]"
+              className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-primary-soft)] px-3.5 text-[12px] font-bold text-[var(--brand-primary)]"
             >
               {wrapLoading ? (
                 <Loader2 size={14} className="animate-spin" />
@@ -563,7 +563,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
               type="button"
               disabled={coworkLoading}
               onClick={() => void handleAskCowork()}
-              className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-primary-soft)] px-3.5 text-[12px] font-bold text-[var(--brand-primary)]"
+              className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-primary-soft)] px-3.5 text-[12px] font-bold text-[var(--brand-primary)]"
             >
               {coworkLoading ? (
                 <Loader2 size={14} className="animate-spin" />
@@ -630,7 +630,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onLoadCoworkSession(session)}
-                        className="larch-flow-btn mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[12.5px] font-bold text-[var(--brand-primary-ink)]"
+                        className="larch-flow-btn mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 text-[12.5px] font-bold text-[var(--brand-primary-ink)]"
                       >
                         <span>{journeyCopy.loadIntoLogBtn}</span>
                         <ArrowRight size={14} strokeWidth={2.4} />
@@ -668,13 +668,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
               </h3>
             </div>
             {daysOut !== null && (
-              <span
-                className="num-tabular rounded-full px-2.5 py-0.5 text-[12px] font-bold"
-                style={{
-                  backgroundColor: 'var(--brand-accent-soft)',
-                  color: 'var(--brand-accent)',
-                }}
-              >
+              <span className="num-tabular text-[12px] font-bold text-[var(--brand-accent)]">
                 {daysOut} days out
               </span>
             )}
@@ -689,9 +683,9 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
                 Target {eventPrep.targetDateISO} · {eventPrep.completedSessions} of{' '}
                 {eventPrep.targetSessions} prep sessions
               </p>
-              <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]">
+              <div className="mt-3 h-2.5 w-full overflow-hidden rounded-xs bg-[var(--bg-surface)]">
                 <div
-                  className="h-full rounded-full transition-all"
+                  className="h-full rounded-xs transition-all"
                   style={{
                     width: `${eventPct}%`,
                     backgroundColor: 'var(--brand-accent)',
@@ -708,7 +702,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpenStage2}
-                  className="larch-flow-btn min-h-[44px] shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[12px] font-bold text-[var(--ink-primary)]"
+                  className="larch-flow-btn min-h-[44px] shrink-0 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[12px] font-bold text-[var(--ink-primary)]"
                 >
                   Set Event
                 </button>
@@ -730,14 +724,8 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
             </div>
           </div>
 
-          {/* Prominent Privacy Lock Badge */}
-          <div
-            className="mt-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold"
-            style={{
-              backgroundColor: 'var(--brand-primary-soft)',
-              color: 'var(--brand-primary)',
-            }}
-          >
+          {/* Prominent Privacy Lock Label */}
+          <div className="mt-3 inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--brand-primary)]">
             <Lock size={13} strokeWidth={2.5} />
             <span>{copy.onDevicePhotosNote}</span>
           </div>
@@ -781,10 +769,10 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
                 />
 
                 {/* Date Labels */}
-                <span className="num-tabular absolute top-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
+                <span className="num-tabular absolute top-3 left-3 rounded-md bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
                   Earlier · {beforePhoto.dateISO}
                 </span>
-                <span className="num-tabular absolute top-3 right-3 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
+                <span className="num-tabular absolute top-3 right-3 rounded-md bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
                   Latest · {afterPhoto.dateISO}
                 </span>
               </div>
@@ -830,7 +818,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
               type="button"
               disabled={isUploading}
               onClick={() => fileInputRef.current?.click()}
-              className="larch-flow-btn flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
+              className="larch-flow-btn flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
             >
               <Plus size={16} strokeWidth={2.5} />
               {isUploading ? journeyCopy.savingBtn : journeyCopy.addPhotoBtn}
@@ -841,7 +829,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
                 type="button"
                 disabled={seedingDemo}
                 onClick={() => void handleSeedDemo()}
-                className="larch-flow-btn flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
+                className="larch-flow-btn flex min-h-[48px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
               >
                 {seedingDemo ? (
                   <Loader2 size={15} className="animate-spin" />

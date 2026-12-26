@@ -275,12 +275,12 @@ export const ClubTab: React.FC<ClubTabProps> = ({
         </div>
 
         {/* Segmented switch: Journey Feed | Friends Board */}
-        <div className="grid grid-cols-2 gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+        <div className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
           <button
             type="button"
             onClick={() => setSubView('feed')}
             aria-pressed={subView === 'feed'}
-            className="min-h-[44px] rounded-full text-[14px] font-bold transition-colors"
+            className="min-h-[44px] rounded-lg text-[14px] font-bold transition-colors"
             style={{
               backgroundColor: subView === 'feed' ? 'var(--bg-surface-alt)' : 'transparent',
               color: subView === 'feed' ? 'var(--ink-primary)' : 'var(--ink-muted)',
@@ -293,7 +293,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
             type="button"
             onClick={() => setSubView('board')}
             aria-pressed={subView === 'board'}
-            className="min-h-[44px] rounded-full text-[14px] font-bold transition-colors"
+            className="min-h-[44px] rounded-lg text-[14px] font-bold transition-colors"
             style={{
               backgroundColor: subView === 'board' ? 'var(--bg-surface-alt)' : 'transparent',
               color: subView === 'board' ? 'var(--ink-primary)' : 'var(--ink-muted)',
@@ -302,7 +302,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
           >
             Friends Board
             {pendingFriends.length > 0 && (
-              <span className="num-tabular ml-1.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[var(--brand-accent)] px-1.5 text-[11px] font-bold text-white">
+              <span className="num-tabular ml-1.5 text-[12px] font-extrabold text-[var(--brand-accent)]">
                 {pendingFriends.length}
               </span>
             )}
@@ -312,14 +312,14 @@ export const ClubTab: React.FC<ClubTabProps> = ({
 
       {subView === 'feed' ? (
         <section aria-label="Journey Feed" className="flex flex-col gap-3.5">
-          {/* Filter pills + compact Translate language selector */}
+          {/* Filter controls + compact Translate language selector */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setVisibilityFilter('friends')}
                 aria-pressed={visibilityFilter === 'friends'}
-                className="flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold transition-colors"
+                className="flex min-h-[44px] items-center gap-1.5 rounded-xl border px-4 text-[13px] font-bold transition-colors"
                 style={{
                   backgroundColor:
                     visibilityFilter === 'friends'
@@ -340,7 +340,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                 type="button"
                 onClick={() => setVisibilityFilter('public')}
                 aria-pressed={visibilityFilter === 'public'}
-                className="flex min-h-[44px] items-center gap-1.5 rounded-full border px-4 text-[13px] font-bold transition-colors"
+                className="flex min-h-[44px] items-center gap-1.5 rounded-xl border px-4 text-[13px] font-bold transition-colors"
                 style={{
                   backgroundColor:
                     visibilityFilter === 'public'
@@ -359,7 +359,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
               </button>
             </div>
 
-            <label className="flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-[12px] font-bold text-[var(--ink-primary)]">
+            <label className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-[12px] font-bold text-[var(--ink-primary)]">
               <Languages size={14} className="shrink-0 text-[var(--brand-primary)]" />
               <select
                 aria-label="Feed translation language"
@@ -391,7 +391,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setInviteOpen(true)}
-                  className="larch-flow-btn min-h-[44px] rounded-full px-4 text-[13px] font-bold"
+                  className="larch-flow-btn min-h-[44px] rounded-xl px-4 text-[13px] font-bold"
                   style={{
                     backgroundColor: 'var(--brand-primary)',
                     color: 'var(--brand-primary-ink)',
@@ -402,7 +402,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setVisibilityFilter('public')}
-                  className="larch-flow-btn min-h-[44px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
+                  className="larch-flow-btn min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
                 >
                   Browse Public Checkpoints
                 </button>
@@ -456,35 +456,23 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                       </div>
                     </div>
 
-                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--ink-muted)]">
+                    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold tracking-[0.04em] text-[var(--ink-muted)] uppercase">
                       <CheckCircle2 size={12} />
                       Self-logged
                     </span>
                   </div>
 
-                  {/* Optional Context Pills */}
+                  {/* Optional Context Labels */}
                   {(post.partnerTag || post.eventPrepStamp) && (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="flex flex-wrap gap-3">
                       {post.partnerTag && (
-                        <span
-                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold"
-                          style={{
-                            backgroundColor: 'var(--brand-primary-soft)',
-                            color: 'var(--brand-primary)',
-                          }}
-                        >
+                        <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--brand-primary)]">
                           <Users size={12} />
                           with {post.partnerTag}
                         </span>
                       )}
                       {post.eventPrepStamp && (
-                        <span
-                          className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold"
-                          style={{
-                            backgroundColor: 'var(--brand-accent-soft)',
-                            color: 'var(--brand-accent)',
-                          }}
-                        >
+                        <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--brand-accent)]">
                           <Flag size={12} />
                           {post.eventPrepStamp}
                         </span>
@@ -504,7 +492,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                         {displayedMilestone}
                       </p>
                       {post.shownPrNumber && (
-                        <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[var(--brand-accent-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--brand-accent)]">
+                        <span className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--brand-accent)]">
                           <Award size={12} />
                           PR · {post.shownPrNumber}
                         </span>
@@ -524,7 +512,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                       type="button"
                       disabled={isTranslating}
                       onClick={() => void handleToggleTranslatePost(post)}
-                      className="larch-flow-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--brand-primary)]"
+                      className="larch-flow-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--brand-primary)]"
                     >
                       {isTranslating ? (
                         <Loader2 size={13} className="animate-spin" />
@@ -565,7 +553,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                       type="button"
                       onClick={() => handleRespectClick(post.id)}
                       aria-pressed={post.respectedByMe}
-                      className={`larch-flow-btn flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full border px-3 text-[13px] font-bold ${
+                      className={`larch-flow-btn flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold ${
                         poppingPostId === post.id ? 'larch-respect-pop' : ''
                       }`}
                       style={{
@@ -589,7 +577,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                         setExpandedCommentsPostId((prev) => (prev === post.id ? null : post.id))
                       }
                       aria-expanded={isCommentsOpen}
-                      className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
+                      className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
                     >
                       <MessageCircle size={16} />
                       <span className="num-tabular">{post.comments.length}</span>
@@ -631,7 +619,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                           maxLength={120}
                           placeholder="Add a quick cheer..."
                           aria-label={`Add a quick cheer for ${post.authorName}`}
-                          className="min-h-[44px] flex-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+                          className="min-h-[44px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
                         />
                         <button
                           type="submit"
@@ -668,7 +656,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
               type="button"
               onClick={() => setBoardPeriod('month')}
               aria-pressed={boardPeriod === 'month'}
-              className="min-h-[44px] rounded-full border px-4 text-[13px] font-bold transition-colors"
+              className="min-h-[44px] rounded-xl border px-4 text-[13px] font-bold transition-colors"
               style={{
                 backgroundColor:
                   boardPeriod === 'month' ? 'var(--brand-primary-soft)' : 'var(--bg-surface-alt)',
@@ -683,7 +671,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
               type="button"
               onClick={() => setBoardPeriod('all')}
               aria-pressed={boardPeriod === 'all'}
-              className="min-h-[44px] rounded-full border px-4 text-[13px] font-bold transition-colors"
+              className="min-h-[44px] rounded-xl border px-4 text-[13px] font-bold transition-colors"
               style={{
                 backgroundColor:
                   boardPeriod === 'all' ? 'var(--brand-primary-soft)' : 'var(--bg-surface-alt)',
@@ -733,8 +721,8 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                         {row.weeklyDone}/{row.weeklyTarget} wk
                       </span>
                       {row.eventPrepLabel && (
-                        <span className="rounded-full bg-[var(--brand-accent-soft)] px-2 py-0.5 text-[11px] font-bold text-[var(--brand-accent)]">
-                          {row.eventPrepLabel}
+                        <span className="text-[11px] font-bold text-[var(--brand-accent)]">
+                          · {row.eventPrepLabel}
                         </span>
                       )}
                     </div>
@@ -779,7 +767,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                     <button
                       type="button"
                       onClick={() => onAcceptFriend(req.id)}
-                      className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-full text-[13px] font-bold"
+                      className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold"
                       style={{
                         backgroundColor: 'var(--brand-primary)',
                         color: 'var(--brand-primary-ink)',
@@ -791,7 +779,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                     <button
                       type="button"
                       onClick={() => onDeclineFriend(req.id)}
-                      className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[13px] font-bold text-[var(--ink-primary)]"
+                      className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[13px] font-bold text-[var(--ink-primary)]"
                     >
                       <X size={16} />
                       <span>Decline</span>
@@ -809,7 +797,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
               setInviteFeedback(null);
               setInviteOpen(true);
             }}
-            className="larch-flow-btn flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold"
+            className="larch-flow-btn flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl text-[15px] font-bold"
             style={{
               backgroundColor: 'var(--brand-primary)',
               color: 'var(--brand-primary-ink)',
@@ -841,7 +829,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                 <button
                   type="button"
                   onClick={handleCopyCode}
-                  className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
+                  className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
                 >
                   {copiedCode ? <Check size={15} /> : <Copy size={15} />}
                   <span>{copiedCode ? 'Copied' : 'Copy Code'}</span>
@@ -880,7 +868,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
               )}
               <button
                 type="submit"
-                className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14px] font-bold"
+                className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
                 style={{
                   backgroundColor: 'var(--brand-primary)',
                   color: 'var(--brand-primary-ink)',

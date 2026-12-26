@@ -1267,7 +1267,7 @@ export const LogTab: React.FC<LogTabProps> = ({
               type="button"
               onClick={() => setTagEventPrep((prev) => !prev)}
               aria-pressed={tagEventPrep}
-              className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-bold transition-colors"
+              className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[12px] font-bold transition-colors"
               style={{
                 backgroundColor: tagEventPrep ? 'var(--brand-accent-soft)' : 'var(--bg-surface)',
                 borderColor: tagEventPrep ? 'var(--brand-accent)' : 'var(--border-subtle)',
@@ -1297,9 +1297,9 @@ export const LogTab: React.FC<LogTabProps> = ({
                 {sessionMetrics.tonnageKg.toLocaleString()} kg moved
               </span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]">
+            <div className="h-2 w-full overflow-hidden rounded-xs bg-[var(--bg-surface)]">
               <div
-                className="h-full rounded-full transition-all duration-300"
+                className="h-full rounded-xs transition-all duration-300"
                 style={{
                   width: `${sessionMetrics.progressPct}%`,
                   backgroundColor: 'var(--brand-primary)',
@@ -1403,7 +1403,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                     type="button"
                     onClick={() => jumpToExercise(idx, ex.id)}
                     aria-label={`Jump to exercise ${idx + 1}: ${ex.name}`}
-                    className="num-tabular flex h-8 min-w-[32px] shrink-0 items-center justify-center rounded-full border px-2 text-[12px] font-bold transition-colors"
+                    className="num-tabular flex h-8 min-w-[32px] shrink-0 items-center justify-center rounded-lg border px-2 text-[12px] font-bold transition-colors"
                     style={{
                       backgroundColor: allDone
                         ? 'var(--brand-primary)'
@@ -1465,9 +1465,8 @@ export const LogTab: React.FC<LogTabProps> = ({
               <div className="flex flex-col gap-1.5 rounded-xl bg-[var(--bg-surface)] p-3">
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className="rounded-full px-3 py-0.5 text-[12px] font-extrabold"
+                    className="text-[11px] font-extrabold tracking-wider uppercase"
                     style={{
-                      backgroundColor: decisionBadgeStyle(readinessResult.decision).bg,
                       color: decisionBadgeStyle(readinessResult.decision).ink,
                     }}
                   >
@@ -1511,7 +1510,7 @@ export const LogTab: React.FC<LogTabProps> = ({
               setSplitError(null);
               setSplitModalOpen(true);
             }}
-            className="larch-flow-btn flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-[12px] leading-tight font-bold text-[var(--ink-primary)]"
+            className="larch-flow-btn flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-[12px] leading-tight font-bold text-[var(--ink-primary)]"
           >
             <FileSpreadsheet size={15} className="shrink-0" />
             <span className="break-words">{copy.importTrainerSheetBtn}</span>
@@ -1522,7 +1521,7 @@ export const LogTab: React.FC<LogTabProps> = ({
           type="button"
           onClick={handleToggleRecording}
           disabled={voicePhase === 'transcribing' || voicePhase === 'parsing'}
-          className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14px] font-bold"
+          className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
           style={{
             backgroundColor:
               voicePhase === 'recording' ? 'var(--brand-accent)' : 'var(--brand-primary)',
@@ -1559,7 +1558,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                 type="button"
                 disabled={voicePhase === 'transcribing' || voicePhase === 'parsing'}
                 onClick={() => handleSampleVoiceClip(clip)}
-                className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
+                className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
               >
                 <Sparkles size={13} className="text-[var(--brand-primary)]" />
                 <span>Sample: {clip.label}</span>
@@ -1604,7 +1603,7 @@ export const LogTab: React.FC<LogTabProps> = ({
           <button
             type="button"
             onClick={handleUndoDeleteSet}
-            className="flex min-h-[34px] items-center gap-1 rounded-full bg-[var(--brand-primary)] px-3 text-[12px] font-bold text-white"
+            className="flex min-h-[34px] items-center gap-1 rounded-lg bg-[var(--brand-primary)] px-3 text-[12px] font-bold text-white"
           >
             <Undo2 size={13} />
             <span>Undo</span>
@@ -1619,7 +1618,7 @@ export const LogTab: React.FC<LogTabProps> = ({
             type="button"
             disabled={focusedExIdx <= 0}
             onClick={() => setFocusedExIdx((prev) => Math.max(0, prev - 1))}
-            className="flex min-h-[38px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)] disabled:opacity-40"
+            className="flex min-h-[38px] items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)] disabled:opacity-40"
           >
             <ChevronLeft size={14} />
             <span>Prev</span>
@@ -1631,7 +1630,7 @@ export const LogTab: React.FC<LogTabProps> = ({
             type="button"
             disabled={focusedExIdx >= exercises.length - 1}
             onClick={() => setFocusedExIdx((prev) => Math.min(exercises.length - 1, prev + 1))}
-            className="flex min-h-[38px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)] disabled:opacity-40"
+            className="flex min-h-[38px] items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)] disabled:opacity-40"
           >
             <span>Next</span>
             <ChevronRight size={14} />
@@ -1678,7 +1677,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                       {exercise.name}
                     </h3>
                     {exercise.supersetGroup && (
-                      <span className="rounded-full bg-[var(--brand-accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--brand-accent)]">
+                      <span className="text-[10px] font-bold tracking-wider text-[var(--brand-accent)] uppercase">
                         Superset {exercise.supersetGroup}
                       </span>
                     )}
@@ -1687,8 +1686,8 @@ export const LogTab: React.FC<LogTabProps> = ({
                   <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[var(--ink-muted)]">
                     <span className="capitalize">{exercise.muscleGroups.join(' · ')}</span>
                     {exercise.equipment && (
-                      <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-primary)]">
-                        {exercise.equipment}
+                      <span className="text-[10px] font-bold tracking-wide text-[var(--ink-primary)] uppercase">
+                        · {exercise.equipment}
                       </span>
                     )}
                   </div>
@@ -1723,7 +1722,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                     <button
                       type="button"
                       onClick={() => applyProgressionBump(exercise.id, nudgeBump)}
-                      className="num-tabular shrink-0 rounded-full bg-[var(--brand-primary)] px-2.5 py-1 text-[11px] font-bold text-white"
+                      className="num-tabular shrink-0 rounded-lg bg-[var(--brand-primary)] px-2.5 py-1 text-[11px] font-bold text-white"
                     >
                       Apply +{nudgeBump} kg
                     </button>
@@ -1743,7 +1742,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                       primaryMuscle: exercise.muscleGroups[0] ?? 'chest',
                     })
                   }
-                  className="flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-bold text-[var(--ink-primary)]"
+                  className="flex min-h-[34px] items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-bold text-[var(--ink-primary)]"
                 >
                   <Repeat2 size={12} />
                   <span>Swap</span>
@@ -1763,7 +1762,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                         barWeightKg: exBarWeight,
                       });
                     }}
-                    className="flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-bold text-[var(--ink-primary)]"
+                    className="flex min-h-[34px] items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-bold text-[var(--ink-primary)]"
                   >
                     <Disc size={12} />
                     <span>Plates</span>
@@ -1774,7 +1773,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                   <button
                     type="button"
                     onClick={() => toggleLinkSuperset(exIndex)}
-                    className="flex min-h-[34px] items-center gap-1 rounded-full border px-2.5 text-[11px] font-bold"
+                    className="flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold"
                     style={{
                       backgroundColor:
                         exercise.supersetGroup &&
@@ -2046,7 +2045,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                               key={choice.label}
                               type="button"
                               onClick={() => updateSetRir(exercise.id, setEntry.id, choice.value)}
-                              className="min-h-[30px] rounded-full border px-2.5 text-[11px] font-bold"
+                              className="min-h-[30px] rounded-lg border px-2.5 text-[11px] font-bold"
                               style={{
                                 backgroundColor:
                                   setEntry.rir === choice.value
@@ -2088,13 +2087,13 @@ export const LogTab: React.FC<LogTabProps> = ({
                                     barWeightKg: exBarWeight,
                                   })
                                 }
-                                className="num-tabular rounded-full bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-muted)] underline-offset-2 hover:underline"
+                                className="num-tabular rounded-lg bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-muted)] underline-offset-2 hover:underline"
                               >
                                 {plateBreakdown.perSide.join(' + ')} kg/side ({exBarWeight} kg bar)
                               </button>
                             )}
                             {isPrRow && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--brand-primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--brand-primary)]">
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold tracking-wide text-[var(--brand-primary)] uppercase">
                                 <Award size={11} />
                                 <span>New Best e1RM</span>
                               </span>
@@ -2144,7 +2143,7 @@ export const LogTab: React.FC<LogTabProps> = ({
         <button
           type="button"
           onClick={() => setLibraryModalState({ mode: 'add' })}
-          className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
+          className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
         >
           <Search size={16} className="text-[var(--brand-primary)]" />
           <span>Browse 1,326 Exercises</span>
@@ -2175,7 +2174,7 @@ export const LogTab: React.FC<LogTabProps> = ({
           <button
             type="button"
             onClick={() => photoInputRef.current?.click()}
-            className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[12px] font-bold text-[var(--ink-primary)]"
+            className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[12px] font-bold text-[var(--ink-primary)]"
           >
             <Camera size={15} />
             <span>{photoPreviewUrl ? 'Change' : 'Choose'}</span>
@@ -2250,7 +2249,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                 type="button"
                 disabled={dictateLoading}
                 onClick={() => void handleDictateNote(false)}
-                className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--brand-primary-soft)] px-3.5 text-[12px] font-bold text-[var(--brand-primary)]"
+                className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--brand-primary-soft)] px-3.5 text-[12px] font-bold text-[var(--brand-primary)]"
               >
                 {dictateLoading ? (
                   <Loader2 size={14} className="animate-spin" />
@@ -2263,7 +2262,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                 type="button"
                 disabled={dictateLoading}
                 onClick={() => void handleDictateNote(true)}
-                className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-muted)]"
+                className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-muted)]"
               >
                 <Sparkles size={13} className="text-[var(--brand-primary)]" />
                 <span>Try Spoken Reflection</span>
@@ -2346,7 +2345,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                 type="button"
                 disabled={splitLoading}
                 onClick={() => splitFileInputRef.current?.click()}
-                className="larch-flow-btn flex min-h-[48px] items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
+                className="larch-flow-btn flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
               >
                 <Camera size={17} />
                 <span>Upload / Snap Trainer Sheet</span>
@@ -2356,7 +2355,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                 type="button"
                 disabled={splitLoading}
                 onClick={handleImportSampleSplit}
-                className="larch-flow-btn flex min-h-[48px] items-center justify-center gap-2 rounded-full text-[14px] font-bold"
+                className="larch-flow-btn flex min-h-[48px] items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
                 style={{
                   backgroundColor: 'var(--brand-primary)',
                   color: 'var(--brand-primary-ink)',
@@ -2409,7 +2408,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                     <button
                       type="button"
                       onClick={() => handleLoadSplitDay(day)}
-                      className="larch-flow-btn mt-1 min-h-[44px] w-full rounded-full bg-[var(--brand-primary-soft)] text-[13px] font-bold text-[var(--brand-primary)]"
+                      className="larch-flow-btn mt-1 min-h-[44px] w-full rounded-xl bg-[var(--brand-primary-soft)] text-[13px] font-bold text-[var(--brand-primary)]"
                     >
                       Load {day.dayLabel.split('·')[0].trim()} into Today&apos;s Log
                     </button>

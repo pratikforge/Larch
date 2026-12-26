@@ -283,7 +283,7 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
         {/* Top Brand Anchor */}
         <div className="relative z-10 flex items-center justify-between">
           <LarchLogo size={32} showWordmark />
-          <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1 text-[12px] font-semibold text-[var(--ink-muted)]">
+          <span className="text-[11px] font-bold tracking-wider text-[var(--ink-muted)] uppercase">
             Winter Edition
           </span>
         </div>
@@ -306,7 +306,7 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
                   type="button"
                   aria-pressed={selected}
                   onClick={() => handleLanguagePick(option.code)}
-                  className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[13px] font-bold transition-colors"
+                  className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border px-3.5 text-[13px] font-bold transition-colors"
                   style={{
                     backgroundColor: selected
                       ? 'var(--brand-primary)'
@@ -383,9 +383,9 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
             >
               <ArrowLeft size={20} strokeWidth={2.2} />
             </button>
-            <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-surface)]">
+            <div className="h-1.5 flex-1 overflow-hidden rounded-xs bg-[var(--bg-surface)]">
               <div
-                className="h-full rounded-full transition-all duration-300"
+                className="h-full rounded-xs transition-all duration-300"
                 style={{ width: '50%', backgroundColor: 'var(--brand-primary)' }}
               />
             </div>
@@ -471,7 +471,7 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
             onClick={() => {
               if (canContinueStep2) setStep(3);
             }}
-            className="larch-flow-btn flex min-h-[56px] w-full items-center justify-center rounded-full px-6 text-[16px] font-bold transition-colors"
+            className="larch-flow-btn flex min-h-[56px] w-full items-center justify-center rounded-xl px-6 text-[16px] font-bold transition-colors"
             style={{
               backgroundColor: canContinueStep2
                 ? 'var(--brand-primary)'
@@ -498,7 +498,7 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
         {/* Expanding Radial Wave Layer anchored at center hold button */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-1/2 z-0 rounded-full"
+          className="pointer-events-none absolute top-1/2 left-1/2 z-0 aspect-square rounded-full"
           style={{
             width: '220vmax',
             height: '220vmax',
@@ -522,9 +522,9 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
           >
             <ArrowLeft size={20} strokeWidth={2.2} />
           </button>
-          <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-surface)]">
+          <div className="h-1.5 flex-1 overflow-hidden rounded-xs bg-[var(--bg-surface)]">
             <div
-              className="h-full rounded-full"
+              className="h-full rounded-xs"
               style={{ width: '85%', backgroundColor: 'var(--brand-primary)' }}
             />
           </div>
@@ -632,7 +632,7 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
           <button
             type="button"
             onClick={completeHold}
-            className="flex min-h-[44px] items-center justify-center rounded-full px-5 text-[14px] font-bold underline-offset-4 hover:underline"
+            className="flex min-h-[44px] items-center justify-center rounded-lg px-5 text-[14px] font-bold underline-offset-4 hover:underline"
             style={{ color: isWaveDark ? 'rgba(255,255,255,0.85)' : 'var(--ink-muted)' }}
           >
             Confirm quietly

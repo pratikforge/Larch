@@ -146,9 +146,9 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
             {progressPct}%
           </p>
 
-          <div className="mt-5 h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]">
+          <div className="mt-5 h-2.5 w-full overflow-hidden rounded-xs bg-[var(--bg-surface)]">
             <div
-              className="h-full rounded-full transition-all duration-100"
+              className="h-full rounded-xs transition-all duration-100"
               style={{
                 width: `${progressPct}%`,
                 background:
@@ -223,7 +223,7 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedSplit(split)}
-                  className="larch-flow-btn min-h-[44px] rounded-full border px-4 text-[13px] font-bold"
+                  className="larch-flow-btn min-h-[44px] rounded-lg border px-4 text-[13px] font-bold"
                   style={{
                     backgroundColor: active
                       ? 'var(--brand-primary)'
@@ -258,7 +258,7 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedLang(lang.code)}
-                  className="larch-flow-btn min-h-[44px] rounded-full border px-3.5 text-[13px] font-bold"
+                  className="larch-flow-btn min-h-[44px] rounded-lg border px-3.5 text-[13px] font-bold"
                   style={{
                     backgroundColor: active
                       ? 'var(--brand-primary-soft)'
@@ -294,7 +294,7 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
               className="flex min-h-[44px] min-w-[56px] items-center justify-center"
             >
               <span
-                className="relative inline-flex h-7 w-12 items-center rounded-full transition-colors"
+                className="relative inline-flex h-7 w-12 items-center rounded-lg transition-colors"
                 style={{
                   backgroundColor: eventEnabled
                     ? 'var(--brand-primary)'
@@ -302,7 +302,7 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
                 }}
               >
                 <span
-                  className="inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform"
+                  className="inline-block h-5 w-5 rounded-md bg-white shadow-sm transition-transform"
                   style={{
                     transform: eventEnabled ? 'translateX(24px)' : 'translateX(4px)',
                   }}
@@ -325,7 +325,7 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
                         setEventDateISO(addDaysISO(preset.daysAhead));
                         setEventTargetSessions(preset.targetSessions);
                       }}
-                      className="min-h-[44px] rounded-full border px-3 text-[12px] font-bold"
+                      className="min-h-[44px] rounded-lg border px-3 text-[12px] font-bold"
                       style={{
                         backgroundColor: isMatch
                           ? 'var(--brand-accent-soft)'
@@ -385,7 +385,7 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
         <button
           type="button"
           onClick={() => setIsPersonalizing(true)}
-          className="larch-flow-btn flex min-h-[52px] w-full items-center justify-center rounded-full bg-[var(--brand-primary)] px-6 text-[16px] font-bold text-[var(--brand-primary-ink)]"
+          className="larch-flow-btn flex min-h-[52px] w-full items-center justify-center rounded-xl bg-[var(--brand-primary)] px-6 text-[16px] font-bold text-[var(--brand-primary-ink)]"
         >
           Personalize My Path
         </button>

@@ -119,7 +119,7 @@ export const ShareToClubSheet: React.FC<ShareToClubSheetProps> = ({
         <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-bold text-[var(--ink-primary)]">{profile.name}</span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink-muted)]">
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold tracking-wide text-[var(--ink-muted)] uppercase">
               <CheckCircle2 size={12} />
               Self-logged
             </span>
@@ -135,7 +135,7 @@ export const ShareToClubSheet: React.FC<ShareToClubSheetProps> = ({
                 {checkpoint.relativeMilestone}
               </p>
               {showPrNumber && checkpoint.prHighlight && (
-                <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-[var(--brand-accent-soft)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--brand-accent)]">
+                <span className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold tracking-wide text-[var(--brand-accent)]">
                   <Award size={12} />
                   {checkpoint.prHighlight}
                 </span>
@@ -164,13 +164,13 @@ export const ShareToClubSheet: React.FC<ShareToClubSheetProps> = ({
             aria-label="Show PR number"
             disabled={!checkpoint.prHighlight}
             onClick={() => setShowPrNumber((prev) => !prev)}
-            className="flex h-11 w-14 shrink-0 items-center rounded-full p-1 transition-colors disabled:opacity-45"
+            className="flex h-11 w-14 shrink-0 items-center rounded-lg p-1 transition-colors disabled:opacity-45"
             style={{
               backgroundColor: showPrNumber ? 'var(--brand-primary)' : 'var(--path-track)',
             }}
           >
             <span
-              className="h-7 w-7 rounded-full bg-white shadow-sm transition-transform"
+              className="h-7 w-7 rounded-md bg-white shadow-sm transition-transform"
               style={{ transform: showPrNumber ? 'translateX(20px)' : 'translateX(0px)' }}
             />
           </button>
@@ -210,7 +210,7 @@ export const ShareToClubSheet: React.FC<ShareToClubSheetProps> = ({
         <button
           type="submit"
           disabled={submitting}
-          className="larch-flow-btn mt-1 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold"
+          className="larch-flow-btn mt-1 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl text-[15px] font-bold"
           style={{
             backgroundColor: 'var(--brand-primary)',
             color: 'var(--brand-primary-ink)',

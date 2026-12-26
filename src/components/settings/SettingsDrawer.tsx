@@ -271,7 +271,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 onClick={() =>
                   void onUpdateProfilePrefs?.({ seasonalAtmosphere: !atmosphereOn })
                 }
-                className="min-h-[38px] min-w-[68px] rounded-full px-3 text-[12px] font-extrabold transition-colors"
+                className="min-h-[38px] min-w-[68px] rounded-lg px-3 text-[12px] font-extrabold transition-colors"
                 style={{
                   backgroundColor: atmosphereOn
                     ? 'var(--brand-primary)'
@@ -293,7 +293,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               <div
                 role="radiogroup"
                 aria-label="Body Diagram"
-                className="flex items-center gap-1 rounded-full bg-[var(--bg-surface)] p-1"
+                className="flex items-center gap-1 rounded-xl bg-[var(--bg-surface)] p-1"
               >
                 {(['male', 'female'] as const).map((g) => {
                   const selected = diagramGender === g;
@@ -306,7 +306,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       onClick={() =>
                         void onUpdateProfilePrefs?.({ bodyDiagramGender: g })
                       }
-                      className="min-h-[34px] rounded-full px-3 text-[12px] font-bold capitalize"
+                      className="min-h-[34px] rounded-lg px-3 text-[12px] font-bold capitalize"
                       style={{
                         backgroundColor: selected
                           ? 'var(--bg-surface-alt)'
@@ -332,7 +332,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 aria-checked={showRir}
                 aria-label="Effort Column (RIR)"
                 onClick={() => void onUpdateProfilePrefs?.({ showRirColumn: !showRir })}
-                className="min-h-[38px] min-w-[68px] rounded-full px-3 text-[12px] font-extrabold transition-colors"
+                className="min-h-[38px] min-w-[68px] rounded-lg px-3 text-[12px] font-extrabold transition-colors"
                 style={{
                   backgroundColor: showRir ? 'var(--brand-primary)' : 'var(--bg-surface)',
                   color: showRir ? 'var(--brand-primary-ink)' : 'var(--ink-muted)',
@@ -356,7 +356,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   onClick={() =>
                     void onUpdateProfilePrefs?.({ showPlateMath: !showPlateMath })
                   }
-                  className="min-h-[38px] min-w-[68px] rounded-full px-3 text-[12px] font-extrabold transition-colors"
+                  className="min-h-[38px] min-w-[68px] rounded-lg px-3 text-[12px] font-extrabold transition-colors"
                   style={{
                     backgroundColor: showPlateMath
                       ? 'var(--brand-primary)'
@@ -378,7 +378,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   <div
                     role="radiogroup"
                     aria-label="Default barbell weight"
-                    className="flex items-center gap-1 rounded-full bg-[var(--bg-surface)] p-1"
+                    className="flex items-center gap-1 rounded-xl bg-[var(--bg-surface)] p-1"
                   >
                     {BAR_WEIGHT_OPTIONS.map((kg) => {
                       const active = currentBarKg === kg;
@@ -389,7 +389,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                           role="radio"
                           aria-checked={active}
                           onClick={() => void handleSelectBarWeight(kg)}
-                          className="num-tabular min-h-[34px] rounded-full px-3 text-[12px] font-bold"
+                          className="num-tabular min-h-[34px] rounded-lg px-3 text-[12px] font-bold"
                           style={{
                             backgroundColor: active
                               ? 'var(--bg-surface-alt)'
@@ -426,7 +426,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => onSelectLanguage?.(option.code)}
-                  className="larch-flow-btn min-h-[44px] rounded-full border px-3.5 text-[13px] font-bold transition-colors"
+                  className="larch-flow-btn min-h-[44px] rounded-xl border px-3.5 text-[13px] font-bold transition-colors"
                   style={{
                     backgroundColor: isSelected
                       ? 'var(--brand-primary)'
@@ -542,7 +542,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               type="button"
               disabled={importingCsv}
               onClick={() => csvInputRef.current?.click()}
-              className="larch-flow-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full bg-[var(--brand-primary-soft)] px-4 text-[13px] font-bold text-[var(--brand-primary)]"
+              className="larch-flow-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[var(--brand-primary-soft)] px-4 text-[13px] font-bold text-[var(--brand-primary)]"
             >
               <Upload size={15} strokeWidth={2.3} />
               <span>
@@ -570,7 +570,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
             <button
               type="button"
               onClick={() => void handleExport()}
-              className="larch-flow-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
+              className="larch-flow-btn flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
             >
               <Download size={15} strokeWidth={2.2} />
               {copy.exportLogsBtn}
@@ -586,7 +586,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmClearPhotos(true)}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] px-4 text-[13px] font-bold"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] px-4 text-[13px] font-bold"
                 style={{ color: 'var(--state-danger-ink)' }}
               >
                 <Trash2 size={15} />
@@ -604,7 +604,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmClearPhotos(false)}
-                    className="min-h-[44px] rounded-full bg-white px-3 text-[12px] font-bold text-[var(--ink-primary)]"
+                    className="min-h-[44px] rounded-lg bg-white px-3 text-[12px] font-bold text-[var(--ink-primary)]"
                   >
                     Cancel
                   </button>
@@ -615,7 +615,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       setVaultStats({ count: 0, mbLabel: '0.00 MB' });
                       setConfirmClearPhotos(false);
                     }}
-                    className="min-h-[44px] rounded-full px-3 text-[12px] font-bold text-white"
+                    className="min-h-[44px] rounded-lg px-3 text-[12px] font-bold text-white"
                     style={{ backgroundColor: 'var(--state-danger-ink)' }}
                   >
                     Delete
@@ -629,7 +629,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmResetDemo(true)}
-                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] px-4 text-[13px] font-bold text-[var(--ink-muted)]"
+                className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] px-4 text-[13px] font-bold text-[var(--ink-muted)]"
               >
                 <RotateCcw size={15} />
                 Reset Demo Data
@@ -646,7 +646,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                   <button
                     type="button"
                     onClick={() => setConfirmResetDemo(false)}
-                    className="min-h-[44px] rounded-full bg-white px-3 text-[12px] font-bold text-[var(--ink-primary)]"
+                    className="min-h-[44px] rounded-lg bg-white px-3 text-[12px] font-bold text-[var(--ink-primary)]"
                   >
                     Cancel
                   </button>
@@ -656,7 +656,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                       await onResetDemo();
                       setConfirmResetDemo(false);
                     }}
-                    className="min-h-[44px] rounded-full px-3 text-[12px] font-bold text-white"
+                    className="min-h-[44px] rounded-lg px-3 text-[12px] font-bold text-white"
                     style={{ backgroundColor: 'var(--state-warning-ink)' }}
                   >
                     Reset

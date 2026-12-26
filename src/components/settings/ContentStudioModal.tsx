@@ -284,12 +284,12 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
     >
       <div className="flex flex-col gap-4 pb-2">
         {/* Segmented Tab Switch */}
-        <div className="grid grid-cols-2 gap-1 rounded-full bg-[var(--bg-surface)] p-1">
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-[var(--bg-surface)] p-1">
           <button
             type="button"
             aria-pressed={activeTab === 'dub'}
             onClick={() => setActiveTab('dub')}
-            className="min-h-[44px] rounded-full px-3 text-[13px] font-bold transition-colors"
+            className="min-h-[44px] rounded-lg px-3 text-[13px] font-bold transition-colors"
             style={{
               backgroundColor: activeTab === 'dub' ? 'var(--bg-surface-alt)' : 'transparent',
               color: activeTab === 'dub' ? 'var(--ink-primary)' : 'var(--ink-muted)',
@@ -302,7 +302,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
             type="button"
             aria-pressed={activeTab === 'clone'}
             onClick={() => setActiveTab('clone')}
-            className="min-h-[44px] rounded-full px-3 text-[13px] font-bold transition-colors"
+            className="min-h-[44px] rounded-lg px-3 text-[13px] font-bold transition-colors"
             style={{
               backgroundColor: activeTab === 'clone' ? 'var(--bg-surface-alt)' : 'transparent',
               color: activeTab === 'clone' ? 'var(--ink-primary)' : 'var(--ink-muted)',
@@ -340,7 +340,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
                     disabled={limitReached}
                     aria-pressed={isSelected}
                     onClick={() => toggleTargetLanguage(opt.code)}
-                    className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 text-[12px] font-bold transition-colors"
+                    className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-xl border px-3.5 text-[12px] font-bold transition-colors"
                     style={{
                       backgroundColor: isSelected
                         ? 'var(--brand-primary-soft)'
@@ -361,7 +361,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
               type="button"
               disabled={selectedTargets.length === 0 || dubLoading}
               onClick={() => void handleCreateDubJob()}
-              className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14px] font-bold"
+              className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
               style={{
                 backgroundColor: 'var(--brand-primary)',
                 color: 'var(--brand-primary-ink)',
@@ -383,7 +383,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
                 className="flex flex-col gap-1.5 rounded-2xl bg-[var(--bg-surface-alt)] p-3.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-[var(--state-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--state-success-ink)]">
+                  <span className="text-[11px] font-extrabold tracking-[0.05em] text-[var(--state-success-ink)] uppercase">
                     {dubReceipt.status}
                   </span>
                   <span className="num-tabular text-[11px] font-semibold text-[var(--ink-muted)]">
@@ -440,7 +440,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
                 type="button"
                 disabled={voicesLoading}
                 onClick={() => void handleCheckVoices()}
-                className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-[12px] font-bold text-[var(--ink-primary)]"
+                className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-[12px] font-bold text-[var(--ink-primary)]"
               >
                 {voicesLoading && <Loader2 size={14} className="animate-spin" />}
                 <span>{copy.listVoicesBtn}</span>
@@ -469,7 +469,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
                   <button
                     type="button"
                     onClick={() => void handleToggleRecordSample()}
-                    className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
+                    className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
                   >
                     {recordingRef ? <Square size={14} /> : <Mic size={14} />}
                     <span>{recordingRef ? 'Stop Clip' : 'Record 5-15s'}</span>
@@ -485,7 +485,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
+                    className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
                   >
                     <Upload size={14} />
                     <span>Upload Audio</span>
@@ -525,7 +525,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
               type="button"
               disabled={!consentChecked || cloneLoading}
               onClick={() => void handleSynthesizeClone()}
-              className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14px] font-bold"
+              className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
               style={{
                 backgroundColor: consentChecked
                   ? 'var(--brand-primary)'
@@ -557,7 +557,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
                 className="flex flex-col gap-2 rounded-2xl bg-[var(--bg-surface-alt)] p-3.5"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-[var(--state-success-bg)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--state-success-ink)]">
+                  <span className="text-[11px] font-extrabold tracking-[0.05em] text-[var(--state-success-ink)] uppercase">
                     {cloneReceipt.status}
                   </span>
                   <span className="num-tabular text-[11px] font-semibold text-[var(--ink-muted)]">
@@ -571,7 +571,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
                   <button
                     type="button"
                     onClick={() => void handlePlayCloneAudio()}
-                    className="larch-flow-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-[var(--brand-primary-soft)] px-4 text-[12px] font-bold text-[var(--brand-primary)]"
+                    className="larch-flow-btn inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-primary-soft)] px-4 text-[12px] font-bold text-[var(--brand-primary)]"
                   >
                     {isPlayingClone ? <VolumeX size={15} /> : <Volume2 size={15} />}
                     <span>{isPlayingClone ? 'Stop Preview' : 'Play Custom-Voice Cheer'}</span>

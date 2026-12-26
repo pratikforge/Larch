@@ -11,21 +11,10 @@ export interface LetterSwapNavProps {
   className?: string;
 }
 
-const STAGGER_MS = 25;
+const STAGGER_MS = 22;
 
-function shuffleDelays(length: number): number[] {
-  const indices = Array.from({ length }, (_, idx) => idx);
-  for (let i = indices.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    const tmp = indices[i];
-    indices[i] = indices[j];
-    indices[j] = tmp;
-  }
-  const delays = Array.from({ length }, () => 0);
-  for (let pos = 0; pos < indices.length; pos += 1) {
-    delays[indices[pos]] = pos * STAGGER_MS;
-  }
-  return delays;
+function sequentialDelays(length: number): number[] {
+  return Array.from({ length }, (_, idx) => idx * STAGGER_MS);
 }
 
 const SwapWordLink: React.FC<{
@@ -34,9 +23,7 @@ const SwapWordLink: React.FC<{
   liRef: (el: HTMLLIElement | null) => void;
 }> = ({ item, onActivate, liRef }) => {
   const [swapped, setSwapped] = useState(false);
-  const [delays, setDelays] = useState<number[]>(() =>
-    Array.from({ length: item.label.length }, (_, idx) => idx * STAGGER_MS),
-  );
+  const delays = sequentialDelays(item.label.length);
   const localRef = useRef<HTMLLIElement | null>(null);
 
   const triggerSwap = (nextState: boolean) => {
@@ -45,7 +32,6 @@ const SwapWordLink: React.FC<{
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (!reduced) {
-      setDelays(shuffleDelays(item.label.length));
       setSwapped(nextState);
     }
     if (nextState && localRef.current) {
@@ -145,14 +131,6 @@ export const LetterSwapNav: React.FC<LetterSwapNavProps> = ({
           }
         }}
       >
-        <span
-          aria-hidden="true"
-          className={`fc-nav-capsule ${indicator.visible ? 'is-visible' : ''}`}
-          style={{
-            transform: `translate3d(${indicator.left.toFixed(1)}px, -50%, 0)`,
-            width: `${indicator.width.toFixed(1)}px`,
-          }}
-        />
         <span
           aria-hidden="true"
           className={`fc-nav-underline ${indicator.visible ? 'is-visible' : ''}`}

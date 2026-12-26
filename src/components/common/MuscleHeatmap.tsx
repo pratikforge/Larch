@@ -12,6 +12,7 @@ export interface MuscleHeatmapProps {
   mode?: MuscleMapMode;
   gender?: BodyDiagramGender;
   compact?: boolean;
+  size?: 'compact' | 'default' | 'lg';
   selectedMuscle?: MuscleGroup | 'all';
   onSelectMuscle?: (muscle: MuscleGroup) => void;
   className?: string;
@@ -53,11 +54,14 @@ export const MuscleHeatmap: React.FC<MuscleHeatmapProps> = React.memo(
     mode = 'volume',
     gender = 'male',
     compact = false,
+    size,
     selectedMuscle = 'all',
     onSelectMuscle,
     className = '',
   }) => {
     const bodyData = useMemo(() => getBodyPaths(gender), [gender]);
+    const resolvedSize = size ?? (compact ? 'compact' : 'default');
+    const isCompact = resolvedSize === 'compact';
 
     const ariaLabel = useMemo(() => {
       const workedMuscles = (Object.keys(intensity) as MuscleGroup[])
@@ -70,8 +74,8 @@ export const MuscleHeatmap: React.FC<MuscleHeatmapProps> = React.memo(
         : `Anatomical muscle heatmap (${mode}) with no muscles highlighted`;
     }, [intensity, mode]);
 
-    const figureHeight = compact ? 66 : 188;
-    const figureWidth = compact ? 38 : 108;
+    const figureHeight = resolvedSize === 'compact' ? 76 : resolvedSize === 'lg' ? 286 : 196;
+    const figureWidth = resolvedSize === 'compact' ? 44 : resolvedSize === 'lg' ? 164 : 112;
     const outlineStroke = 'color-mix(in srgb, var(--ink-primary) 26%, transparent)';
     const neutralBodyFill = 'color-mix(in srgb, var(--ink-muted) 11%, var(--bg-surface))';
     const interactive = typeof onSelectMuscle === 'function';
@@ -123,8 +127,8 @@ export const MuscleHeatmap: React.FC<MuscleHeatmapProps> = React.memo(
             );
           })}
         </svg>
-        {!compact && (
-          <span className="mt-1 text-[11px] font-bold tracking-[0.04em] text-[var(--ink-muted)] uppercase">
+        {!isCompact && (
+          <span className="mt-2 text-[11.5px] font-bold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
             {side === 'front' ? 'Front' : 'Back'}
           </span>
         )}
@@ -135,7 +139,9 @@ export const MuscleHeatmap: React.FC<MuscleHeatmapProps> = React.memo(
       <div
         role="img"
         aria-label={ariaLabel}
-        className={`inline-flex items-center justify-center ${compact ? 'gap-1.5' : 'gap-6'} ${className}`}
+        className={`inline-flex items-center justify-center ${
+          isCompact ? 'gap-2' : resolvedSize === 'lg' ? 'gap-10' : 'gap-6'
+        } ${className}`}
       >
         {renderSide('front', bodyData.front, bodyData.viewBox.front)}
         {renderSide('back', bodyData.back, bodyData.viewBox.back)}
