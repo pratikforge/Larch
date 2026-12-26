@@ -1,11 +1,11 @@
-import { CheerRequestSchema, CheerResponseSchema } from '../../src/contracts/schemas';
+import { CheerRequestSchema, CheerResponseSchema } from '../../src/contracts/schemas.js';
 import type {
   CheerRequest,
   CheerResponse,
   SupportedLanguageCode,
-} from '../../src/contracts/types';
-import { sanitizeUserText } from '../../src/lib/sanitizer';
-import { BoundedLruCache } from '../../src/lib/workoutLogic';
+} from '../../src/contracts/types.js';
+import { sanitizeUserText } from '../../src/lib/sanitizer.js';
+import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
   fetchWithTimeout,
@@ -14,7 +14,7 @@ import {
   jsonResponse,
   mediaRateLimiter,
   readBoundedJson,
-} from './_shared';
+} from './_shared.js';
 
 const serverCache = new BoundedLruCache<CheerResponse>(48, 60 * 60_000);
 

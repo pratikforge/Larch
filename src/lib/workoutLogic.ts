@@ -4,8 +4,8 @@ import {
   type MuscleGroup,
   type MuscleIntensityMap,
   type ParsedExerciseDraft,
-} from '../contracts/types';
-import { sanitizeUserText } from './sanitizer';
+} from '../contracts/types.js';
+import { sanitizeUserText } from './sanitizer.js';
 
 export function createEmptyMuscleMap(): MuscleIntensityMap {
   return {

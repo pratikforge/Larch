@@ -1,6 +1,6 @@
-import { ReadinessRequestSchema, ReadinessResponseSchema } from '../../src/contracts/schemas';
-import type { ReadinessDecision, ReadinessRequest, ReadinessResponse } from '../../src/contracts/types';
-import { BoundedLruCache } from '../../src/lib/workoutLogic';
+import { ReadinessRequestSchema, ReadinessResponseSchema } from '../../src/contracts/schemas.js';
+import type { ReadinessDecision, ReadinessRequest, ReadinessResponse } from '../../src/contracts/types.js';
+import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
   fetchWithTimeout,
@@ -9,7 +9,7 @@ import {
   jsonResponse,
   readBoundedJson,
   textRateLimiter,
-} from './_shared';
+} from './_shared.js';
 
 const serverCache = new BoundedLruCache<ReadinessResponse>(64, 15 * 60_000);
 

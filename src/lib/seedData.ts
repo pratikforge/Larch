@@ -1,4 +1,4 @@
-import { BRAND_INVITE_PREFIX } from '../config/brand';
+import { BRAND_INVITE_PREFIX } from '../config/brand.js';
 import type {
   ClubMemberProfile,
   ClubPost,
@@ -8,8 +8,8 @@ import type {
   MutualFriend,
   UserProfile,
   WorkoutCheckpoint,
-} from '../contracts/types';
-import { aggregateMuscleIntensity, createEmptyMuscleMap } from './workoutLogic';
+} from '../contracts/types.js';
+import { aggregateMuscleIntensity, createEmptyMuscleMap } from './workoutLogic.js';
 
 function makeSets(
   prefix: string,

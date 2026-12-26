@@ -5,14 +5,14 @@ import {
   VoiceAgentRequestSchema,
   VoiceAgentResponseSchema,
   VoiceAgentTurnSchema,
-} from '../../src/contracts/schemas';
+} from '../../src/contracts/schemas.js';
 import type {
   SupportedLanguageCode,
   VoiceAgentResponse,
   VoiceAgentTurn,
-} from '../../src/contracts/types';
-import { sanitizeUserText, validateMagicBytes } from '../../src/lib/sanitizer';
-import { BoundedLruCache } from '../../src/lib/workoutLogic';
+} from '../../src/contracts/types.js';
+import { sanitizeUserText, validateMagicBytes } from '../../src/lib/sanitizer.js';
+import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
   fetchWithTimeout,
@@ -22,7 +22,7 @@ import {
   jsonResponse,
   mediaRateLimiter,
   readBoundedJson,
-} from './_shared';
+} from './_shared.js';
 
 const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
 const MAX_MULTIPART_BYTES = 4_194_304;
