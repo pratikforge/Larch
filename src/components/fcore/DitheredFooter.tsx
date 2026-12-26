@@ -62,16 +62,16 @@ const FOOTER_COLUMNS = [
 
 export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNavigate }) => {
   return (
-    <div className="relative">
+    <div className="relative bg-[var(--bg-surface-alt)]">
       {/* Architectural curved apron terminating the page body above the footer (exact sarvam.ai bridge) */}
       <div
         aria-hidden="true"
-        className="relative z-10 -mb-4 h-14 w-full rounded-b-[32px] bg-[var(--bg-canvas)] md:h-24"
+        className="relative z-10 -mb-4 h-12 w-full rounded-b-[32px] bg-[var(--bg-canvas)] md:h-20"
         style={{ borderBottom: '1px solid var(--border-subtle)' }}
       />
 
       <footer
-        className="relative flex w-full flex-col items-center justify-between gap-12 overflow-hidden pt-16 md:gap-20 md:pt-24"
+        className="relative flex w-full flex-col items-center justify-between gap-8 overflow-hidden pt-12 md:gap-10 md:pt-16"
         style={{
           background:
             'linear-gradient(180deg, var(--bg-surface-alt) 0%, var(--bg-surface) 100%)',
@@ -81,7 +81,7 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
         {/* Top Content Grid (Left Brand/Trust/Legal + Right 5 Open Link Columns) */}
         <div className="relative z-10 mx-auto flex w-[90%] max-w-[1200px] flex-col items-start justify-between gap-10 md:flex-row lg:gap-20">
           {/* Left Column: Wordmark, Tagline, 2 Square Trust Tiles, Social Row, Sharp-Cornered Legal Box */}
-          <div className="flex w-full shrink-0 flex-col gap-8 md:w-[196px]">
+          <div className="flex w-full shrink-0 flex-col gap-6 md:w-[196px]">
             <div className="flex flex-col gap-4">
               <LarchLogo size={34} />
               <p className="text-[12px] leading-none font-medium text-[var(--ink-muted)]">
@@ -151,9 +151,9 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
             </div>
 
             {/* Sharp-Cornered Copyright & Privacy Identity Box (exact sarvam.ai geometry) */}
-            <div className="w-full border border-[var(--border-subtle)] p-3.5 text-[12px] leading-[1.55] text-[var(--ink-muted)]">
+            <div className="w-full border border-[var(--border-subtle)] p-3 text-[12px] leading-[1.45] text-[var(--ink-muted)]">
               <p>© 2026 Larch. Clean-room MIT open-source build.</p>
-              <p className="mt-4">
+              <p className="mt-2">
                 Built with Sarvam AI across 10 Indian languages. Progress photos stay strictly on
                 your own device.
               </p>
