@@ -23,6 +23,9 @@ importers:
       '@capacitor/share':
         specifier: 6.0.4
         version: 6.0.4(@capacitor/core@6.2.4)
+      '@fontsource-variable/newsreader':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@fontsource-variable/nunito':
         specifier: 5.3.1
         version: 5.3.1
@@ -153,6 +156,9 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fontsource-variable/newsreader@5.3.1':
+    resolution: {integrity: sha512-4Q0C5ZKVhL2s6H89ZGsbqdSkA7mc4mcbjw1281TLggSU5ukNrCmF4Ut+4FQmirV/uXzqJ8bw68oe6xRs+tDf3A==}
 
   '@fontsource-variable/nunito@5.3.1':
     resolution: {integrity: sha512-u19JtI1Qw2Hn0875WF1a3ggiLj+hy5pgS+/JDuYOh/YpzK9cOa4M+DyIWXveA23BMaPKXzacelgz7RSswOXjPQ==}
@@ -1660,6 +1666,8 @@ snapshots:
       '@capacitor/core': 6.2.4
 
   '@exodus/bytes@1.16.0': {}
+
+  '@fontsource-variable/newsreader@5.3.1': {}
 
   '@fontsource-variable/nunito@5.3.1': {}
 

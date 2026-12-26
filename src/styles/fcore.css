@@ -493,72 +493,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     4. ScrollVelocity Single-Row Kinetic Strip
-     ------------------------------------------------------------------------ */
-  .fc-scroll-velocity {
-    position: relative;
-    width: 100%;
-    padding: 12px 0 18px;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    overflow: hidden;
-    -webkit-mask-image: linear-gradient(
-      90deg,
-      transparent 0%,
-      #000 5%,
-      #000 95%,
-      transparent 100%
-    );
-    mask-image: linear-gradient(
-      90deg,
-      transparent 0%,
-      #000 5%,
-      #000 95%,
-      transparent 100%
-    );
-  }
-
-  .fc-scroll-velocity-track {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    width: max-content;
-    will-change: transform;
-  }
-
-  .fc-scroll-velocity-set {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    align-items: stretch;
-    gap: 22px;
-    padding-right: 22px;
-    flex-shrink: 0;
-  }
-
-  .fc-scroll-velocity-item {
-    flex: 0 0 auto;
-    width: clamp(304px, 26vw, 356px);
-    display: flex;
-  }
-
-  /* ------------------------------------------------------------------------
-     5. Mobile Touch Pointer Ripple
-     ------------------------------------------------------------------------ */
-  .fc-dcs-cursor-ripple {
-    position: absolute;
-    left: 4px;
-    top: 4px;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    border: 2px solid var(--brand-accent, #f97316);
-    opacity: 0;
-  }
-
-  /* ------------------------------------------------------------------------
-     6. DottedFaqAccordion (clean high-contrast single-column card)
+     4. DottedFaqAccordion (clean high-contrast single-column card)
      ------------------------------------------------------------------------ */
   .fc-faq-card {
     width: 100%;
@@ -634,92 +569,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     7. DitheredFooter (pure black + luminous amber-gold dither spotlight)
-     ------------------------------------------------------------------------ */
-  .fc-df-footer {
-    --df-accent: #f59e0b;
-    background-color: #000000;
-    color: #fafafa;
-    overflow: hidden;
-    border-top: 1px solid #1f1f1f;
-  }
-
-  .fc-df-cut {
-    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
-    background: rgba(245, 158, 11, 0.24);
-    padding: 1px;
-  }
-
-  .fc-df-cut-inner {
-    clip-path: polygon(0 0, 100% 0, 100% calc(100% - 17.5px), calc(100% - 17.5px) 100%, 0 100%);
-    background: #0a0a0a;
-    height: 100%;
-  }
-
-  .fc-df-band {
-    position: relative;
-    height: 14rem;
-    overflow: hidden;
-    border-top: 1px solid #1a1a1a;
-  }
-
-  .fc-df-field {
-    position: absolute;
-    inset: 0;
-  }
-
-  .fc-df-field.df-lit {
-    -webkit-mask-image: radial-gradient(
-      circle 220px at var(--df-x, 50%) var(--df-y, 50%),
-      #000 35%,
-      rgb(0 0 0 / 0.24) 100%
-    );
-    mask-image: radial-gradient(
-      circle 220px at var(--df-x, 50%) var(--df-y, 50%),
-      #000 35%,
-      rgb(0 0 0 / 0.24) 100%
-    );
-  }
-
-  .fc-df-dots {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0;
-    width: calc(100% + 360px);
-    background: var(--df-accent);
-    -webkit-mask-image:
-      radial-gradient(circle, #000 0.95px, transparent 1.35px),
-      url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'360'%20height%3D'240'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0.04'%20stop-color%3D'%23000'%2F%3E%3Cstop%20offset%3D'0.96'%20stop-color%3D'%23fff'%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D'f'%20x%3D'0'%20y%3D'0'%20width%3D'100%25'%20height%3D'100%25'%20color-interpolation-filters%3D'sRGB'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'0.45'%20numOctaves%3D'2'%20seed%3D'7'%20stitchTiles%3D'stitch'%20result%3D'n'%2F%3E%3CfeColorMatrix%20in%3D'n'%20type%3D'matrix'%20values%3D'1%200%200%200%200%201%200%200%200%200%201%200%200%200%200%200%200%200%200%201'%20result%3D'ng'%2F%3E%3CfeComposite%20in%3D'SourceGraphic'%20in2%3D'ng'%20operator%3D'arithmetic'%20k2%3D'0.5'%20k3%3D'0.5'%20result%3D's'%2F%3E%3CfeComponentTransfer%20in%3D's'%20result%3D't'%3E%3CfeFuncR%20type%3D'discrete'%20tableValues%3D'0%201'%2F%3E%3C%2FfeComponentTransfer%3E%3CfeColorMatrix%20in%3D't'%20type%3D'matrix'%20values%3D'0%200%200%200%201%200%200%200%200%200.5%200%200%200%200%200%201%200%200%200%200'%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Crect%20width%3D'100%25'%20height%3D'100%25'%20fill%3D'url(%23g)'%20filter%3D'url(%23f)'%2F%3E%3C%2Fsvg%3E");
-    mask-image:
-      radial-gradient(circle, #000 0.95px, transparent 1.35px),
-      url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'360'%20height%3D'240'%3E%3Cdefs%3E%3ClinearGradient%20id%3D'g'%20x1%3D'0'%20y1%3D'0'%20x2%3D'0'%20y2%3D'1'%3E%3Cstop%20offset%3D'0.04'%20stop-color%3D'%23000'%2F%3E%3Cstop%20offset%3D'0.96'%20stop-color%3D'%23fff'%2F%3E%3C%2FlinearGradient%3E%3Cfilter%20id%3D'f'%20x%3D'0'%20y%3D'0'%20width%3D'100%25'%20height%3D'100%25'%20color-interpolation-filters%3D'sRGB'%3E%3CfeTurbulence%20type%3D'fractalNoise'%20baseFrequency%3D'0.45'%20numOctaves%3D'2'%20seed%3D'7'%20stitchTiles%3D'stitch'%20result%3D'n'%2F%3E%3CfeColorMatrix%20in%3D'n'%20type%3D'matrix'%20values%3D'1%200%200%200%200%201%200%200%200%200%201%200%200%200%200%200%200%200%200%201'%20result%3D'ng'%2F%3E%3CfeComposite%20in%3D'SourceGraphic'%20in2%3D'ng'%20operator%3D'arithmetic'%20k2%3D'0.5'%20k3%3D'0.5'%20result%3D's'%2F%3E%3CfeComponentTransfer%20in%3D's'%20result%3D't'%3E%3CfeFuncR%20type%3D'discrete'%20tableValues%3D'0%201'%2F%3E%3C%2FfeComponentTransfer%3E%3CfeColorMatrix%20in%3D't'%20type%3D'matrix'%20values%3D'0%200%200%200%201%200%200%200%200%200.5%200%200%200%200%200%201%200%200%200%200'%2F%3E%3C%2Ffilter%3E%3C%2Fdefs%3E%3Crect%20width%3D'100%25'%20height%3D'100%25'%20fill%3D'url(%23g)'%20filter%3D'url(%23f)'%2F%3E%3C%2Fsvg%3E");
-    -webkit-mask-size: 4px 4px, 360px 240px;
-    mask-size: 4px 4px, 360px 240px;
-    -webkit-mask-repeat: repeat, repeat-x;
-    mask-repeat: repeat, repeat-x;
-    -webkit-mask-position: 0 0, left bottom;
-    mask-position: 0 0, left bottom;
-    -webkit-mask-composite: source-in;
-    mask-composite: intersect;
-  }
-
-  .fc-df-mark {
-    pointer-events: none;
-    position: absolute;
-    bottom: -0.06em;
-    left: 1.25rem;
-    user-select: none;
-    font-family: var(--font-display);
-    font-size: clamp(4.8rem, 19vw, 12.2rem);
-    font-weight: 800;
-    line-height: 0.82;
-    letter-spacing: -0.055em;
-    color: #000000;
-  }
-
-  /* ------------------------------------------------------------------------
-     8. First-Run Progressive Disclosure & Deferred Rendering
+     5. First-Run Progressive Disclosure & Deferred Rendering
      ------------------------------------------------------------------------ */
   [data-fc-defer-render="true"] {
     content-visibility: auto;
@@ -732,26 +582,15 @@
 }
 
 /* Keyframes & Global Scoped Interaction Rules */
-@keyframes fc-dcs-ripple {
+@keyframes larch-tapestry-drift {
   0% {
-    transform: translate(-50%, -50%) scale(0.45);
-    opacity: 0.9;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-18px, -16px, 0) scale(1.04);
   }
   100% {
-    transform: translate(-50%, -50%) scale(2.1);
-    opacity: 0;
-  }
-}
-
-@keyframes fc-df-drift {
-  to {
-    translate: -360px 0;
-  }
-}
-
-@keyframes fc-df-rise {
-  from {
-    translate: 0 30%;
+    transform: translate3d(0, 0, 0) scale(1);
   }
 }
 
@@ -780,19 +619,9 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .fc-df-dots {
-    animation: fc-df-drift 42s linear infinite;
-  }
-
-  @supports (animation-timeline: view()) {
-    .fc-df-band {
-      view-timeline: --fc-df-band;
-    }
-    .fc-df-mark {
-      animation: fc-df-rise linear both;
-      animation-timeline: --fc-df-band;
-      animation-range: entry 20% entry 100%;
-    }
+  .larch-footer-tapestry-img {
+    transform-origin: center;
+    animation: larch-tapestry-drift 28s ease-in-out infinite;
   }
 
   html.fc-pd-ready [data-fc-pd="pending"] {

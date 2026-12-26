@@ -1,16 +1,17 @@
 @import "@fontsource-variable/plus-jakarta-sans";
 @import "@fontsource-variable/nunito";
+@import "@fontsource-variable/newsreader";
 @import "tailwindcss";
 @import "./styles/fcore.css";
 
 :root {
-  /* Golden Larch Default Light Tokens */
-  --bg-canvas: #FAF8F4;
-  --bg-surface: #F2EDE4;
+  /* Golden Larch Quiet Daylight Tokens */
+  --bg-canvas: #FCFAF6;
+  --bg-surface: #F4EFE6;
   --bg-surface-alt: #FFFFFF;
-  --border-subtle: #E5DCCB;
-  --ink-primary: #181510;
-  --ink-muted: #61584A;
+  --border-subtle: #EAE2D3;
+  --ink-primary: #1B1917;
+  --ink-muted: #666058;
   --brand-primary: #9A6408;
   --brand-primary-ink: #FFFFFF;
   --brand-primary-soft: #F9EED7;
@@ -43,6 +44,7 @@
   --confetti-6: #FCC000;
 
   /* Typography */
+  --font-serif: "Newsreader Variable", "Newsreader", Georgia, "Times New Roman", serif;
   --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Nunito Variable", "Nunito", "SF Pro Rounded", system-ui, -apple-system, sans-serif;
   --font-body: "Nunito Variable", "Nunito", "Plus Jakarta Sans Variable", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
 
@@ -113,6 +115,11 @@ h3,
 h4,
 .font-display {
   font-family: var(--font-display);
+}
+
+.font-serif-editorial {
+  font-family: var(--font-serif);
+  font-optical-sizing: auto;
 }
 
 .num-tabular {
@@ -198,12 +205,14 @@ h4,
   padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
 }
 
-.larch-shell--embed .larch-scroll-area {
+.larch-shell--embed .larch-scroll-area,
+.larch-replica-screen .overflow-y-auto {
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
-.larch-shell--embed .larch-scroll-area::-webkit-scrollbar {
+.larch-shell--embed .larch-scroll-area::-webkit-scrollbar,
+.larch-replica-screen .overflow-y-auto::-webkit-scrollbar {
   display: none;
 }
 

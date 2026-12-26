@@ -249,6 +249,31 @@ export interface MutualFriend {
   eventPrepLabel?: string;
 }
 
+export interface ClubSharedSplitDay {
+  dayLabel: string;
+  focus: string;
+  exercises: RoutineExerciseSpec[];
+}
+
+export interface ClubMemberProfile {
+  id: string;
+  name: string;
+  handle: string;
+  initials: string;
+  city: string;
+  bio: string;
+  weeklyRhythm: number;
+  totalCheckpoints: number;
+  monthlyCheckpoints: number;
+  followersCount: number;
+  following: boolean;
+  isMutualFriend: boolean;
+  eventPrepLabel?: string;
+  recentMuscleIntensity: MuscleIntensityMap;
+  sharedSplitTitle?: string;
+  sharedSplitDays?: ClubSharedSplitDay[];
+}
+
 export interface ReadinessRequest {
   energy: 'low' | 'medium' | 'high';
   soreness: 'fresh' | 'mild' | 'sore';

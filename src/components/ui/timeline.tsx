@@ -295,10 +295,10 @@ export default function Timeline({
         {/* Top Control Bar */}
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-end justify-between gap-5 px-4 sm:px-6">
           <div>
-            <p className="text-[12px] font-extrabold tracking-[0.14em] text-[var(--brand-primary)] uppercase">
+            <p className="text-[11.5px] font-bold tracking-[0.14em] text-[var(--brand-primary)] uppercase">
               {periodLabel}
             </p>
-            <h2 className="font-display mt-2 text-[32px] leading-[1.06] font-extrabold tracking-[-0.03em] text-[var(--ink-primary)] sm:text-[44px]">
+            <h2 className="font-serif-editorial mt-2 text-[34px] leading-[1.08] font-normal tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[46px]">
               {title}
             </h2>
           </div>

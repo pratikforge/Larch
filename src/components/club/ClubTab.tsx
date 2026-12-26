@@ -3,7 +3,9 @@ import {
   Award,
   Check,
   CheckCircle2,
+  ChevronRight,
   Copy,
+  Dumbbell,
   Flag,
   Globe,
   HandHeart,
@@ -18,17 +20,21 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  ClubMemberProfile,
   ClubPost,
   ClubVisibility,
   MutualFriend,
   SupportedLanguageCode,
   UserProfile,
   WorkoutCheckpoint,
+  WorkoutRoutine,
 } from '../../contracts/types';
 import { LANGUAGE_OPTIONS, normalizeLanguageCode } from '../../lib/i18n';
 import { translateText } from '../../lib/sarvamClient';
+import { SEED_CLUB_PROFILES } from '../../lib/seedData';
 import { ModalShell } from '../common/ModalShell';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
+import { ClubProfileModal } from './ClubProfileModal';
 
 export interface ClubTabProps {
   profile: UserProfile;
@@ -41,6 +47,7 @@ export interface ClubTabProps {
   onAcceptFriend: (id: string) => Promise<void>;
   onDeclineFriend: (id: string) => Promise<void>;
   onAddFriendByCode: (code: string, name?: string) => Promise<void>;
+  onAdoptSplit?: (routines: WorkoutRoutine[], authorName: string) => Promise<void>;
 }
 
 function formatRelativeTime(timestampMs: number): string {
@@ -72,8 +79,27 @@ export const ClubTab: React.FC<ClubTabProps> = ({
   onAcceptFriend,
   onDeclineFriend,
   onAddFriendByCode,
+  onAdoptSplit,
 }) => {
-  const [subView, setSubView] = useState<'feed' | 'board'>('feed');
+  const [subView, setSubView] = useState<'feed' | 'profiles' | 'board'>('feed');
+  const [profileFilter, setProfileFilter] = useState<'all' | 'following'>('all');
+  const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const [followingIds, setFollowingIds] = useState<Record<string, boolean>>(() => {
+    const initial: Record<string, boolean> = {};
+    for (const member of SEED_CLUB_PROFILES) {
+      initial[member.id] = member.following;
+    }
+    try {
+      const saved = window.localStorage.getItem('larch_club_following');
+      if (saved) {
+        const parsed = JSON.parse(saved) as Record<string, boolean>;
+        return { ...initial, ...parsed };
+      }
+    } catch {
+      // Ignore storage failures
+    }
+    return initial;
+  });
   const [visibilityFilter, setVisibilityFilter] = useState<ClubVisibility>('friends');
   const [boardPeriod, setBoardPeriod] = useState<'month' | 'all'>('month');
   const [expandedCommentsPostId, setExpandedCommentsPostId] = useState<string | null>(null);
@@ -167,6 +193,42 @@ export const ClubTab: React.FC<ClubTabProps> = ({
 
     return [selfRow, ...friendRows].sort((a, b) => b.score - a.score);
   }, [acceptedFriends, boardPeriod, checkpoints, profile]);
+
+  const handleToggleFollow = (memberId: string) => {
+    setFollowingIds((prev) => {
+      const next = { ...prev, [memberId]: !prev[memberId] };
+      try {
+        window.localStorage.setItem('larch_club_following', JSON.stringify(next));
+      } catch {
+        // Ignore storage failures
+      }
+      return next;
+    });
+  };
+
+  const findMemberByName = (name: string): ClubMemberProfile | undefined => {
+    const normalized = name.trim().toLowerCase();
+    return SEED_CLUB_PROFILES.find((m) => m.name.toLowerCase() === normalized);
+  };
+
+  const visibleProfiles = useMemo(() => {
+    if (profileFilter === 'following') {
+      return SEED_CLUB_PROFILES.filter((m) => Boolean(followingIds[m.id]));
+    }
+    return SEED_CLUB_PROFILES;
+  }, [followingIds, profileFilter]);
+
+  const selectedMember = useMemo(
+    () => SEED_CLUB_PROFILES.find((m) => m.id === selectedMemberId) ?? null,
+    [selectedMemberId],
+  );
+
+  const selectedMemberPosts = useMemo(() => {
+    if (!selectedMember) return [];
+    return posts.filter(
+      (p) => p.authorName.trim().toLowerCase() === selectedMember.name.trim().toLowerCase(),
+    );
+  }, [posts, selectedMember]);
 
   const handleRespectClick = async (postId: string) => {
     setPoppingPostId(postId);
@@ -274,35 +336,53 @@ export const ClubTab: React.FC<ClubTabProps> = ({
           </button>
         </div>
 
-        {/* Segmented switch: Journey Feed | Friends Board */}
-        <div className="grid grid-cols-2 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+        {/* Segmented switch: Feed | Profiles | Board */}
+        <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
           <button
             type="button"
             onClick={() => setSubView('feed')}
             aria-pressed={subView === 'feed'}
-            className="min-h-[44px] rounded-lg text-[14px] font-bold transition-colors"
+            className="min-h-[44px] rounded-lg text-[13px] font-bold transition-colors"
             style={{
               backgroundColor: subView === 'feed' ? 'var(--bg-surface-alt)' : 'transparent',
               color: subView === 'feed' ? 'var(--ink-primary)' : 'var(--ink-muted)',
               boxShadow: subView === 'feed' ? 'var(--shadow-card)' : 'none',
             }}
           >
-            Journey Feed
+            Feed
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubView('profiles')}
+            aria-pressed={subView === 'profiles'}
+            className="min-h-[44px] rounded-lg text-[13px] font-bold transition-colors"
+            style={{
+              backgroundColor: subView === 'profiles' ? 'var(--bg-surface-alt)' : 'transparent',
+              color: subView === 'profiles' ? 'var(--ink-primary)' : 'var(--ink-muted)',
+              boxShadow: subView === 'profiles' ? 'var(--shadow-card)' : 'none',
+            }}
+          >
+            Profiles
           </button>
           <button
             type="button"
             onClick={() => setSubView('board')}
             aria-pressed={subView === 'board'}
-            className="min-h-[44px] rounded-lg text-[14px] font-bold transition-colors"
+            aria-label={
+              pendingFriends.length > 0
+                ? `Friends Board (${pendingFriends.length} pending)`
+                : 'Friends Board'
+            }
+            className="min-h-[44px] rounded-lg text-[13px] font-bold transition-colors"
             style={{
               backgroundColor: subView === 'board' ? 'var(--bg-surface-alt)' : 'transparent',
               color: subView === 'board' ? 'var(--ink-primary)' : 'var(--ink-muted)',
               boxShadow: subView === 'board' ? 'var(--shadow-card)' : 'none',
             }}
           >
-            Friends Board
+            Board
             {pendingFriends.length > 0 && (
-              <span className="num-tabular ml-1.5 text-[12px] font-extrabold text-[var(--brand-accent)]">
+              <span className="num-tabular ml-1 text-[11px] font-extrabold text-[var(--brand-accent)]">
                 {pendingFriends.length}
               </span>
             )}
@@ -434,33 +514,46 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                   className="flex flex-col gap-3 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
                   style={{ boxShadow: 'var(--shadow-card)' }}
                 >
-                  {/* Card Header */}
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2.5">
-                      <div
-                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display text-[13px] font-bold"
-                        style={{
-                          backgroundColor: 'var(--brand-primary-soft)',
-                          color: 'var(--brand-primary)',
-                        }}
-                      >
-                        {post.authorInitials}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate text-[15px] font-bold text-[var(--ink-primary)]">
-                          {post.authorName}
-                        </p>
-                        <p className="text-[12px] font-semibold text-[var(--ink-muted)]">
-                          {formatRelativeTime(post.createdAt)}
-                        </p>
-                      </div>
-                    </div>
+                  {/* Card Header (Tap author to view profile & shared workout split) */}
+                  {(() => {
+                    const matchedMember = findMemberByName(post.authorName);
+                    return (
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (matchedMember) setSelectedMemberId(matchedMember.id);
+                          }}
+                          disabled={!matchedMember}
+                          className="flex min-w-0 items-center gap-2.5 text-left disabled:cursor-default cursor-pointer"
+                        >
+                          <div
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display text-[13px] font-bold"
+                            style={{
+                              backgroundColor: 'var(--brand-primary-soft)',
+                              color: 'var(--brand-primary)',
+                            }}
+                          >
+                            {post.authorInitials}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-[15px] font-bold text-[var(--ink-primary)] hover:text-[var(--brand-primary)]">
+                              {post.authorName}
+                            </p>
+                            <p className="text-[12px] font-semibold text-[var(--ink-muted)]">
+                              {formatRelativeTime(post.createdAt)}
+                              {matchedMember?.sharedSplitTitle ? ' · View split' : ''}
+                            </p>
+                          </div>
+                        </button>
 
-                    <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold tracking-[0.04em] text-[var(--ink-muted)] uppercase">
-                      <CheckCircle2 size={12} />
-                      Self-logged
-                    </span>
-                  </div>
+                        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold tracking-[0.04em] text-[var(--ink-muted)] uppercase">
+                          <CheckCircle2 size={12} />
+                          Self-logged
+                        </span>
+                      </div>
+                    );
+                  })()}
 
                   {/* Optional Context Labels */}
                   {(post.partnerTag || post.eventPrepStamp) && (
@@ -640,6 +733,125 @@ export const ClubTab: React.FC<ClubTabProps> = ({
             })
           )}
         </section>
+      ) : subView === 'profiles' ? (
+        <section aria-label="Club Profiles" className="flex flex-col gap-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setProfileFilter('all')}
+                aria-pressed={profileFilter === 'all'}
+                className="min-h-[40px] rounded-lg border px-3.5 text-[12.5px] font-bold transition-colors"
+                style={{
+                  backgroundColor:
+                    profileFilter === 'all' ? 'var(--brand-primary-soft)' : 'var(--bg-surface-alt)',
+                  borderColor:
+                    profileFilter === 'all' ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                  color: profileFilter === 'all' ? 'var(--brand-primary)' : 'var(--ink-muted)',
+                }}
+              >
+                All Lifters
+              </button>
+              <button
+                type="button"
+                onClick={() => setProfileFilter('following')}
+                aria-pressed={profileFilter === 'following'}
+                className="min-h-[40px] rounded-lg border px-3.5 text-[12.5px] font-bold transition-colors"
+                style={{
+                  backgroundColor:
+                    profileFilter === 'following'
+                      ? 'var(--brand-primary-soft)'
+                      : 'var(--bg-surface-alt)',
+                  borderColor:
+                    profileFilter === 'following' ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                  color:
+                    profileFilter === 'following' ? 'var(--brand-primary)' : 'var(--ink-muted)',
+                }}
+              >
+                Following
+              </button>
+            </div>
+            <span className="num-tabular text-[12px] font-bold text-[var(--ink-muted)]">
+              {visibleProfiles.length} profiles
+            </span>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            {visibleProfiles.map((member) => {
+              const isFollowing = Boolean(followingIds[member.id]);
+              return (
+                <article
+                  key={member.id}
+                  className="flex flex-col gap-3 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
+                  style={{ boxShadow: 'var(--shadow-card)' }}
+                >
+                  <div className="flex items-center justify-between gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMemberId(member.id)}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
+                    >
+                      <div
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-[13.5px] font-extrabold"
+                        style={{
+                          backgroundColor: 'var(--brand-primary-soft)',
+                          color: 'var(--brand-primary)',
+                        }}
+                      >
+                        {member.initials}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="truncate font-display text-[15px] font-bold text-[var(--ink-primary)]">
+                          {member.name}
+                        </p>
+                        <p className="truncate text-[12px] font-semibold text-[var(--ink-muted)]">
+                          {member.handle} · {member.totalCheckpoints} checkpoints · {member.weeklyRhythm}d/wk
+                        </p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleFollow(member.id)}
+                      aria-pressed={isFollowing}
+                      className="min-h-[36px] shrink-0 rounded-lg border px-3 text-[12px] font-bold transition-colors cursor-pointer"
+                      style={{
+                        backgroundColor: isFollowing
+                          ? 'var(--brand-primary-soft)'
+                          : 'var(--brand-primary)',
+                        borderColor: 'var(--brand-primary)',
+                        color: isFollowing
+                          ? 'var(--brand-primary)'
+                          : 'var(--brand-primary-ink)',
+                      }}
+                    >
+                      {isFollowing ? 'Following' : 'Follow'}
+                    </button>
+                  </div>
+
+                  {member.sharedSplitTitle && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMemberId(member.id)}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface)] px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--brand-primary-soft)] cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.06em] text-[var(--brand-primary)] uppercase">
+                          <Dumbbell size={11} />
+                          <span>Shared Split</span>
+                        </p>
+                        <p className="truncate text-[13.5px] font-bold text-[var(--ink-primary)]">
+                          {member.sharedSplitTitle}
+                        </p>
+                      </div>
+                      <ChevronRight size={16} className="shrink-0 text-[var(--ink-muted)]" />
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        </section>
       ) : (
         <section aria-label="Friends Board" className="flex flex-col gap-4">
           {/* Calm honesty strip */}
@@ -807,6 +1019,18 @@ export const ClubTab: React.FC<ClubTabProps> = ({
             <span>Invite a Training Partner</span>
           </button>
         </section>
+      )}
+
+      {/* Member Profile & Shared Workout Split Modal */}
+      {selectedMember && (
+        <ClubProfileModal
+          member={selectedMember}
+          memberPosts={selectedMemberPosts}
+          isFollowing={Boolean(followingIds[selectedMember.id])}
+          onToggleFollow={handleToggleFollow}
+          onAdoptSplit={onAdoptSplit}
+          onClose={() => setSelectedMemberId(null)}
+        />
       )}
 
       {/* Invite & Add Friend Sheet */}
