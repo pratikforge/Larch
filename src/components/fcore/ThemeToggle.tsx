@@ -41,7 +41,7 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
     <div
       role="group"
       aria-label="Color mode"
-      className={`inline-flex items-center rounded-full border p-0.5 transition-colors ${
+      className={`inline-flex h-[38px] items-center gap-0.5 rounded-full border p-[3px] transition-colors ${
         onDark
           ? 'border-white/20 bg-black/35 backdrop-blur-md'
           : 'border-[var(--border-subtle)] bg-[var(--bg-surface)]'
@@ -52,12 +52,13 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
         onClick={() => setMode('light')}
         aria-pressed={mode === 'light'}
         aria-label="Light mode"
-        className="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[11.5px] font-bold transition-colors cursor-pointer"
+        title="Light mode"
+        className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-full transition-colors cursor-pointer"
         style={{
           backgroundColor:
             mode === 'light'
               ? onDark
-                ? 'rgba(255,255,255,0.16)'
+                ? 'rgba(255,255,255,0.18)'
                 : 'var(--bg-surface-alt)'
               : 'transparent',
           color:
@@ -66,25 +67,25 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
                 ? '#FAF8F4'
                 : 'var(--brand-primary)'
               : onDark
-                ? 'rgba(250,248,244,0.62)'
+                ? 'rgba(250,248,244,0.58)'
                 : 'var(--ink-muted)',
           boxShadow: mode === 'light' && !onDark ? 'var(--shadow-card)' : 'none',
         }}
       >
-        <Sun size={13} strokeWidth={2.3} />
-        <span>Light</span>
+        <Sun size={14} strokeWidth={2.2} />
       </button>
       <button
         type="button"
         onClick={() => setMode('dark')}
         aria-pressed={mode === 'dark'}
         aria-label="Dark mode"
-        className="inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[11.5px] font-bold transition-colors cursor-pointer"
+        title="Dark mode"
+        className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-full transition-colors cursor-pointer"
         style={{
           backgroundColor:
             mode === 'dark'
               ? onDark
-                ? 'rgba(255,255,255,0.16)'
+                ? 'rgba(255,255,255,0.18)'
                 : 'var(--bg-surface-alt)'
               : 'transparent',
           color:
@@ -93,13 +94,12 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
                 ? '#F59E0B'
                 : 'var(--brand-primary)'
               : onDark
-                ? 'rgba(250,248,244,0.62)'
+                ? 'rgba(250,248,244,0.58)'
                 : 'var(--ink-muted)',
           boxShadow: mode === 'dark' && !onDark ? 'var(--shadow-card)' : 'none',
         }}
       >
-        <Moon size={13} strokeWidth={2.3} />
-        <span>Dark</span>
+        <Moon size={14} strokeWidth={2.2} />
       </button>
     </div>
   );

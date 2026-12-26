@@ -106,8 +106,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               <LetterSwapNav items={NAV_ITEMS} onDark={overHero} />
             </div>
 
-            <ThemeToggle onDark={overHero} className="hidden sm:inline-flex" />
-            <ThemeToggle compact onDark={overHero} className="sm:hidden" />
+            <ThemeToggle onDark={overHero} />
 
             <button
               type="button"
