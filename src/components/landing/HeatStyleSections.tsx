@@ -20,8 +20,8 @@ const METHOD_ITEMS = [
       { k: 'Timers / Guilt', v: 'Zero' },
     ],
     kind: 'photo' as const,
-    image: '/images/editorial/barbell-chalk.jpg',
-    alt: 'Lifter gripping a loaded steel barbell over matte black gym floor tiles',
+    image: '/images/editorial/track-stillness.jpg',
+    alt: 'Grainy black-and-white film study of an athlete resting quietly between diagonal track lanes',
   },
   {
     num: '02',
@@ -33,8 +33,8 @@ const METHOD_ITEMS = [
       { k: 'Storage', v: 'Local IndexedDB' },
     ],
     kind: 'photo' as const,
-    image: '/images/editorial/turf-plates.jpg',
-    alt: 'Athlete lacing black training shoes beside conditioning ropes on a dark gym floor',
+    image: '/images/editorial/iron-chalk.jpg',
+    alt: 'Minimal black-and-white still life of iron weight plates and suspended chalk dust in shadow',
   },
   {
     num: '03',
@@ -68,8 +68,8 @@ const METHOD_ITEMS = [
       { k: 'Translation', v: '10 Indian languages' },
     ],
     kind: 'photo' as const,
-    image: '/images/editorial/training-partners.jpg',
-    alt: 'Two gym training partners preparing together beside a loaded barbell',
+    image: '/images/editorial/partners-track.jpg',
+    alt: 'Overhead editorial monochrome study of two athletes stretching side by side along track lanes',
   },
 ] as const;
 
@@ -330,7 +330,7 @@ export const FindYourRhythmSection: React.FC<FindYourRhythmSectionProps> = ({
     <section id="rhythm" className="relative scroll-mt-16 overflow-hidden py-24 sm:py-32">
       {/* Full-Bleed Dark Editorial Backdrop (exact HEAT "FIND YOUR LANE") */}
       <img
-        src="/images/editorial/hyrox-sled.jpg"
+        src="/images/editorial/sprint-momentum.jpg"
         alt=""
         aria-hidden="true"
         loading="lazy"
@@ -504,8 +504,8 @@ export const ClubSplitsStaircaseSection: React.FC<ClubSplitsStaircaseSectionProp
         {/* 4 Stepped Staircase Reveal Portrait Cards (exact HEAT Programmes grid) */}
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <SteppedPhotoCard
-            imageSrc="/images/editorial/kettlebell-portrait.jpg"
-            imageAlt="Focused athlete holding a matte iron kettlebell in a dark modern gym"
+            imageSrc="/images/editorial/track-stillness.jpg"
+            imageAlt="Film-grain monochrome study of a solitary athlete resting calmly on a quiet track"
             title="Calm Full Body"
             subtitle="Priya Subramanian · 3d / wk"
             metaLeft="1-Tap Adopt"
@@ -514,8 +514,8 @@ export const ClubSplitsStaircaseSection: React.FC<ClubSplitsStaircaseSectionProp
             onClick={onOpenDemo}
           />
           <SteppedPhotoCard
-            imageSrc="/images/editorial/hyrox-sled.jpg"
-            imageAlt="Athlete driving a heavy weighted prowler sled across gym turf"
+            imageSrc="/images/editorial/stairs-spotlight.jpg"
+            imageAlt="Solitary athlete sprinting up dark concrete stairs through an overhead spotlight"
             tagLabel="Most Adopted"
             title="HYROX & Strength"
             subtitle="Meera Nair · 4d / wk"
@@ -525,8 +525,8 @@ export const ClubSplitsStaircaseSection: React.FC<ClubSplitsStaircaseSectionProp
             onClick={onOpenDemo}
           />
           <SteppedPhotoCard
-            imageSrc="/images/editorial/barbell-chalk.jpg"
-            imageAlt="Lifter gripping a loaded steel barbell over matte black floor tiles"
+            imageSrc="/images/editorial/barbell-chiaroscuro.jpg"
+            imageAlt="Chiaroscuro portrait of a lifter standing over a steel barbell in deep shadow"
             title="Push / Pull / Legs"
             subtitle="Kabir Malhotra · 4d / wk"
             metaLeft="1-Tap Adopt"
@@ -535,8 +535,8 @@ export const ClubSplitsStaircaseSection: React.FC<ClubSplitsStaircaseSectionProp
             onClick={onOpenDemo}
           />
           <SteppedPhotoCard
-            imageSrc="/images/editorial/turf-plates.jpg"
-            imageAlt="Hands lacing black gym shoes beside heavy battle ropes on gym flooring"
+            imageSrc="/images/editorial/partners-track.jpg"
+            imageAlt="Overhead film study of two athletes stretching together on dark track lanes"
             title="Athletic Upper / Lower"
             subtitle="Rohan Deshmukh · 4d / wk"
             metaLeft="1-Tap Adopt"

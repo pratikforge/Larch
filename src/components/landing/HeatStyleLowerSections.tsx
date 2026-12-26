@@ -224,8 +224,8 @@ const LIFTER_CARDS: readonly LifterCard[] = [
     handle: '@meera.n · Mumbai',
     split: 'HYROX & Strength 4-Day',
     rhythm: '19 checkpoints · 4d/wk',
-    image: '/images/editorial/kettlebell-portrait.jpg',
-    alt: 'Focused athlete holding a matte iron kettlebell in a dark modern gym',
+    image: '/images/editorial/amber-focus-portrait.jpg',
+    alt: 'Warm amber rim-lit profile of a female athlete in quiet focus against deep black shadow',
     exercises: ['Lat Pulldown 4x10', 'Back Squat 4x6', 'Sled Push 4x15m', 'Wall Balls 3x20'],
   },
   {
@@ -234,8 +234,8 @@ const LIFTER_CARDS: readonly LifterCard[] = [
     handle: '@kabir.m · Bengaluru',
     split: 'Clean Push / Pull / Legs',
     rhythm: '22 checkpoints · 4d/wk',
-    image: '/images/editorial/barbell-chalk.jpg',
-    alt: 'Lifter gripping a loaded steel barbell before a compound pull',
+    image: '/images/editorial/grit-portrait.jpg',
+    alt: 'Intimate monochrome low-key portrait of an athlete emerging from shadow after a hard effort',
     exercises: ['Barbell Bench 4x6', 'Lat Pulldown 4x8', 'Back Squat 4x6', 'Hamstring Curl 3x12'],
   },
   {
@@ -244,8 +244,8 @@ const LIFTER_CARDS: readonly LifterCard[] = [
     handle: '@rohan.d · Pune',
     split: 'Athletic Upper / Lower',
     rhythm: '16 checkpoints · 4d/wk',
-    image: '/images/editorial/hyrox-sled.jpg',
-    alt: 'Athlete driving a weighted prowler sled across dark gym turf',
+    image: '/images/editorial/stairs-spotlight.jpg',
+    alt: 'Athlete driving up dark concrete stairs beneath a single shaft of overhead light',
     exercises: ['Bench Press 4x6', 'Seated Cable Row 4x10', 'Sled Push 4x15m', 'RDL 3x8'],
   },
 ];
@@ -641,7 +641,7 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
       {/* Full-Bleed HYROX Event Countdown Banner (exact HEAT "THE MONTHLY TIME TRIAL") */}
       <section id="hyrox" className="relative scroll-mt-16 overflow-hidden py-24 sm:py-32">
         <img
-          src="/images/editorial/training-partners.jpg"
+          src="/images/editorial/partners-dawn.jpg"
           alt=""
           aria-hidden="true"
           loading="lazy"

@@ -41,27 +41,31 @@ const NAV_ITEMS = [
 const HERO_PANELS = [
   {
     time: '06:15',
-    caption: 'Warm-Up',
-    image: '/images/editorial/turf-plates.jpg',
-    alt: 'Athlete lacing black training shoes beside heavy conditioning ropes on a dark gym floor',
+    caption: 'Before The Noise',
+    image: '/images/editorial/dawn-underdog.jpg',
+    pos: 'object-center',
+    alt: 'Solitary figure standing in misty golden dawn light casting a long shadow across an open field',
   },
   {
     time: '06:30',
-    caption: 'First Set',
-    image: '/images/editorial/barbell-chalk.jpg',
-    alt: 'Lifter gripping a loaded steel barbell over matte black gym floor tiles',
+    caption: 'First Pull',
+    image: '/images/editorial/barbell-chiaroscuro.jpg',
+    pos: 'object-[58%_center]',
+    alt: 'Lifter in deep chiaroscuro shadow standing over a steel barbell beneath a single overhead beam',
   },
   {
     time: '06:55',
-    caption: 'HYROX Engine',
-    image: '/images/editorial/hyrox-sled.jpg',
-    alt: 'Athlete driving a heavy weighted prowler sled across dark gym turf',
+    caption: 'Momentum',
+    image: '/images/editorial/sprint-momentum.jpg',
+    pos: 'object-center',
+    alt: 'Monochrome motion-blur study of an athlete sprinting across track lanes',
   },
   {
     time: '07:15',
-    caption: 'Club Spot',
-    image: '/images/editorial/kettlebell-portrait.jpg',
-    alt: 'Focused athlete holding a matte iron kettlebell in a dark modern strength gym',
+    caption: 'Quiet Focus',
+    image: '/images/editorial/amber-focus-portrait.jpg',
+    pos: 'object-top',
+    alt: 'Warm amber rim-lit profile portrait of a calm athlete in deep shadow with hands clasped',
   },
 ] as const;
 
@@ -145,7 +149,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <img
                   src={panel.image}
                   alt={panel.alt}
-                  className="h-full w-full object-cover object-center"
+                  className={`h-full w-full object-cover ${panel.pos}`}
                 />
                 <div
                   aria-hidden="true"
@@ -210,8 +214,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               <div className="flex flex-col">
                 <div className="group relative aspect-[4/3] overflow-hidden rounded-lg bg-[#141210]">
                   <img
-                    src="/images/editorial/barbell-chalk.jpg"
-                    alt="Lifter gripping a loaded steel barbell over matte black gym tiles"
+                    src="/images/editorial/iron-chalk.jpg"
+                    alt="Sculptural iron weight suspended in a haze of white chalk dust against deep black shadow"
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
@@ -268,8 +272,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               <div className="flex flex-col">
                 <div className="group relative aspect-[4/3] overflow-hidden rounded-lg bg-[#141210]">
                   <img
-                    src="/images/editorial/training-partners.jpg"
-                    alt="Two gym training partners preparing together beside a loaded barbell in a rack bay"
+                    src="/images/editorial/partners-dawn.jpg"
+                    alt="Two athletes silhouetted side by side against an amber sunrise reflected over calm water"
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
