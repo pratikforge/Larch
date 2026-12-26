@@ -40,12 +40,9 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
           <div className="fc-df-cut md:col-span-5">
             <div className="fc-df-cut-inner flex flex-col justify-between p-6 sm:p-7">
               <div>
-                <div className="inline-flex items-center rounded-xl bg-white/95 px-3 py-1.5">
-                  <LarchLogo size={22} />
-                </div>
-                <p className="mt-4 text-[14.5px] leading-[1.65] text-white/75">
-                  Your own gym journey, built offline-first for calm consistency across English and
-                  10 Indian languages. MIT-attributed, $0 cloud photo storage.
+                <LarchLogo size={42} inverted />
+                <p className="mt-4 text-[14px] leading-[1.6] text-white/75">
+                  Offline-first gym checkpoints across 10 Indian languages. MIT-attributed, $0 cloud photo media.
                 </p>
               </div>
               <div className="mt-6 flex flex-wrap gap-2.5">
@@ -62,7 +59,7 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
           {/* Chamfered Product Column */}
           <div className="fc-df-cut md:col-span-3">
             <div className="fc-df-cut-inner p-6">
-              <p className="text-[11px] font-extrabold tracking-[0.1em] text-[#7FD1A8] uppercase">
+              <p className="text-[11px] font-extrabold tracking-[0.1em] text-[#F2BE4E] uppercase">
                 Product
               </p>
               <ul className="mt-4 space-y-2.5 text-[14px] font-semibold text-white/80">
@@ -99,7 +96,7 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
           <div className="fc-df-cut md:col-span-4">
             <div className="fc-df-cut-inner flex flex-col justify-between p-6">
               <div>
-                <p className="text-[11px] font-extrabold tracking-[0.1em] text-[#7FD1A8] uppercase">
+                <p className="text-[11px] font-extrabold tracking-[0.1em] text-[#F2BE4E] uppercase">
                   Open Source &amp; Architecture
                 </p>
                 <ul className="mt-4 space-y-2.5 text-[14px] font-semibold text-white/80">

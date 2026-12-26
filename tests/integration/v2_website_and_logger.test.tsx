@@ -18,7 +18,7 @@ describe('Tier 3: Larch v2 Flagship Website, Full-Bleed Demo, Pro Logger & 3-Mod
     // Announcement ribbon was explicitly removed
     expect(screen.queryByText(/Built for Sarvam AI Year-End Hackathon/i)).not.toBeInTheDocument();
 
-    // fCore ScrambleText hero, DemoCursorStage, MuscleMap, 3D Coverflow, ScrollVelocity, Dotted FAQ, and DitheredFooter
+    // fCore ScrambleText hero, MobileDemoLoopStage, MuscleMap, 3D Coverflow, ScrollVelocity, Hyperiux 11-Sarvam Timeline, and Demo
     expect(
       screen.getByRole('heading', { level: 1, name: /Your own gym journey/i }),
     ).toBeInTheDocument();
@@ -28,7 +28,21 @@ describe('Tier 3: Larch v2 Flagship Website, Full-Bleed Demo, Pro Logger & 3-Mod
       screen.getByRole('region', { name: /Mutual Friends Club reflections/i }),
     ).toBeInTheDocument();
     expect(screen.getByRole('region', { name: /Larch crafted capabilities/i })).toBeInTheDocument();
+    expect(screen.getByText(/11 Sarvam AI Products/i)).toBeInTheDocument();
+    expect(screen.getByText('/api/sarvam/cowork-agent')).toBeInTheDocument();
     expect(screen.getByText(/Try it right here/i)).toBeInTheDocument();
+
+    // Central Light / Dark mode toggle works cleanly
+    const darkBtn = screen.getByRole('button', { name: /^Dark mode$/i });
+    await act(async () => {
+      fireEvent.click(darkBtn);
+    });
+    expect(document.documentElement.dataset.colorMode).toBe('dark');
+    const lightBtn = screen.getByRole('button', { name: /^Light mode$/i });
+    await act(async () => {
+      fireEvent.click(lightBtn);
+    });
+    expect(document.documentElement.dataset.colorMode).toBe('light');
 
     // Switch interactive anatomical MuscleMap mode right on the landing page
     const fatigueBtn = screen.getByRole('button', { name: /Fatigue \(48h\)/i });

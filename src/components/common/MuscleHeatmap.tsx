@@ -33,17 +33,17 @@ const MUSCLE_LABELS: Record<MuscleGroup, string> = {
 function getModeFill(level: 0 | 1 | 2 | 3, mode: MuscleMapMode): string {
   if (level === 0) return 'color-mix(in srgb, var(--ink-muted) 14%, var(--bg-surface))';
   if (mode === 'fatigue') {
-    if (level === 1) return 'color-mix(in srgb, var(--brand-accent) 28%, #FFFFFF)';
-    if (level === 2) return 'color-mix(in srgb, var(--brand-accent) 62%, #FFFFFF)';
+    if (level === 1) return 'color-mix(in srgb, var(--brand-accent) 30%, var(--bg-surface-alt))';
+    if (level === 2) return 'color-mix(in srgb, var(--brand-accent) 64%, var(--bg-surface-alt))';
     return 'var(--brand-accent)';
   }
   if (mode === 'strength') {
-    if (level === 1) return 'color-mix(in srgb, var(--brand-primary) 35%, #E8C56A)';
-    if (level === 2) return 'color-mix(in srgb, var(--brand-primary) 72%, #2B6A84)';
+    if (level === 1) return 'color-mix(in srgb, var(--brand-primary) 38%, var(--bg-surface-alt))';
+    if (level === 2) return 'color-mix(in srgb, var(--brand-primary) 74%, #E5A932)';
     return 'var(--brand-primary)';
   }
-  if (level === 1) return 'color-mix(in srgb, var(--brand-primary) 32%, #FFFFFF)';
-  if (level === 2) return 'color-mix(in srgb, var(--brand-primary) 68%, #FFFFFF)';
+  if (level === 1) return 'color-mix(in srgb, var(--brand-primary) 34%, var(--bg-surface-alt))';
+  if (level === 2) return 'color-mix(in srgb, var(--brand-primary) 68%, var(--bg-surface-alt))';
   return 'var(--brand-primary)';
 }
 

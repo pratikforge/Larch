@@ -1,13 +1,23 @@
 <!doctype html>
-<html lang="en" data-theme="winter_christmas">
+<html lang="en" data-theme="winter_christmas" data-color-mode="light">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#2B5D47" />
-    <meta name="description" content="Larch: Calm light-mode gym habit companion, hands-free voice logger, and mutual friends club." />
+    <meta name="theme-color" content="#9A6408" />
+    <meta name="description" content="Larch: Calm gym habit companion, hands-free voice logger, and mutual friends club." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <title>Larch · Your Own Gym Journey</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('larch-color-mode');
+          var mode = saved === 'dark' ? 'dark' : 'light';
+          document.documentElement.dataset.colorMode = mode;
+          document.documentElement.classList.toggle('dark', mode === 'dark');
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
