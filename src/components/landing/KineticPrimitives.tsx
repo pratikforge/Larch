@@ -168,34 +168,3 @@ export const SteppedPhotoCard: React.FC<SteppedPhotoCardProps> = ({
     </article>
   );
 };
-
-export interface KineticHeroTickerProps {
-  items: readonly string[];
-}
-
-export const KineticHeroTicker: React.FC<KineticHeroTickerProps> = ({ items }) => {
-  const repeated = [...items, ...items, ...items, ...items];
-  return (
-    <div
-      aria-label="Larch highlights ticker"
-      className="w-full overflow-hidden bg-[#000000] py-3 text-[#FAFAFA]"
-      style={{ borderTop: '1px solid #1E1E1E', borderBottom: '1px solid #1E1E1E' }}
-    >
-      <div className="larch-ticker-track">
-        {repeated.map((label, idx) => (
-          <div key={`${label}-${idx}`} className="flex shrink-0 items-center">
-            <span className="font-condensed px-5 text-[24px] leading-none tracking-[0.04em] text-[#FAFAFA] sm:text-[28px]">
-              {label}
-            </span>
-            <span
-              aria-hidden="true"
-              className="font-condensed px-2 text-[22px] leading-none text-[#F59E0B]"
-            >
-              ///
-            </span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-};
