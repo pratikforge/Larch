@@ -71,7 +71,7 @@ export const NodePreviewPopup: React.FC<NodePreviewPopupProps> = ({
           <button
             type="button"
             onClick={onOpenFullLogs}
-            className="larch-flow-btn mt-auto flex min-h-[44px] w-full items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-bold text-[var(--ink-primary)]"
+            className="larch-flow-btn mt-auto flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-bold text-[var(--ink-primary)]"
           >
             {copy.viewFullLogsBtn}
           </button>
@@ -98,13 +98,7 @@ export const NodePreviewPopup: React.FC<NodePreviewPopupProps> = ({
                 {weeklyDone}/{profile.weeklyRhythm} {copy.thisWeekLabel}
               </p>
               {profile.activeEventPrep && daysOut !== null && (
-                <p
-                  className="mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold"
-                  style={{
-                    backgroundColor: 'var(--brand-accent-soft)',
-                    color: 'var(--brand-accent)',
-                  }}
-                >
+                <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[var(--brand-accent)]">
                   <Flag size={11} strokeWidth={2.5} />
                   <span className="num-tabular truncate">{daysOut}d out</span>
                 </p>
@@ -115,7 +109,7 @@ export const NodePreviewPopup: React.FC<NodePreviewPopupProps> = ({
           <button
             type="button"
             onClick={onExploreJourney}
-            className="larch-flow-btn mt-auto flex min-h-[44px] w-full items-center justify-center rounded-full bg-[var(--brand-primary)] px-2.5 text-[12px] font-bold text-[var(--brand-primary-ink)]"
+            className="larch-flow-btn mt-auto flex min-h-[44px] w-full items-center justify-center rounded-xl bg-[var(--brand-primary)] px-2.5 text-[12px] font-bold text-[var(--brand-primary-ink)]"
           >
             {copy.exploreJourneyBtn}
           </button>

@@ -134,7 +134,7 @@ export const FinishCelebrationSheet: React.FC<FinishCelebrationSheetProps> = ({
           </p>
 
           {checkpoint.prHighlight && (
-            <span className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[var(--brand-accent-soft)] px-3 py-1 text-[12px] font-bold text-[var(--brand-accent)]">
+            <span className="mt-2 inline-flex items-center gap-1.5 text-[12px] font-bold tracking-wide text-[var(--brand-accent)]">
               <Award size={14} />
               New PR · {checkpoint.prHighlight} (private by default)
             </span>
@@ -160,7 +160,7 @@ export const FinishCelebrationSheet: React.FC<FinishCelebrationSheetProps> = ({
               type="button"
               onClick={handlePlayCheer}
               disabled={cheerLoading}
-              className="larch-flow-btn flex min-h-[44px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
+              className="larch-flow-btn flex min-h-[44px] items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
             >
               {cheerLoading ? (
                 <Loader2 size={16} className="animate-spin" />
@@ -197,7 +197,7 @@ export const FinishCelebrationSheet: React.FC<FinishCelebrationSheetProps> = ({
           <button
             type="button"
             onClick={onOpenStoryStudio}
-            className="larch-flow-btn flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full text-[15px] font-bold"
+            className="larch-flow-btn flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl text-[15px] font-bold"
             style={{
               backgroundColor: 'var(--brand-primary)',
               color: 'var(--brand-primary-ink)',
@@ -210,7 +210,7 @@ export const FinishCelebrationSheet: React.FC<FinishCelebrationSheetProps> = ({
           <button
             type="button"
             onClick={onShareToClub}
-            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
+            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
           >
             <Share2 size={17} />
             <span>Share to Club</span>
@@ -220,7 +220,7 @@ export const FinishCelebrationSheet: React.FC<FinishCelebrationSheetProps> = ({
             <button
               type="button"
               onClick={onOpenContentStudio}
-              className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[13px] font-bold text-[var(--brand-primary)]"
+              className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[13px] font-bold text-[var(--brand-primary)]"
             >
               <Globe size={16} />
               <span>Dub in Indian Languages (Content Studio)</span>
@@ -230,7 +230,7 @@ export const FinishCelebrationSheet: React.FC<FinishCelebrationSheetProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] w-full rounded-full text-[14px] font-bold text-[var(--ink-muted)]"
+            className="min-h-[44px] w-full rounded-xl text-[14px] font-bold text-[var(--ink-muted)]"
           >
             Keep Private
           </button>

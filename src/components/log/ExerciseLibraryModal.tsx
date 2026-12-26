@@ -277,7 +277,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
             type="button"
             onClick={() => setShowMusclePicker((prev) => !prev)}
             aria-expanded={showMusclePicker}
-            className="larch-flow-btn flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 text-[12px] font-bold"
+            className="larch-flow-btn flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-[12px] font-bold"
             style={{
               backgroundColor:
                 selectedMuscle !== 'all' || showMusclePicker
@@ -306,7 +306,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
               role="switch"
               aria-checked={onlyOwned}
               onClick={() => setOnlyOwned((prev) => !prev)}
-              className="larch-flow-btn flex min-h-[40px] items-center gap-1.5 rounded-full border px-3 text-[12px] font-bold"
+              className="larch-flow-btn flex min-h-[40px] items-center gap-1.5 rounded-lg border px-3 text-[12px] font-bold"
               style={{
                 backgroundColor: onlyOwned ? 'var(--brand-accent-soft)' : 'var(--bg-surface-alt)',
                 borderColor: onlyOwned ? 'var(--brand-accent)' : 'var(--border-subtle)',
@@ -322,7 +322,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
             type="button"
             onClick={() => setShowCustomForm((prev) => !prev)}
             aria-expanded={showCustomForm}
-            className="larch-flow-btn ml-auto flex min-h-[40px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
+            className="larch-flow-btn ml-auto flex min-h-[40px] items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
           >
             <Plus size={14} />
             <span>Custom</span>
@@ -356,7 +356,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedMuscle('all')}
-                className="min-h-[34px] rounded-full border px-2.5 text-[11px] font-bold"
+                className="min-h-[34px] rounded-lg border px-2.5 text-[11px] font-bold"
                 style={{
                   backgroundColor:
                     selectedMuscle === 'all' ? 'var(--brand-primary)' : 'var(--bg-surface)',
@@ -372,7 +372,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
                   key={m}
                   type="button"
                   onClick={() => handleToggleMuscle(m)}
-                  className="min-h-[34px] rounded-full border px-2.5 text-[11px] font-bold"
+                  className="min-h-[34px] rounded-lg border px-2.5 text-[11px] font-bold"
                   style={{
                     backgroundColor:
                       selectedMuscle === m ? 'var(--brand-primary)' : 'var(--bg-surface)',
@@ -467,7 +467,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
             <button
               type="submit"
               disabled={savingCustom}
-              className="larch-flow-btn flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full text-[13px] font-bold"
+              className="larch-flow-btn flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold"
               style={{
                 backgroundColor: 'var(--brand-primary)',
                 color: 'var(--brand-primary-ink)',
@@ -494,7 +494,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSelectedEquipment(eq)}
-                className="min-h-[36px] shrink-0 rounded-full border px-3 text-[12px] font-bold transition-colors"
+                className="min-h-[36px] shrink-0 rounded-lg border px-3 text-[12px] font-bold transition-colors"
                 style={{
                   backgroundColor: active ? 'var(--brand-primary)' : 'var(--bg-surface-alt)',
                   borderColor: active ? 'var(--brand-primary)' : 'var(--border-subtle)',
@@ -543,7 +543,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
                 setSelectedEquipment('All');
                 setOnlyOwned(false);
               }}
-              className="mt-1 min-h-[38px] rounded-full bg-[var(--brand-primary-soft)] px-4 text-[12px] font-bold text-[var(--brand-primary)]"
+              className="mt-1 min-h-[38px] rounded-xl bg-[var(--brand-primary-soft)] px-4 text-[12px] font-bold text-[var(--brand-primary)]"
             >
               Reset filters
             </button>
@@ -565,7 +565,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
                           {item.n}
                         </p>
                         {item.isCustom && (
-                          <span className="rounded-full bg-[var(--brand-accent-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--brand-accent)]">
+                          <span className="text-[10px] font-bold tracking-wider text-[var(--brand-accent)] uppercase">
                             Custom
                           </span>
                         )}
@@ -573,12 +573,12 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
                       <p className="mt-0.5 text-[11px] font-semibold text-[var(--ink-muted)] capitalize">
                         {item.m.join(' · ')}
                       </p>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-primary)]">
+                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                        <span className="text-[10px] font-bold tracking-wider text-[var(--ink-primary)] uppercase">
                           {item.e}
                         </span>
-                        <span className="rounded-full bg-[var(--brand-primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--brand-primary)]">
-                          {TRACKING_LABELS[item.t]}
+                        <span className="text-[10px] font-bold tracking-wider text-[var(--brand-primary)] uppercase">
+                          · {TRACKING_LABELS[item.t]}
                         </span>
                         {hasSteps && (
                           <button
@@ -599,7 +599,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
                     <button
                       type="button"
                       onClick={() => onSelectExercise(item)}
-                      className="larch-flow-btn flex min-h-[40px] shrink-0 items-center gap-1 rounded-full px-3.5 text-[12px] font-bold"
+                      className="larch-flow-btn flex min-h-[40px] shrink-0 items-center gap-1 rounded-xl px-3.5 text-[12px] font-bold"
                       style={{
                         backgroundColor: 'var(--brand-primary)',
                         color: 'var(--brand-primary-ink)',
@@ -628,7 +628,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
               <button
                 type="button"
                 onClick={() => setVisibleCount((prev) => prev + PAGE_SIZE)}
-                className="larch-flow-btn mt-1 min-h-[44px] w-full rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[13px] font-bold text-[var(--ink-primary)]"
+                className="larch-flow-btn mt-1 min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[13px] font-bold text-[var(--ink-primary)]"
               >
                 Show 36 more ({remainingCount.toLocaleString()} left)
               </button>

@@ -8,7 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src api tests",
+    "lint": "oxlint src api tests && node scripts/lint-no-pills.mjs",
     "test:all": "vitest run",
     "test:perf": "vitest run tests/performance",
     "test:unit": "vitest run tests/unit",

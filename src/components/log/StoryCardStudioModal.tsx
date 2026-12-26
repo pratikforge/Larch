@@ -204,13 +204,13 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
             aria-checked={hideExactWeights}
             aria-label="Hide exact weights"
             onClick={() => setHideExactWeights((prev) => !prev)}
-            className="flex h-11 w-14 shrink-0 items-center rounded-full p-1 transition-colors"
+            className="flex h-11 w-14 shrink-0 items-center rounded-lg p-1 transition-colors"
             style={{
               backgroundColor: hideExactWeights ? 'var(--brand-primary)' : 'var(--path-track)',
             }}
           >
             <span
-              className="h-7 w-7 rounded-full bg-white shadow-sm transition-transform"
+              className="h-7 w-7 rounded-md bg-white shadow-sm transition-transform"
               style={{ transform: hideExactWeights ? 'translateX(20px)' : 'translateX(0px)' }}
             />
           </button>
@@ -236,7 +236,7 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[12px] font-bold text-[var(--ink-primary)]"
+            className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[12px] font-bold text-[var(--ink-primary)]"
           >
             <ImageIcon size={15} />
             <span>{activePhotoUrl ? 'Change Photo' : 'Choose Photo'}</span>
@@ -263,7 +263,7 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
             type="button"
             disabled={exporting}
             onClick={handleDownload}
-            className="larch-flow-btn flex min-h-[50px] items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
+            className="larch-flow-btn flex min-h-[50px] items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
           >
             <Download size={17} />
             <span>Download PNG</span>
@@ -273,7 +273,7 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
             type="button"
             disabled={exporting}
             onClick={handleShare}
-            className="larch-flow-btn flex min-h-[50px] items-center justify-center gap-2 rounded-full text-[14px] font-bold"
+            className="larch-flow-btn flex min-h-[50px] items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
             style={{
               backgroundColor: 'var(--brand-primary)',
               color: 'var(--brand-primary-ink)',

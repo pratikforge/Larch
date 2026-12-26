@@ -199,7 +199,7 @@ export const PlateCalculatorSheet: React.FC<PlateCalculatorSheetProps> = ({
                   key={preset.label}
                   type="button"
                   onClick={() => setSelectedBarKg(preset.kg)}
-                  className="min-h-[38px] rounded-full border px-3 text-[12px] font-bold transition-colors"
+                  className="min-h-[38px] rounded-lg border px-3 text-[12px] font-bold transition-colors"
                   style={{
                     backgroundColor: active ? 'var(--brand-primary)' : 'var(--bg-surface-alt)',
                     borderColor: active ? 'var(--brand-primary)' : 'var(--border-subtle)',
@@ -264,7 +264,7 @@ export const PlateCalculatorSheet: React.FC<PlateCalculatorSheetProps> = ({
           <button
             type="button"
             onClick={handleApply}
-            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14px] font-bold"
+            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
             style={{
               backgroundColor: 'var(--brand-primary)',
               color: 'var(--brand-primary-ink)',

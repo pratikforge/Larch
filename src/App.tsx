@@ -1,5 +1,4 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { X } from 'lucide-react';
 import type {
   CatalogExercise,
   ClubPost,
@@ -16,9 +15,7 @@ import type {
   WorkoutRoutine,
 } from './contracts/types';
 import { BottomNav } from './components/common/BottomNav';
-import { DesktopJudgeRail } from './components/common/DesktopJudgeRail';
 import { SeasonalAtmosphere } from './components/common/SeasonalAtmosphere';
-import { RetractableSidebar, type SidebarMode } from './components/fcore';
 import { Stage1Onboarding } from './components/onboarding/Stage1Onboarding';
 import { YouPathTab } from './components/you/YouPathTab';
 import { createClubRepository } from './lib/clubRepository';
@@ -236,8 +233,6 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
   const [onboardingLang, setOnboardingLang] = useState<SupportedLanguageCode>('en-IN');
   const [pendingCoworkSession, setPendingCoworkSession] = useState<CoworkPlannedSession | null>(null);
   const [pendingRoutine, setPendingRoutine] = useState<WorkoutRoutine | null>(null);
-  const [stackDrawerOpen, setStackDrawerOpen] = useState(false);
-  const [sidebarMode, setSidebarMode] = useState<SidebarMode>('expanded');
   const [colorMode] = useColorMode();
 
   const showToast = useCallback((message: string) => {
@@ -335,17 +330,6 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
   useEffect(() => {
     applyThemeTokens(activeThemeId, manifest);
   }, [activeThemeId, manifest, colorMode]);
-
-  useEffect(() => {
-    if (!stackDrawerOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setStackDrawerOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stackDrawerOpen]);
 
   const handleStage1Complete = useCallback(
     async (name: string, rhythm: 2 | 3 | 4 | 5) => {
@@ -704,11 +688,7 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
     );
   }, [overlayCheckpoint, photos]);
 
-  const contentLaneMaxWidth = embed
-    ? 'max-w-full'
-    : activeTab === 'stats'
-      ? 'max-w-[960px]'
-      : 'max-w-[600px]';
+  const contentLaneMaxWidth = 'max-w-full';
 
   // Build LogTab extra props safely so parallel branch updates remain strongly typed
   const logTabProps = {
@@ -724,33 +704,15 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
     onSaveCustomExercise: handleSaveCustomExercise,
   };
 
-  const showDesktopSidebar = !embed && Boolean(profile?.stage1Completed);
-
   return (
     <div
       data-theme={activeThemeId}
       data-atmosphere={atmosphereEnabled ? 'on' : 'off'}
-      data-sidebar-mode={sidebarMode}
-      className={`larch-viewport ${embed ? 'larch-viewport--embed' : ''} ${showDesktopSidebar ? 'fc-rs-shell' : ''}`}
+      className={`larch-viewport ${embed ? 'larch-viewport--embed' : ''}`}
     >
       <SeasonalAtmosphere themeId={activeThemeId} enabled={atmosphereEnabled} />
 
-      {showDesktopSidebar && (
-        <RetractableSidebar
-          mode={sidebarMode}
-          onChangeMode={setSidebarMode}
-          activeTab={activeTab}
-          onSelectTab={(tab) => {
-            setOverlay(null);
-            setActiveTab(tab);
-          }}
-          onOpenSarvamStack={() => setStackDrawerOpen(true)}
-          languageCode={activeLanguage}
-          userName={profile?.name}
-        />
-      )}
-
-      <div className={`larch-shell ${embed ? 'larch-shell--embed' : ''} ${showDesktopSidebar ? 'fc-rs-main' : ''}`}>
+      <div className={`larch-shell ${embed ? 'larch-shell--embed' : ''}`}>
         {!hydrated ? (
           <div className="flex flex-1 items-center justify-center p-6">
             <p className="font-display text-[15px] font-bold text-[var(--ink-muted)]">
@@ -991,7 +953,7 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
               <div
                 role="status"
                 aria-live="polite"
-                className="pointer-events-none fixed right-4 bottom-[92px] left-4 z-50 mx-auto max-w-[440px] rounded-2xl border border-[var(--border-subtle)] bg-[var(--ink-primary)] px-4 py-3 text-center text-[13px] font-bold text-white shadow-lg"
+                className="pointer-events-none fixed right-4 bottom-[82px] left-4 z-50 mx-auto max-w-[360px] rounded-xl border border-[var(--border-subtle)] bg-[var(--ink-primary)] px-4 py-3 text-center text-[13px] font-bold text-[var(--bg-canvas)] shadow-lg"
               >
                 {toastMessage}
               </div>
@@ -999,37 +961,6 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
           </>
         )}
       </div>
-
-      {/* Desktop Slide-Over Drawer for Live Sarvam Stack (11/11) */}
-      {!embed && stackDrawerOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Sarvam Stack live telemetry"
-          className="fixed inset-0 z-50 flex justify-end"
-          style={{ backgroundColor: 'rgba(26, 25, 24, 0.28)' }}
-          onClick={() => setStackDrawerOpen(false)}
-        >
-          <div
-            className="larch-sheet-enter relative flex h-full w-full max-w-[380px] flex-col border-l border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              aria-label="Close Sarvam Stack drawer"
-              onClick={() => setStackDrawerOpen(false)}
-              className="absolute top-3.5 right-3.5 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]"
-            >
-              <X size={16} strokeWidth={2.4} />
-            </button>
-            <DesktopJudgeRail
-              activeLanguage={activeLanguage}
-              activeThemeLabel={activeTheme.label}
-              checkpointCount={checkpoints.length}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

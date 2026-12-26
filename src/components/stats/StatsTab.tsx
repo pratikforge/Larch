@@ -329,7 +329,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
         <div
           role="tablist"
           aria-label="Stats sections"
-          className="sticky top-2 z-20 flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-white/92 p-1 shadow-[var(--shadow-card)] backdrop-blur-md"
+          className="sticky top-2 z-20 flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-white/92 p-1 shadow-[var(--shadow-card)] backdrop-blur-md"
         >
           {(
             [
@@ -347,7 +347,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                 role="tab"
                 aria-selected={active}
                 onClick={() => setSubTab(item.id)}
-                className="min-h-[40px] rounded-full px-3.5 text-[13px] font-bold transition-colors"
+                className="min-h-[40px] rounded-lg px-3.5 text-[13px] font-bold transition-colors"
                 style={{
                   backgroundColor: active ? 'var(--brand-primary)' : 'transparent',
                   color: active ? 'var(--brand-primary-ink)' : 'var(--ink-muted)',
@@ -363,10 +363,10 @@ export const StatsTab: React.FC<StatsTabProps> = ({
       {/* SUB-TAB 1: OVERVIEW */}
       {subTab === 'overview' && (
         <div className="flex flex-col gap-5">
-          {/* 4 KPI Tiles */}
+          {/* 4 KPI Tiles (spacious 2x2 mobile grid) */}
           <section
             aria-label="Key metrics"
-            className="grid grid-cols-2 gap-3 lg:grid-cols-4"
+            className="grid grid-cols-2 gap-3"
           >
             <div className="larch-snow-cap rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
               <p className="text-[11px] font-bold tracking-[0.06em] text-[var(--ink-muted)] uppercase">
@@ -421,7 +421,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                 <button
                   type="button"
                   onClick={onOpenStage2}
-                  className="mt-2 inline-flex min-h-[36px] items-center gap-1 rounded-full bg-[var(--brand-primary-soft)] px-3 text-[12px] font-bold text-[var(--brand-primary)]"
+                  className="mt-2 inline-flex min-h-[36px] items-center gap-1 rounded-xl bg-[var(--brand-primary-soft)] px-3 text-[12px] font-bold text-[var(--brand-primary)]"
                 >
                   <Flag size={13} />
                   <span>Set Event</span>
@@ -431,10 +431,10 @@ export const StatsTab: React.FC<StatsTabProps> = ({
           </section>
 
           {/* Activity Heatmap + Monthly Consistency Challenges */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div className="grid grid-cols-1 gap-4">
             <section
               aria-label="16-week activity heatmap"
-              className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)] lg:col-span-7"
+              className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
@@ -487,7 +487,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
 
             <section
               aria-label="Monthly consistency challenges"
-              className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)] lg:col-span-5"
+              className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]"
             >
               <h2 className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                 Monthly Rhythm Goals
@@ -526,9 +526,9 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                           {bar.value} / {bar.target} {bar.unit}
                         </span>
                       </div>
-                      <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]">
+                      <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-xs bg-[var(--bg-surface)]">
                         <div
-                          className="h-full rounded-full transition-all"
+                          className="h-full rounded-xs transition-all"
                           style={{
                             width: `${pct}%`,
                             backgroundColor: 'var(--brand-primary)',
@@ -542,8 +542,8 @@ export const StatsTab: React.FC<StatsTabProps> = ({
             </section>
           </div>
 
-          {/* Sarvam Token Factory Weekly Wrap + Sarvam Cowork Coach Side-by-Side */}
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {/* Sarvam Token Factory Weekly Wrap + Sarvam Cowork Coach */}
+          <div className="grid grid-cols-1 gap-4">
             <section className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -636,7 +636,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                       <button
                         type="button"
                         onClick={() => onLoadCoworkSession(session)}
-                        className="flex min-h-[38px] shrink-0 items-center gap-1 rounded-full bg-[var(--brand-primary)] px-3 text-[12px] font-bold text-[var(--brand-primary-ink)]"
+                        className="flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg bg-[var(--brand-primary)] px-3 text-[12px] font-bold text-[var(--brand-primary-ink)]"
                       >
                         <span>Load</span>
                         <ArrowRight size={13} />
@@ -661,7 +661,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
             <div
               role="radiogroup"
               aria-label="Muscle map mode"
-              className="flex flex-wrap items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
+              className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
             >
               {(
                 [
@@ -678,7 +678,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                     role="radio"
                     aria-checked={active}
                     onClick={() => setMuscleMode(m.id)}
-                    className="min-h-[40px] rounded-full px-3.5 text-[12.5px] font-bold transition-colors"
+                    className="min-h-[40px] rounded-lg px-3.5 text-[12.5px] font-bold transition-colors"
                     style={{
                       backgroundColor: active ? 'var(--bg-surface-alt)' : 'transparent',
                       color: active ? 'var(--brand-primary)' : 'var(--ink-muted)',
@@ -694,7 +694,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
             <div
               role="radiogroup"
               aria-label="Body diagram style"
-              className="flex items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
+              className="flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
             >
               {(['male', 'female'] as const).map((g) => {
                 const active = diagramGender === g;
@@ -705,7 +705,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                     role="radio"
                     aria-checked={active}
                     onClick={() => setDiagramGender(g)}
-                    className="min-h-[40px] rounded-full px-3 text-[12px] font-bold capitalize transition-colors"
+                    className="min-h-[40px] rounded-lg px-3 text-[12px] font-bold capitalize transition-colors"
                     style={{
                       backgroundColor: active ? 'var(--bg-surface-alt)' : 'transparent',
                       color: active ? 'var(--ink-primary)' : 'var(--ink-muted)',
@@ -718,8 +718,8 @@ export const StatsTab: React.FC<StatsTabProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <section className="larch-snow-cap flex flex-col items-center justify-between rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-5 shadow-[var(--shadow-card)] lg:col-span-5">
+          <div className="grid grid-cols-1 gap-4">
+            <section className="larch-snow-cap flex flex-col items-center justify-between rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-5 shadow-[var(--shadow-card)]">
               <div className="flex w-full items-center justify-between">
                 <h2 className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                   Anatomical View
@@ -752,7 +752,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
               </p>
             </section>
 
-            <section className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)] lg:col-span-7">
+            <section className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
               <h2 className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                 {muscleMode === 'volume'
                   ? 'Weekly Sets vs Target Range'
@@ -805,9 +805,9 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                           {rightLabel}
                         </span>
                       </div>
-                      <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-surface)]">
+                      <div className="h-2 w-full overflow-hidden rounded-xs bg-[var(--bg-surface)]">
                         <div
-                          className="h-full rounded-full transition-all"
+                          className="h-full rounded-xs transition-all"
                           style={{
                             width: `${pct}%`,
                             backgroundColor: barColor,
@@ -824,11 +824,11 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                   <p className="text-[11.5px] font-bold tracking-[0.04em] text-[var(--ink-muted)] uppercase">
                     Untrained this week
                   </p>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
                     {muscleAnalytics.untrainedThisWeek.map((m) => (
                       <span
                         key={m}
-                        className="rounded-full bg-[var(--bg-surface-alt)] px-2.5 py-0.5 text-[12px] font-semibold text-[var(--ink-primary)]"
+                        className="text-[12px] font-bold text-[var(--ink-primary)]"
                       >
                         {MUSCLE_LABELS[m]}
                       </span>
@@ -843,8 +843,8 @@ export const StatsTab: React.FC<StatsTabProps> = ({
 
       {/* SUB-TAB 3: LIFTS (E1RM CHART + CALCULATOR) */}
       {subTab === 'lifts' && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-          <section className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)] lg:col-span-8">
+        <div className="grid grid-cols-1 gap-4">
+          <section className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <TrendingUp size={18} className="text-[var(--brand-primary)]" />
@@ -860,7 +860,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                     aria-label="Choose exercise"
                     value={effectiveExercise}
                     onChange={(e) => setSelectedExercise(e.target.value)}
-                    className="min-h-[42px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 text-[13px] font-bold text-[var(--ink-primary)]"
+                    className="min-h-[42px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 text-[13px] font-bold text-[var(--ink-primary)]"
                   >
                     {exerciseNames.map((name) => (
                       <option key={name} value={name}>
@@ -874,7 +874,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
 
             {exerciseStats && chartPoints ? (
               <>
-                <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <div className="mt-4 grid grid-cols-2 gap-2.5">
                   <div className="rounded-[14px] bg-[var(--bg-canvas)] px-3 py-2.5">
                     <p className="text-[11px] font-bold text-[var(--ink-muted)] uppercase">
                       Best e1RM
@@ -891,7 +891,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                       {exerciseStats.bestSetLabel ?? 'None'}
                     </p>
                   </div>
-                  <div className="col-span-2 rounded-[14px] bg-[var(--bg-canvas)] px-3 py-2.5 sm:col-span-1">
+                  <div className="col-span-2 rounded-[14px] bg-[var(--bg-canvas)] px-3 py-2.5">
                     <p className="text-[11px] font-bold text-[var(--ink-muted)] uppercase">
                       Sessions Logged
                     </p>
@@ -994,7 +994,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
           </section>
 
           {/* Compact Inline 1RM & Plate Quick Estimator */}
-          <section className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)] lg:col-span-4">
+          <section className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
             <div className="flex items-center gap-2">
               <Calculator size={17} className="text-[var(--brand-primary)]" />
               <h2 className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
@@ -1080,13 +1080,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
               </p>
             </div>
 
-            <div
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-bold"
-              style={{
-                backgroundColor: 'var(--brand-primary-soft)',
-                color: 'var(--brand-primary)',
-              }}
-            >
+            <div className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--brand-primary)]">
               <Lock size={13} strokeWidth={2.5} />
               <span>{copy.onDevicePhotosNote}</span>
             </div>
@@ -1100,8 +1094,8 @@ export const StatsTab: React.FC<StatsTabProps> = ({
             className="hidden"
           />
 
-          <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-12">
-            <div className="flex flex-col items-center lg:col-span-6">
+          <div className="mt-4 grid grid-cols-1 gap-5">
+            <div className="flex flex-col items-center">
               {sortedPhotos.length >= 2 && beforePhoto && afterPhoto ? (
                 <div className="mx-auto w-full max-w-[380px]">
                   <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[18px] bg-[var(--bg-surface)]">
@@ -1125,10 +1119,10 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                       className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-white shadow"
                       style={{ left: `${sliderPct}%` }}
                     />
-                    <span className="num-tabular absolute top-3 left-3 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
+                    <span className="num-tabular absolute top-3 left-3 rounded-md bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
                       Earlier · {beforePhoto.dateISO}
                     </span>
-                    <span className="num-tabular absolute top-3 right-3 rounded-full bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
+                    <span className="num-tabular absolute top-3 right-3 rounded-md bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
                       Latest · {afterPhoto.dateISO}
                     </span>
                   </div>
@@ -1168,7 +1162,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
               )}
             </div>
 
-            <div className="flex flex-col justify-between gap-4 lg:col-span-6">
+            <div className="flex flex-col justify-between gap-4">
               <div className="flex flex-wrap gap-2.5">
                 <FlowButton
                   variant="primary"

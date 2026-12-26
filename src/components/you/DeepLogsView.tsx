@@ -34,47 +34,29 @@ export const DeepLogsView: React.FC<DeepLogsViewProps> = ({
       variant="full"
     >
       <div className="flex flex-col gap-4 pb-6">
-        {/* Summary & Metadata Pills */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-bold"
-            style={{
-              backgroundColor: 'var(--brand-primary-soft)',
-              color: 'var(--brand-primary)',
-            }}
-          >
+        {/* Summary & Metadata Labels */}
+        <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
+          <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--brand-primary)]">
             <Lock size={13} strokeWidth={2.4} />
             Private Weights
           </span>
 
           {checkpoint.partnerTag && (
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1 text-[12px] font-bold text-[var(--ink-primary)]">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--ink-primary)]">
               <Users size={13} strokeWidth={2.3} />
               with {checkpoint.partnerTag}
             </span>
           )}
 
           {checkpoint.eventPrepLabel && (
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-bold"
-              style={{
-                backgroundColor: 'var(--brand-accent-soft)',
-                color: 'var(--brand-accent)',
-              }}
-            >
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--brand-accent)]">
               <Flag size={13} strokeWidth={2.3} />
               {checkpoint.eventPrepLabel}
             </span>
           )}
 
           {checkpoint.prHighlight && (
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-bold"
-              style={{
-                backgroundColor: 'var(--state-success-bg)',
-                color: 'var(--state-success-ink)',
-              }}
-            >
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-bold text-[var(--state-success-ink)]">
               <Award size={13} strokeWidth={2.4} />
               {checkpoint.prHighlight}
             </span>
@@ -131,7 +113,7 @@ export const DeepLogsView: React.FC<DeepLogsViewProps> = ({
                 <h4 className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
                   {exercise.name}
                 </h4>
-                <span className="rounded-full bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-bold capitalize text-[var(--ink-muted)]">
+                <span className="text-[11px] font-bold tracking-[0.04em] text-[var(--ink-muted)] uppercase">
                   {exercise.muscleGroups.join(', ')}
                 </span>
               </div>
@@ -175,7 +157,7 @@ export const DeepLogsView: React.FC<DeepLogsViewProps> = ({
           <button
             type="button"
             onClick={() => onCreateStory(checkpoint.id)}
-            className="larch-flow-btn flex min-h-[48px] items-center justify-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
+            className="larch-flow-btn flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
           >
             <Sparkles size={16} strokeWidth={2.2} />
             {copy.createStoryBtn}
@@ -184,7 +166,7 @@ export const DeepLogsView: React.FC<DeepLogsViewProps> = ({
           <button
             type="button"
             onClick={() => onShareToClub(checkpoint.id)}
-            className="larch-flow-btn flex min-h-[48px] items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
+            className="larch-flow-btn flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
           >
             <Share2 size={16} strokeWidth={2.2} />
             {copy.shareToClubBtn}

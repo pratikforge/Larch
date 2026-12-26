@@ -1,43 +1,51 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import App from '../../src/App';
 import { LandingPage } from '../../src/components/landing/LandingPage';
 import { resetLocalDatabase } from '../../src/lib/db';
 
-describe('Tier 3: Larch v2 Flagship Website, Full-Bleed Demo, Pro Logger & 3-Mode Stats', () => {
+describe('Tier 3: Larch v2 Flagship Website, Mobile Replica Demo, Pro Logger & 3-Mode Stats', () => {
   afterEach(async () => {
     cleanup();
     localStorage.clear();
     await resetLocalDatabase();
   });
 
-  it('renders flagship daylight LandingPage with fCore components, zero top banner, interactive MuscleMap, and /demo navigation', async () => {
+  it('renders flagship LandingPage with zero fake reviews, zero /api/sarvam UI leaks, black-amber dark toggle, MuscleMap, and 11-Sarvam timeline', async () => {
     const onNavigate = vi.fn();
     render(<LandingPage onNavigate={onNavigate} />);
 
-    // Announcement ribbon was explicitly removed
+    // Announcement ribbon and fake review coverflow are explicitly removed
     expect(screen.queryByText(/Built for Sarvam AI Year-End Hackathon/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('region', { name: /Mutual Friends Club reflections/i }),
+    ).not.toBeInTheDocument();
 
-    // fCore ScrambleText hero, MobileDemoLoopStage, MuscleMap, 3D Coverflow, ScrollVelocity, Hyperiux 11-Sarvam Timeline, and Demo
+    // Zero raw /api/sarvam/ endpoint strings exposed in UI
+    expect(screen.queryByText(/\/api\/sarvam\//i)).not.toBeInTheDocument();
+
+    // Core flagship sections render cleanly
     expect(
       screen.getByRole('heading', { level: 1, name: /Your own gym journey/i }),
     ).toBeInTheDocument();
     expect(screen.getByRole('tablist', { name: /Guided workflow preview/i })).toBeInTheDocument();
-    expect(screen.getByText(/An anatomical muscle map that reads three ways/i)).toBeInTheDocument();
-    expect(
-      screen.getByRole('region', { name: /Mutual Friends Club reflections/i }),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/One muscle map\. Three lenses\./i)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: /Larch crafted capabilities/i })).toBeInTheDocument();
-    expect(screen.getByText(/11 Sarvam AI Products/i)).toBeInTheDocument();
-    expect(screen.getByText('/api/sarvam/cowork-agent')).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { level: 2, name: /11 Sarvam AI Products/i }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText(/Sarvam Cowork/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText(/Try it right here/i)).toBeInTheDocument();
 
-    // Central Light / Dark mode toggle works cleanly
+    // Central Light / Dark mode toggle applies pure black + amber gold dark tokens
     const darkBtn = screen.getByRole('button', { name: /^Dark mode$/i });
     await act(async () => {
       fireEvent.click(darkBtn);
     });
     expect(document.documentElement.dataset.colorMode).toBe('dark');
+    expect(document.documentElement.style.getPropertyValue('--bg-canvas')).toBe('#000000');
+    expect(document.documentElement.style.getPropertyValue('--brand-primary')).toBe('#F59E0B');
+
     const lightBtn = screen.getByRole('button', { name: /^Light mode$/i });
     await act(async () => {
       fireEvent.click(lightBtn);
@@ -56,8 +64,9 @@ describe('Tier 3: Larch v2 Flagship Website, Full-Bleed Demo, Pro Logger & 3-Mod
     await act(async () => {
       fireEvent.click(contentsBtn);
     });
-    expect(screen.getByRole('dialog', { name: /Page contents/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Open Full Demo/i })).toBeInTheDocument();
+    const contentsDialog = screen.getByRole('dialog', { name: /Page contents/i });
+    expect(contentsDialog).toBeInTheDocument();
+    expect(within(contentsDialog).getByRole('button', { name: /Open Mobile Demo/i })).toBeInTheDocument();
 
     // Trigger /demo navigation via fCore FlowButton
     const demoButtons = screen.getAllByRole('button', { name: /Try Live Demo|Try the live demo/i });
@@ -68,10 +77,11 @@ describe('Tier 3: Larch v2 Flagship Website, Full-Bleed Demo, Pro Logger & 3-Mod
   });
 
   it('auto-seeds /demo mode and supports Plan -> Log -> Set-Type/Swap/Plates and 3-Mode Stats', async () => {
-    render(<App autoSeedDemo />);
+    render(<App autoSeedDemo embed />);
 
-    // Opens immediately into seeded app with 5-tab navigation
+    // Opens immediately into seeded mobile app with 5-tab navigation (no desktop sidebar)
     expect(await screen.findByRole('navigation', { name: /Primary navigation/i })).toBeInTheDocument();
+    expect(screen.queryByRole('complementary', { name: /Workspace sidebar/i })).not.toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Plan/i })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Stats/i })).toBeInTheDocument();
 

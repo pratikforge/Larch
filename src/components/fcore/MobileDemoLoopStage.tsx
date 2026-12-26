@@ -48,12 +48,12 @@ const SCENES: ReadonlyArray<{
   id: SceneId;
   num: string;
   label: string;
-  tag: string;
+  detail: string;
 }> = [
-  { id: 'voice', num: '01', label: 'Voice Log', tag: 'Saaras + 105B' },
-  { id: 'plates', num: '02', label: 'Plates & Swap', tag: '1,326 Exercises' },
-  { id: 'muscles', num: '03', label: '3-Mode Anatomy', tag: 'Sets · Fatigue · 1RM' },
-  { id: 'club', num: '04', label: '1-Tap Translate', tag: 'Mayura · 10 Languages' },
+  { id: 'voice', num: '01', label: 'Voice Log', detail: 'Speak Hinglish sets between rests' },
+  { id: 'plates', num: '02', label: 'Plates & Swap', detail: 'Per-side barbell math + 1-tap machine swap' },
+  { id: 'muscles', num: '03', label: '3-Mode Anatomy', detail: 'Sets, 48h fatigue, and 1RM heatmap' },
+  { id: 'club', num: '04', label: '1-Tap Translate', detail: 'Mutual Friends notes in 10 Indian languages' },
 ];
 
 const FATIGUE_MAP: MuscleIntensityMap = {
@@ -89,7 +89,7 @@ export const MobileDemoLoopStage: React.FC = () => {
   const [isPaused, setIsPaused] = useState(false);
   const [beatIndex, setBeatIndex] = useState(0);
   const [manualScene, setManualScene] = useState<SceneId | null>(null);
-  const [cursorPos, setCursorPos] = useState<{ x: number; y: number }>({ x: 136, y: 240 });
+  const [cursorPos, setCursorPos] = useState<{ x: number; y: number }>({ x: 145, y: 260 });
 
   useEffect(() => {
     const el = frameRef.current;
@@ -148,10 +148,13 @@ export const MobileDemoLoopStage: React.FC = () => {
   }, [beat.target, activeScene, manualScene]);
 
   return (
-    <div ref={frameRef} className="grid items-center gap-8 py-2 lg:grid-cols-12">
-      {/* Left: Crisp Scene Switcher (Zero verbose AI copy) */}
-      <div className="space-y-3 lg:col-span-5">
-        <div role="tablist" aria-label="Guided workflow preview" className="space-y-2">
+    <div
+      ref={frameRef}
+      className="grid items-center gap-10 rounded-[28px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-6 shadow-[var(--shadow-card)] sm:p-10 lg:grid-cols-12 lg:p-12"
+    >
+      {/* Left: Commanding Interactive Scene Rail */}
+      <div className="space-y-4 lg:col-span-6">
+        <div role="tablist" aria-label="Guided workflow preview" className="space-y-3">
           {SCENES.map((item) => {
             const active = activeScene === item.id;
             return (
@@ -161,32 +164,34 @@ export const MobileDemoLoopStage: React.FC = () => {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setManualScene(item.id)}
-                className="flex w-full items-center justify-between rounded-2xl border px-4 py-3.5 text-left transition-all cursor-pointer"
+                className="flex w-full items-start gap-4 rounded-[18px] border px-5 py-4 text-left transition-all cursor-pointer"
                 style={{
                   backgroundColor: active
                     ? 'var(--brand-primary-soft)'
-                    : 'var(--bg-surface-alt)',
+                    : 'var(--bg-surface)',
                   borderColor: active ? 'var(--brand-primary)' : 'var(--border-subtle)',
                 }}
               >
-                <div className="flex items-center gap-3">
-                  <span
-                    className="num-tabular text-[12px] font-extrabold"
-                    style={{ color: active ? 'var(--brand-primary)' : 'var(--ink-muted)' }}
-                  >
-                    {item.num}
-                  </span>
-                  <span className="font-display text-[15.5px] font-extrabold text-[var(--ink-primary)]">
+                <span
+                  className="num-tabular pt-0.5 font-display text-[15px] font-extrabold"
+                  style={{ color: active ? 'var(--brand-primary)' : 'var(--ink-muted)' }}
+                >
+                  {item.num}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-[19px] leading-snug font-extrabold text-[var(--ink-primary)]">
                     {item.label}
-                  </span>
+                  </p>
+                  <p className="mt-0.5 text-[14px] font-medium text-[var(--ink-muted)]">
+                    {item.detail}
+                  </p>
                 </div>
-                <span className="text-[11.5px] font-bold text-[var(--ink-muted)]">{item.tag}</span>
               </button>
             );
           })}
         </div>
 
-        <div className="pt-1">
+        <div className="pt-2">
           <button
             type="button"
             onClick={() => {
@@ -197,38 +202,38 @@ export const MobileDemoLoopStage: React.FC = () => {
                 setIsPaused((prev) => !prev);
               }
             }}
-            className="inline-flex items-center gap-2 rounded-full bg-[var(--bg-surface)] px-3.5 py-1.5 text-[12px] font-bold text-[var(--ink-muted)] transition-colors hover:text-[var(--ink-primary)] cursor-pointer"
+            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-2 text-[13px] font-bold text-[var(--ink-muted)] transition-colors hover:border-[var(--brand-primary)] hover:text-[var(--ink-primary)] cursor-pointer"
           >
-            {isPaused || manualScene !== null ? <Play size={12} /> : <Pause size={12} />}
+            {isPaused || manualScene !== null ? <Play size={13} /> : <Pause size={13} />}
             <span>
               {manualScene !== null
-                ? 'Resume loop'
+                ? 'Resume guided loop'
                 : isPaused
-                  ? 'Paused'
+                  ? 'Loop paused'
                   : 'Auto-playing mobile clip'}
             </span>
           </button>
         </div>
       </div>
 
-      {/* Right: Exact 19.5:9 Smartphone Showcase Frame (flat internal surfaces, zero box-in-box) */}
-      <div className="flex justify-center lg:col-span-7">
+      {/* Right: Exact 19.5:9 Smartphone Showcase Frame */}
+      <div className="flex justify-center lg:col-span-6">
         <div
           aria-label="Mobile interactive workflow clip"
-          className="relative aspect-[9/19.5] w-[268px] rounded-[42px] bg-[#1C1812] p-[7px] shadow-[0_24px_60px_rgba(24,21,16,0.24)] sm:w-[280px]"
+          className="relative aspect-[9/19.5] w-[288px] rounded-[44px] bg-[#141414] p-[8px] ring-1 ring-white/15 shadow-[0_28px_68px_rgba(0,0,0,0.42)] sm:w-[306px]"
         >
           <div
             ref={phoneScreenRef}
-            className="relative flex h-full w-full flex-col overflow-hidden rounded-[35px] bg-[var(--bg-canvas)]"
+            className="relative flex h-full w-full flex-col overflow-hidden rounded-[36px] bg-[var(--bg-canvas)]"
           >
             {/* Status Bar + Dynamic Island */}
-            <div className="flex items-center justify-between px-4 pt-2.5 pb-2 text-[10.5px] font-bold text-[var(--ink-muted)]">
+            <div className="flex items-center justify-between px-4 pt-3 pb-2 text-[10.5px] font-bold text-[var(--ink-muted)]">
               <span className="num-tabular">9:41</span>
-              <span className="h-[18px] w-[74px] rounded-full bg-[#0E0C09]" aria-hidden="true" />
+              <span className="h-[18px] w-[76px] rounded-[9px] bg-[#000000]" aria-hidden="true" />
               <span>5G</span>
             </div>
 
-            {/* Streamly-style Coordinate-Bound Touch Pointer */}
+            {/* Coordinate-Bound Touch Pointer */}
             {manualScene === null && (
               <div
                 aria-hidden="true"
@@ -252,14 +257,14 @@ export const MobileDemoLoopStage: React.FC = () => {
             )}
 
             {/* Dynamic Phone Screen Body */}
-            <div className="flex flex-1 flex-col justify-between px-3.5 pt-2 pb-2">
+            <div className="flex flex-1 flex-col justify-between px-4 pt-2.5 pb-3">
               {activeScene === 'voice' && (
-                <div className="flex flex-1 flex-col gap-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-display text-[15px] font-extrabold text-[var(--ink-primary)]">
+                <div className="flex flex-1 flex-col gap-3.5">
+                  <div className="flex items-baseline justify-between">
+                    <span className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                       Active Log
                     </span>
-                    <span className="rounded-full bg-[var(--brand-primary-soft)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--brand-primary)]">
+                    <span className="text-[11px] font-extrabold tracking-[0.06em] text-[var(--brand-primary)] uppercase">
                       Saaras · HI/EN
                     </span>
                   </div>
@@ -268,7 +273,7 @@ export const MobileDemoLoopStage: React.FC = () => {
                     type="button"
                     data-phone-target="stage-action"
                     onClick={() => setManualScene('voice')}
-                    className="flex items-center gap-3 rounded-2xl p-3 text-left transition-all cursor-pointer"
+                    className="flex items-center gap-3 rounded-2xl p-3.5 text-left transition-all cursor-pointer"
                     style={{
                       backgroundColor: isRevealed
                         ? 'var(--brand-primary)'
@@ -277,25 +282,25 @@ export const MobileDemoLoopStage: React.FC = () => {
                     }}
                   >
                     <span
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
                       style={{
                         backgroundColor: isRevealed
-                          ? 'rgba(255,255,255,0.22)'
+                          ? 'rgba(0,0,0,0.16)'
                           : 'var(--brand-primary-soft)',
                         color: isRevealed ? 'var(--brand-primary-ink)' : 'var(--brand-primary)',
                       }}
                     >
-                      <Mic size={17} />
+                      <Mic size={18} />
                     </span>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[11.5px] font-extrabold">
+                      <p className="truncate text-[12px] font-extrabold">
                         {isRevealed ? '"Bench 80 kg 3x8..."' : 'Tap to speak sets'}
                       </p>
-                      <div className="mt-1.5 flex h-3 items-end gap-1">
+                      <div className="mt-1.5 flex h-3.5 items-end gap-1">
                         {[35, 85, 55, 95, 65, 90, 45, 75].map((h, i) => (
                           <span
                             key={i}
-                            className="w-1 rounded-full transition-all duration-300"
+                            className="w-1 rounded-xs transition-all duration-300"
                             style={{
                               height: `${isRevealed ? h : 25}%`,
                               backgroundColor: isRevealed
@@ -309,14 +314,14 @@ export const MobileDemoLoopStage: React.FC = () => {
                     </div>
                   </button>
 
-                  <div className="space-y-1.5 rounded-2xl bg-[var(--bg-surface-alt)] p-3">
-                    <p className="font-display text-[13px] font-extrabold text-[var(--ink-primary)]">
+                  <div className="space-y-2 rounded-2xl bg-[var(--bg-surface-alt)] p-3.5">
+                    <p className="font-display text-[13.5px] font-extrabold text-[var(--ink-primary)]">
                       Barbell Bench Press
                     </p>
                     {[1, 2, 3].map((setNum) => (
                       <div
                         key={setNum}
-                        className="num-tabular flex items-center justify-between rounded-xl px-2.5 py-2 text-[11.5px] font-bold transition-all duration-300"
+                        className="num-tabular flex items-center justify-between rounded-xl px-3 py-2 text-[12px] font-bold transition-all duration-300"
                         style={{
                           backgroundColor: isRevealed
                             ? 'var(--set-checked-bg)'
@@ -336,16 +341,16 @@ export const MobileDemoLoopStage: React.FC = () => {
               )}
 
               {activeScene === 'plates' && (
-                <div className="flex flex-1 flex-col gap-3">
+                <div className="flex flex-1 flex-col gap-3.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-display text-[15px] font-extrabold text-[var(--ink-primary)]">
+                    <span className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                       {isRevealed ? 'Incline DB Press' : 'Barbell Bench'}
                     </span>
                     <button
                       type="button"
                       data-phone-target="stage-action"
                       onClick={() => setManualScene('plates')}
-                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-extrabold transition-colors cursor-pointer"
                       style={{
                         backgroundColor: isRevealed
                           ? 'var(--brand-primary)'
@@ -353,34 +358,34 @@ export const MobileDemoLoopStage: React.FC = () => {
                         color: isRevealed ? 'var(--brand-primary-ink)' : 'var(--brand-primary)',
                       }}
                     >
-                      <Repeat2 size={11} />
+                      <Repeat2 size={12} />
                       <span>Swap</span>
                     </button>
                   </div>
 
-                  <div className="rounded-2xl bg-[var(--bg-surface-alt)] p-3.5">
-                    <div className="flex items-center justify-between text-[11px] font-bold text-[var(--ink-muted)]">
+                  <div className="rounded-2xl bg-[var(--bg-surface-alt)] p-4">
+                    <div className="flex items-center justify-between text-[11.5px] font-bold text-[var(--ink-muted)]">
                       <span className="inline-flex items-center gap-1 text-[var(--ink-primary)]">
-                        <Disc size={12} className="text-[var(--brand-primary)]" />
+                        <Disc size={13} className="text-[var(--brand-primary)]" />
                         80 kg Plates
                       </span>
                       <span className="num-tabular text-[var(--brand-primary)]">20 + 10 / side</span>
                     </div>
-                    <div className="mt-4 flex items-center justify-center gap-1">
-                      <span className="h-2 w-8 rounded-l-full bg-[var(--border-subtle)]" />
+                    <div className="mt-5 flex items-center justify-center gap-1">
+                      <span className="h-2 w-8 rounded-l-sm bg-[var(--border-subtle)]" />
                       <span
                         className="flex h-16 w-4 items-center justify-center rounded-sm text-[9px] font-extrabold text-white transition-transform duration-300"
                         style={{
-                          backgroundColor: '#B84227',
+                          backgroundColor: '#EA580C',
                           transform: isRevealed ? 'translateX(0)' : 'translateX(-6px)',
                         }}
                       >
                         20
                       </span>
                       <span
-                        className="flex h-12 w-3.5 items-center justify-center rounded-sm text-[9px] font-extrabold text-white transition-transform duration-300"
+                        className="flex h-12 w-3.5 items-center justify-center rounded-sm text-[9px] font-extrabold text-black transition-transform duration-300"
                         style={{
-                          backgroundColor: '#9A6408',
+                          backgroundColor: '#F59E0B',
                           transform: isRevealed ? 'translateX(0)' : 'translateX(-10px)',
                         }}
                       >
@@ -388,9 +393,9 @@ export const MobileDemoLoopStage: React.FC = () => {
                       </span>
                       <span className="h-2.5 w-14 bg-[var(--ink-muted)]/35" />
                       <span
-                        className="flex h-12 w-3.5 items-center justify-center rounded-sm text-[9px] font-extrabold text-white transition-transform duration-300"
+                        className="flex h-12 w-3.5 items-center justify-center rounded-sm text-[9px] font-extrabold text-black transition-transform duration-300"
                         style={{
-                          backgroundColor: '#9A6408',
+                          backgroundColor: '#F59E0B',
                           transform: isRevealed ? 'translateX(0)' : 'translateX(10px)',
                         }}
                       >
@@ -399,17 +404,17 @@ export const MobileDemoLoopStage: React.FC = () => {
                       <span
                         className="flex h-16 w-4 items-center justify-center rounded-sm text-[9px] font-extrabold text-white transition-transform duration-300"
                         style={{
-                          backgroundColor: '#B84227',
+                          backgroundColor: '#EA580C',
                           transform: isRevealed ? 'translateX(0)' : 'translateX(6px)',
                         }}
                       >
                         20
                       </span>
-                      <span className="h-2 w-8 rounded-r-full bg-[var(--border-subtle)]" />
+                      <span className="h-2 w-8 rounded-r-sm bg-[var(--border-subtle)]" />
                     </div>
                   </div>
 
-                  <div className="num-tabular flex items-center justify-between rounded-2xl bg-[var(--brand-primary-soft)] px-3 py-2.5 text-[11px] font-extrabold text-[var(--brand-primary)]">
+                  <div className="num-tabular flex items-center justify-between rounded-xl bg-[var(--brand-primary-soft)] px-3.5 py-2.5 text-[11.5px] font-extrabold text-[var(--brand-primary)]">
                     <span>PREV 77.5 x 8</span>
                     <span>+2.5 kg ready</span>
                   </div>
@@ -419,14 +424,14 @@ export const MobileDemoLoopStage: React.FC = () => {
               {activeScene === 'muscles' && (
                 <div className="flex flex-1 flex-col items-center justify-between">
                   <div className="flex w-full items-center justify-between">
-                    <span className="font-display text-[15px] font-extrabold text-[var(--ink-primary)]">
+                    <span className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                       MuscleMap
                     </span>
                     <button
                       type="button"
                       data-phone-target="stage-action"
                       onClick={() => setManualScene('muscles')}
-                      className="rounded-full px-2.5 py-1 text-[10.5px] font-extrabold transition-colors cursor-pointer"
+                      className="rounded-md px-2.5 py-1 text-[11px] font-extrabold transition-colors cursor-pointer"
                       style={{
                         backgroundColor: isRevealed
                           ? 'var(--brand-accent)'
@@ -446,11 +451,11 @@ export const MobileDemoLoopStage: React.FC = () => {
                     />
                   </div>
 
-                  <div className="grid w-full grid-cols-2 gap-1.5 text-center text-[10.5px] font-bold">
-                    <div className="rounded-xl bg-[var(--bg-surface-alt)] py-2 text-[var(--ink-primary)]">
+                  <div className="grid w-full grid-cols-2 gap-2 text-center text-[11px] font-bold">
+                    <div className="rounded-xl bg-[var(--bg-surface-alt)] py-2.5 text-[var(--ink-primary)]">
                       {isRevealed ? 'Chest · 14h' : 'Chest · 12 sets'}
                     </div>
-                    <div className="rounded-xl bg-[var(--bg-surface-alt)] py-2 text-[var(--brand-primary)]">
+                    <div className="rounded-xl bg-[var(--bg-surface-alt)] py-2.5 text-[var(--brand-primary)]">
                       {isRevealed ? 'Legs · Fresh' : 'Quads · 11 sets'}
                     </div>
                   </div>
@@ -458,16 +463,16 @@ export const MobileDemoLoopStage: React.FC = () => {
               )}
 
               {activeScene === 'club' && (
-                <div className="flex flex-1 flex-col gap-3">
+                <div className="flex flex-1 flex-col gap-3.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-display text-[15px] font-extrabold text-[var(--ink-primary)]">
+                    <span className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                       Mutual Club
                     </span>
                     <button
                       type="button"
                       data-phone-target="stage-action"
                       onClick={() => setManualScene('club')}
-                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10.5px] font-extrabold transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-[11px] font-extrabold transition-colors cursor-pointer"
                       style={{
                         backgroundColor: isRevealed
                           ? 'var(--brand-primary)'
@@ -480,26 +485,26 @@ export const MobileDemoLoopStage: React.FC = () => {
                     </button>
                   </div>
 
-                  <div className="rounded-2xl bg-[var(--bg-surface-alt)] p-3.5">
+                  <div className="rounded-2xl bg-[var(--bg-surface-alt)] p-4">
                     <div className="flex items-center gap-2.5">
                       <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--brand-primary)] text-[11px] font-extrabold text-[var(--brand-primary-ink)]">
                         AR
                       </span>
                       <div>
-                        <p className="text-[12px] font-extrabold text-[var(--ink-primary)]">
-                          Arjun · #18
+                        <p className="text-[12.5px] font-extrabold text-[var(--ink-primary)]">
+                          Aarav · #18
                         </p>
-                        <p className="text-[10px] font-semibold text-[var(--ink-muted)]">
-                          Self-logged · Private kg
+                        <p className="text-[10.5px] font-semibold text-[var(--ink-muted)]">
+                          Demo note · Private kg
                         </p>
                       </div>
                     </div>
-                    <p className="mt-3 text-[12.5px] leading-[1.55] font-semibold text-[var(--ink-primary)]">
+                    <p className="mt-3 text-[13px] leading-[1.55] font-semibold text-[var(--ink-primary)]">
                       {isRevealed
                         ? '"75 kg sled push steady rakha. Tuesday ke baad legs heavy the, phir bhi show up kiya."'
                         : '"Kept sled push steady. Heavy legs after Tuesday, still showed up."'}
                     </p>
-                    <div className="mt-3 flex items-center justify-between text-[11px] font-bold text-[var(--brand-primary)]">
+                    <div className="mt-3.5 flex items-center justify-between border-t border-[var(--border-subtle)] pt-2.5 text-[11px] font-bold text-[var(--brand-primary)]">
                       <span className="inline-flex items-center gap-1">
                         <HeartHandshake size={13} />
                         {isRevealed ? '4 respect' : '3 respect'}
@@ -512,7 +517,7 @@ export const MobileDemoLoopStage: React.FC = () => {
             </div>
 
             {/* Real Mobile Bottom Tab Bar inside the Phone */}
-            <div className="grid grid-cols-4 bg-[var(--bg-surface-alt)] px-2 pt-2 pb-1">
+            <div className="grid grid-cols-4 border-t border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2 pt-2 pb-1">
               {(
                 [
                   { id: 'voice', label: 'Log', Icon: Mic },
@@ -528,7 +533,7 @@ export const MobileDemoLoopStage: React.FC = () => {
                     type="button"
                     data-phone-target={id}
                     onClick={() => setManualScene(id)}
-                    className="flex flex-col items-center gap-0.5 py-1 text-[9.5px] font-extrabold cursor-pointer"
+                    className="flex flex-col items-center gap-0.5 py-1 text-[10px] font-extrabold cursor-pointer"
                     style={{
                       color: active ? 'var(--brand-primary)' : 'var(--ink-muted)',
                     }}
@@ -541,8 +546,8 @@ export const MobileDemoLoopStage: React.FC = () => {
             </div>
 
             {/* Home Indicator */}
-            <div className="flex justify-center bg-[var(--bg-surface-alt)] pb-1.5">
-              <span className="h-1 w-24 rounded-full bg-[var(--ink-muted)]/35" aria-hidden="true" />
+            <div className="flex justify-center bg-[var(--bg-surface-alt)] pb-2">
+              <span className="h-[4px] w-24 rounded-[2px] bg-[var(--ink-muted)]/35" aria-hidden="true" />
             </div>
           </div>
         </div>

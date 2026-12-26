@@ -267,7 +267,8 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
               onChange={(event) =>
                 onQuickLanguageChange?.(event.target.value as SupportedLanguageCode)
               }
-              className="h-11 max-w-[82px] cursor-pointer appearance-none rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-0 pr-5 pl-2.5 text-[11.5px] leading-[42px] font-bold text-[var(--ink-primary)] focus:border-[var(--brand-primary)]"
+              style={{ WebkitAppearance: 'none', appearance: 'none', backgroundImage: 'none' }}
+              className="h-11 max-w-[88px] cursor-pointer appearance-none rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-0 pr-6 pl-2.5 text-[11.5px] leading-[42px] font-bold text-[var(--ink-primary)] focus:border-[var(--brand-primary)]"
             >
               {LANGUAGE_OPTIONS.map((option) => (
                 <option key={option.code} value={option.code}>
@@ -320,13 +321,12 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2">
               <span
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                className="inline-flex items-center gap-1.5 text-[11.5px] font-extrabold tracking-[0.04em] uppercase"
                 style={{
-                  backgroundColor: 'var(--state-success-bg)',
                   color: 'var(--state-success-ink)',
                 }}
               >
-                <Check size={12} strokeWidth={2.8} />
+                <Check size={13} strokeWidth={2.8} />
                 1 of 2 ready
               </span>
             </div>
@@ -350,7 +350,7 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
           <button
             type="button"
             onClick={onOpenStage2}
-            className="larch-flow-btn mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
+            className="larch-flow-btn mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
           >
             Personalize
             <ChevronRight size={15} strokeWidth={2.4} />
@@ -434,7 +434,7 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
             }}
           >
             <span
-              className="mb-1.5 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1 text-[11px] font-bold text-[var(--brand-primary)]"
+              className="mb-1.5 whitespace-nowrap rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--brand-primary)]"
               style={{ boxShadow: 'var(--shadow-card)' }}
             >
               {copy.todayTapToLog}
@@ -515,7 +515,7 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
                 </div>
 
                 <span
-                  className="mt-1.5 max-w-[144px] truncate rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--ink-primary)]"
+                  className="mt-1.5 max-w-[144px] truncate rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2 py-0.5 text-[11px] font-bold text-[var(--ink-primary)]"
                   style={{ boxShadow: 'var(--shadow-card)' }}
                 >
                   {formatShortDate(checkpoint.dateISO)} · {checkpoint.title}
@@ -545,7 +545,7 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
           <button
             type="button"
             onClick={() => setVisibleLimit((prev) => prev + 30)}
-            className="larch-flow-btn mt-2 min-h-[44px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 text-[13px] font-bold text-[var(--ink-primary)]"
+            className="larch-flow-btn mt-2 min-h-[44px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-5 text-[13px] font-bold text-[var(--ink-primary)]"
           >
             Show earlier checkpoints ({sortedCheckpoints.length - visibleLimit} more)
           </button>

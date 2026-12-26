@@ -33,8 +33,8 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
   };
 
   return (
-    <footer className="fc-df-footer mt-14">
-      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:py-14">
+    <footer className="fc-df-footer mt-20">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-16">
         <div className="grid gap-5 md:grid-cols-12">
           {/* Chamfered Brand & Launch Box */}
           <div className="fc-df-cut md:col-span-5">
@@ -59,7 +59,7 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
           {/* Chamfered Product Column */}
           <div className="fc-df-cut md:col-span-3">
             <div className="fc-df-cut-inner p-6">
-              <p className="text-[11px] font-extrabold tracking-[0.1em] text-[#F2BE4E] uppercase">
+              <p className="text-[11px] font-extrabold tracking-[0.1em] text-[#F59E0B] uppercase">
                 Product
               </p>
               <ul className="mt-4 space-y-2.5 text-[14px] font-semibold text-white/80">
@@ -75,7 +75,7 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
                 </li>
                 <li>
                   <a href="#sarvam" className="transition-colors hover:text-white">
-                    11 Sarvam AI Routes
+                    11 Sarvam AI Products
                   </a>
                 </li>
                 <li>
@@ -96,7 +96,7 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
           <div className="fc-df-cut md:col-span-4">
             <div className="fc-df-cut-inner flex flex-col justify-between p-6">
               <div>
-                <p className="text-[11px] font-extrabold tracking-[0.1em] text-[#F2BE4E] uppercase">
+                <p className="text-[11px] font-extrabold tracking-[0.1em] text-[#F59E0B] uppercase">
                   Open Source &amp; Architecture
                 </p>
                 <ul className="mt-4 space-y-2.5 text-[14px] font-semibold text-white/80">
