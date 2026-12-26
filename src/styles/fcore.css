@@ -447,6 +447,26 @@
     opacity: 1;
   }
 
+  .fc-nav--on-dark .fc-nav-link {
+    color: rgba(250, 248, 244, 0.8);
+    font-weight: 600;
+    font-size: 13.5px;
+  }
+
+  .fc-nav--on-dark .fc-nav-item:hover > .fc-nav-link,
+  .fc-nav--on-dark .fc-nav-link:focus-visible,
+  .fc-nav--on-dark .fc-nav-item.is-current > .fc-nav-link {
+    color: #faf8f4;
+  }
+
+  .fc-nav--on-dark .fc-rls-secondary {
+    color: #f59e0b;
+  }
+
+  .fc-nav--on-dark .fc-nav-underline {
+    background-color: #f59e0b;
+  }
+
   /* ------------------------------------------------------------------------
      3. SmoothCursor (spring-smoothed directional desktop pointer)
      ------------------------------------------------------------------------ */

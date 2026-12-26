@@ -8,6 +8,7 @@ export interface LetterSwapNavItem {
 export interface LetterSwapNavProps {
   items: readonly LetterSwapNavItem[];
   ariaLabel?: string;
+  onDark?: boolean;
   className?: string;
 }
 
@@ -87,6 +88,7 @@ const SwapWordLink: React.FC<{
 export const LetterSwapNav: React.FC<LetterSwapNavProps> = ({
   items,
   ariaLabel = 'Primary',
+  onDark = false,
   className = '',
 }) => {
   const ulRef = useRef<HTMLUListElement | null>(null);
@@ -120,7 +122,7 @@ export const LetterSwapNav: React.FC<LetterSwapNavProps> = ({
   }, []);
 
   return (
-    <nav aria-label={ariaLabel} className={className}>
+    <nav aria-label={ariaLabel} className={`${onDark ? 'fc-nav--on-dark' : ''} ${className}`.trim()}>
       <ul
         ref={ulRef}
         className="fc-nav-list"
