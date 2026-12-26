@@ -107,12 +107,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       </header>
 
       <main>
-        {/* 1. Single Full-Bleed Aspirational Underdog Hero */}
+        {/* 1. Single Full-Bleed Controlled-Motion Hero */}
         <section className="relative w-full overflow-hidden bg-[#0A0907]">
           <div className="relative flex min-h-[82vh] w-full items-center justify-center overflow-hidden">
             <img
-              src="/images/editorial/hero-underdog-dawn.jpg"
-              alt="Solitary athlete running along a rain-slicked road toward a golden dawn horizon"
+              src="/images/editorial/hero-controlled-motion.jpg"
+              alt="Monochrome panning motion-blur photograph of a solitary runner striding across dark horizontal architectural slats"
               className="absolute inset-0 h-full w-full object-cover object-center"
             />
             <div
@@ -120,7 +120,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               className="absolute inset-0"
               style={{
                 background:
-                  'linear-gradient(180deg, rgba(6,6,5,0.44) 0%, rgba(6,6,5,0.34) 44%, rgba(6,6,5,0.78) 100%)',
+                  'radial-gradient(ellipse at center, rgba(8,7,6,0.46) 0%, rgba(8,7,6,0.68) 72%, rgba(8,7,6,0.86) 100%)',
               }}
             />
 

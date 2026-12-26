@@ -63,7 +63,7 @@ All website and footer photography in `public/images/` consists of real editoria
 
 | Asset | Source & Photographer | License |
 | --- | --- | --- |
-| `public/images/editorial/hero-underdog-dawn.jpg` | Unsplash [JnoNcfFwrNA](https://unsplash.com/photos/silhouette-photo-of-a-person-running-on-road-JnoNcfFwrNA) by Lucas Favre | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
+| `public/images/editorial/hero-controlled-motion.jpg` | Unsplash [6XWZ30w-p28](https://unsplash.com/photos/man-running-on-a-track-at-night-6XWZ30w-p28) by Nikita Pishchugin | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
 | `public/images/editorial/barbell-chiaroscuro.jpg` | Unsplash [4dlhin0ghOk](https://unsplash.com/photos/man-lifting-barbell-in-dark-gym-4dlhin0ghOk) by Anastase Maragos | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
 | `public/images/editorial/iron-chalk.jpg` | Unsplash [JWK2H-2qz1Y](https://unsplash.com/photos/a-black-and-white-photo-of-a-dumbbell-JWK2H-2qz1Y) by Paweł Bulwan | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
 | `public/images/editorial/stairs-spotlight.jpg` | Unsplash [FxlYmu_To7o](https://unsplash.com/photos/man-running-on-staircase-FxlYmu_To7o) by Steven Erixon | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
