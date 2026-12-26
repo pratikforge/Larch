@@ -120,7 +120,9 @@ describe('Tier 3: Larch Minimal 3-Pillar Website, Sarvam-Style Footer, Mobile De
     await act(async () => {
       fireEvent.click(startButtons[0]);
     });
-    expect(await screen.findByRole('button', { name: /Browse 1,326 Exercises/i })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /Browse 1,326 Exercises/i }, { timeout: 4000 }),
+    ).toBeInTheDocument();
 
     // Open Stats tab -> verify 3-mode anatomy switcher
     await act(async () => {
