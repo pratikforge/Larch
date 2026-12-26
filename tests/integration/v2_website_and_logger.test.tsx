@@ -15,10 +15,13 @@ describe('Tier 3: Larch Editorial Kinetic Website, Mobile Replica Demo, Pro Logg
     const onNavigate = vi.fn();
     render(<LandingPage onNavigate={onNavigate} />);
 
-    // Announcement ribbon, fake Google reviews, and raw /api/sarvam UI strings are absent
+    // Announcement ribbon, fake Google reviews, raw /api/sarvam strings, cost/$0 claims, and floating widgets are absent
     expect(screen.queryByText(/Built for Sarvam AI Year-End Hackathon/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Google reviews/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/\/api\/sarvam\//i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\$0/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Open page contents/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/07:32/)).not.toBeInTheDocument();
 
     // Hero, ticker, THE METHOD accordion, FIND YOUR RHYTHM, FOLLOWABLE SPLITS, HOW IT WORKS
     expect(
@@ -54,6 +57,7 @@ describe('Tier 3: Larch Editorial Kinetic Website, Mobile Replica Demo, Pro Logg
     expect(
       screen.getByRole('heading', { level: 2, name: /SHARE YOUR CHECKPOINT/i }),
     ).toBeInTheDocument();
+    expect(screen.getByText(/offline-first exercises/i)).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: /QUESTIONS/i })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 2, name: /SEE YOU ON THE FLOOR/i })).not.toBeInTheDocument();
 
@@ -78,13 +82,7 @@ describe('Tier 3: Larch Editorial Kinetic Website, Mobile Replica Demo, Pro Logg
     });
     expect(document.documentElement.dataset.colorMode).toBe('light');
 
-    // Floating Contents drawer + Try Live Demo navigation
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Contents/i }));
-    });
-    const contentsDialog = screen.getByRole('dialog', { name: /Page contents/i });
-    expect(within(contentsDialog).getByRole('button', { name: /Open Mobile Demo/i })).toBeInTheDocument();
-
+    // Try Live Demo navigation
     const demoButtons = screen.getAllByRole('button', { name: /Try Live Demo/i });
     await act(async () => {
       fireEvent.click(demoButtons[0]);

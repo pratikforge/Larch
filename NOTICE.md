@@ -57,5 +57,18 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## 3. Editorial & Brand Photography (Pexels License & Unsplash License)
+
+All website and footer photography in `public/images/` consists of real photographs used under permissive commercial licenses (no AI-generated photos):
+
+| Asset | Source & Photographer | License |
+| --- | --- | --- |
+| `public/images/editorial/turf-plates.jpg` | Pexels Photo [#4164655](https://www.pexels.com/photo/person-in-black-shoes-sitting-beside-barbell-4164655/) | [Pexels License](https://www.pexels.com/license/) (Commercial use permitted) |
+| `public/images/editorial/barbell-chalk.jpg` | Unsplash [`photo-1517836357463-d25dfeac3438`](https://images.unsplash.com/photo-1517836357463-d25dfeac3438) by Victor Freitas | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
+| `public/images/editorial/hyrox-sled.jpg` | Pexels Photo [#20379134](https://www.pexels.com/photo/athlete-pushing-weighted-sled-outdoors-20379134/) | [Pexels License](https://www.pexels.com/license/) (Commercial use permitted) |
+| `public/images/editorial/kettlebell-portrait.jpg` | Unsplash [`photo-1683889843003-a4ea8bb8204a`](https://images.unsplash.com/photo-1683889843003-a4ea8bb8204a) by HamZa NOUASRIA | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
+| `public/images/editorial/training-partners.jpg` | Unsplash [`photo-1758875569286-109f63a93a8f`](https://images.unsplash.com/photo-1758875569286-109f63a93a8f) | [Unsplash License](https://unsplash.com/license) (Commercial use permitted) |
+| `public/images/larch-footer-tapestry.jpg` | Pexels Photo [#34508841](https://www.pexels.com/photo/autumn-forest-with-golden-larch-trees-34508841/) (canopy crop) | [Pexels License](https://www.pexels.com/license/) (Commercial use permitted) |
+
 ------------------------------------------------------------------------------
 ```

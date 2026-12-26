@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { ArrowRight, ArrowUpRight, List, X } from 'lucide-react';
+import React from 'react';
+import { ArrowRight, ArrowUpRight } from 'lucide-react';
 import { LarchLogo } from '../common/LarchLogo';
 import {
   DitheredFooter,
@@ -22,7 +22,7 @@ import {
   HowItWorksSection,
   MethodAccordionSection,
 } from './HeatStyleSections';
-import { FloatingScrollClock, KineticHeroTicker } from './KineticPrimitives';
+import { KineticHeroTicker } from './KineticPrimitives';
 
 export interface LandingPageProps {
   onNavigate: (path: string) => void;
@@ -43,25 +43,25 @@ const HERO_PANELS = [
     time: '06:15',
     caption: 'Warm-Up',
     image: '/images/editorial/turf-plates.jpg',
-    alt: 'Training shoes poised on warm ochre gym turf beside iron plates',
+    alt: 'Athlete lacing black training shoes beside heavy conditioning ropes on a dark gym floor',
   },
   {
     time: '06:30',
     caption: 'First Set',
     image: '/images/editorial/barbell-chalk.jpg',
-    alt: 'Chalked hands gripping a matte black barbell in golden morning light',
+    alt: 'Lifter gripping a loaded steel barbell over matte black gym floor tiles',
   },
   {
     time: '06:55',
     caption: 'HYROX Engine',
     image: '/images/editorial/hyrox-sled.jpg',
-    alt: 'Athlete driving a heavy matte black prowler sled across gym turf',
+    alt: 'Athlete driving a heavy weighted prowler sled across dark gym turf',
   },
   {
     time: '07:15',
     caption: 'Club Spot',
     image: '/images/editorial/kettlebell-portrait.jpg',
-    alt: 'Athlete resting with a kettlebell in warm morning studio light',
+    alt: 'Focused athlete holding a matte iron kettlebell in a dark modern strength gym',
   },
 ] as const;
 
@@ -71,27 +71,13 @@ const TICKER_ITEMS = [
   'FOLLOWABLE CLUB SPLITS',
   '10 INDIAN LANGUAGES',
   '11 SARVAM AI PRODUCTS',
-  '$0 CLOUD PHOTO COST',
+  'ON-DEVICE PHOTO VAULT',
 ] as const;
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
-  const [contentsOpen, setContentsOpen] = useState(false);
-
   useProgressiveDisclosure('/');
 
-  useEffect(() => {
-    if (!contentsOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setContentsOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [contentsOpen]);
-
   const handleAnchorJump = (id: string) => {
-    setContentsOpen(false);
     const target = document.getElementById(id);
     if (target) {
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -225,7 +211,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <div className="group relative aspect-[4/3] overflow-hidden rounded-lg bg-[#141210]">
                   <img
                     src="/images/editorial/barbell-chalk.jpg"
-                    alt="Chalked hands gripping a steel barbell for personal checkpoint logging"
+                    alt="Lifter gripping a loaded steel barbell over matte black gym tiles"
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
@@ -283,7 +269,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <div className="group relative aspect-[4/3] overflow-hidden rounded-lg bg-[#141210]">
                   <img
                     src="/images/editorial/training-partners.jpg"
-                    alt="Two lifting partners fist-bumping beside a squat rack"
+                    alt="Two gym training partners preparing together beside a loaded barbell in a rack bay"
                     loading="lazy"
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
@@ -376,78 +362,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
 
       {/* Sarvam-inspired Golden Larch Tapestry Footer */}
       <DitheredFooter githubUrl={GITHUB_URL} onNavigate={onNavigate} />
-
-      {/* Floating Bottom-Right Live Chapter Clock (exact HEAT bottom-right scroll tracker, zero pill) */}
-      <FloatingScrollClock />
-
-      {/* Floating Bottom-Left Contents Drawer */}
-      <div className="fixed bottom-5 left-5 z-40">
-        {contentsOpen ? (
-          <div
-            role="dialog"
-            aria-label="Page contents"
-            className="w-[244px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3.5 shadow-[var(--shadow-float)]"
-          >
-            <div className="flex items-center justify-between px-1.5 pb-2">
-              <span className="font-mono text-[11px] font-bold tracking-[0.1em] text-[var(--ink-muted)] uppercase">
-                Contents
-              </span>
-              <button
-                type="button"
-                onClick={() => setContentsOpen(false)}
-                aria-label="Close contents"
-                className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-muted)] hover:bg-[var(--bg-surface)] hover:text-[var(--ink-primary)] cursor-pointer"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-            <nav aria-label="Section shortcuts" className="space-y-0.5 text-[13px] font-bold">
-              {[
-                { id: 'top', label: 'Hero' },
-                { id: 'method', label: 'The Method' },
-                { id: 'rhythm', label: 'Find Your Rhythm' },
-                { id: 'splits', label: 'Followable Splits' },
-                { id: 'demo', label: 'Live Mobile Demo' },
-                { id: 'sarvam', label: '11 Sarvam AI Products' },
-                { id: 'club', label: 'Club & This Week' },
-                { id: 'sharing', label: 'Share Your Checkpoint' },
-                { id: 'faq', label: 'Questions' },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => handleAnchorJump(item.id)}
-                  className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-surface)] cursor-pointer"
-                >
-                  <span>{item.label}</span>
-                  <ArrowRight className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
-                </button>
-              ))}
-              <button
-                type="button"
-                onClick={() => {
-                  setContentsOpen(false);
-                  onNavigate('/demo');
-                }}
-                className="mt-1.5 flex w-full items-center justify-between rounded-md bg-[var(--brand-primary)] px-2.5 py-2 text-left text-[var(--brand-primary-ink)] cursor-pointer"
-              >
-                <span>Open Mobile Demo</span>
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </nav>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setContentsOpen(true)}
-            aria-label="Open page contents"
-            className="inline-flex items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/95 px-4 py-2.5 text-[13px] font-bold text-[var(--ink-primary)] shadow-[var(--shadow-float)] backdrop-blur-md transition-transform hover:-translate-y-0.5 cursor-pointer"
-          >
-            <List className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
-            <span>Contents</span>
-          </button>
-        )}
-      </div>
     </div>
   );
 };
