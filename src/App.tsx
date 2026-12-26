@@ -46,6 +46,7 @@ import {
   getThemeById,
   loadOtaThemeManifest,
 } from './lib/themeEngine';
+import { useColorMode } from './lib/colorMode';
 
 export interface AppProps {
   autoSeedDemo?: boolean;
@@ -237,6 +238,7 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
   const [pendingRoutine, setPendingRoutine] = useState<WorkoutRoutine | null>(null);
   const [stackDrawerOpen, setStackDrawerOpen] = useState(false);
   const [sidebarMode, setSidebarMode] = useState<SidebarMode>('expanded');
+  const [colorMode] = useColorMode();
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current !== null) {
@@ -332,7 +334,7 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
 
   useEffect(() => {
     applyThemeTokens(activeThemeId, manifest);
-  }, [activeThemeId, manifest]);
+  }, [activeThemeId, manifest, colorMode]);
 
   useEffect(() => {
     if (!stackDrawerOpen) return;

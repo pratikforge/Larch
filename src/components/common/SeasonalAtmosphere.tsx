@@ -7,20 +7,20 @@ export interface SeasonalAtmosphereProps {
 }
 
 const WINTER_BULBS = [
-  { x: 52, y: 15, c: '#C43B2B' },
-  { x: 118, y: 21, c: '#D89B28' },
-  { x: 184, y: 17, c: '#2B5D47' },
-  { x: 252, y: 22, c: '#C43B2B' },
-  { x: 320, y: 16, c: '#D89B28' },
-  { x: 388, y: 21, c: '#2E7D5B' },
-  { x: 456, y: 16, c: '#C43B2B' },
-  { x: 524, y: 22, c: '#D89B28' },
-  { x: 592, y: 17, c: '#2B5D47' },
-  { x: 660, y: 21, c: '#C43B2B' },
-  { x: 728, y: 16, c: '#D89B28' },
-  { x: 796, y: 21, c: '#2E7D5B' },
-  { x: 864, y: 16, c: '#C43B2B' },
-  { x: 932, y: 20, c: '#D89B28' },
+  { x: 52, y: 15, c: '#C4492D' },
+  { x: 118, y: 21, c: '#E5A932' },
+  { x: 184, y: 17, c: '#D4941E' },
+  { x: 252, y: 22, c: '#C4492D' },
+  { x: 320, y: 16, c: '#E5A932' },
+  { x: 388, y: 21, c: '#F2C14E' },
+  { x: 456, y: 16, c: '#C4492D' },
+  { x: 524, y: 22, c: '#E5A932' },
+  { x: 592, y: 17, c: '#D4941E' },
+  { x: 660, y: 21, c: '#C4492D' },
+  { x: 728, y: 16, c: '#E5A932' },
+  { x: 796, y: 21, c: '#F2C14E' },
+  { x: 864, y: 16, c: '#C4492D' },
+  { x: 932, y: 20, c: '#E5A932' },
 ];
 
 const FESTIVE_BULBS = [
@@ -65,14 +65,14 @@ export const SeasonalAtmosphere: React.FC<SeasonalAtmosphereProps> = React.memo(
     const bulbs = isFestive ? FESTIVE_BULBS : WINTER_BULBS;
 
     const moteColor = isWinter
-      ? 'rgba(43, 93, 71, 0.22)'
+      ? 'rgba(229, 169, 50, 0.28)'
       : isSpring
         ? 'rgba(184, 74, 98, 0.24)'
         : isAutumn
-          ? 'rgba(158, 75, 40, 0.24)'
+          ? 'rgba(196, 132, 24, 0.28)'
           : isFestive
-            ? 'rgba(196, 132, 24, 0.28)'
-            : 'rgba(158, 75, 40, 0.14)';
+            ? 'rgba(229, 169, 50, 0.32)'
+            : 'rgba(184, 120, 20, 0.20)';
 
     return (
       <div
@@ -112,13 +112,13 @@ export const SeasonalAtmosphere: React.FC<SeasonalAtmosphereProps> = React.memo(
           >
             <path
               d="M8 34C18 22 34 15 54 12M20 26C24 14 34 8 44 6M26 24C34 26 42 29 50 34"
-              stroke="#2B5D47"
+              stroke="var(--brand-primary)"
               strokeWidth="2"
               strokeLinecap="round"
             />
-            <circle cx="24" cy="24" r="3.2" fill="#B5382A" />
-            <circle cx="31" cy="21" r="2.8" fill="#B5382A" />
-            <circle cx="28" cy="28" r="2.6" fill="#B5382A" />
+            <circle cx="24" cy="24" r="3.2" fill="var(--brand-accent)" />
+            <circle cx="31" cy="21" r="2.8" fill="var(--brand-accent)" />
+            <circle cx="28" cy="28" r="2.6" fill="var(--brand-accent)" />
           </svg>
         )}
 

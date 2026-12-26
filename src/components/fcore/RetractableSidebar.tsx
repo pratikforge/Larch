@@ -13,6 +13,7 @@ import {
 import type { SupportedLanguageCode, TabId } from '../../contracts/types';
 import { getCopy } from '../../lib/i18n';
 import { LarchLogo } from '../common/LarchLogo';
+import { ThemeToggle } from './ThemeToggle';
 
 export type SidebarMode = 'expanded' | 'collapsed' | 'hidden';
 
@@ -62,7 +63,7 @@ export const RetractableSidebar: React.FC<RetractableSidebarProps> = ({
           type="button"
           onClick={() => onChangeMode('expanded')}
           aria-label="Show workspace sidebar"
-          className="fixed top-4 left-4 z-40 hidden min-h-[40px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/95 px-3.5 text-[12.5px] font-bold text-[var(--ink-primary)] shadow-[var(--shadow-card)] backdrop-blur-md lg:inline-flex cursor-pointer"
+          className="fixed top-4 left-4 z-40 hidden min-h-[40px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-[12.5px] font-bold text-[var(--ink-primary)] shadow-[var(--shadow-card)] backdrop-blur-md lg:inline-flex cursor-pointer"
         >
           <PanelLeft size={16} className="text-[var(--brand-primary)]" />
           <span>Sidebar</span>
@@ -80,7 +81,7 @@ export const RetractableSidebar: React.FC<RetractableSidebarProps> = ({
             aria-label="Back to Larch homepage"
             className="inline-flex min-w-0 items-center gap-2 overflow-hidden"
           >
-            <LarchLogo size={24} showWordmark={mode === 'expanded'} />
+            <LarchLogo size={32} showWordmark={mode === 'expanded'} />
           </a>
 
           <button
@@ -120,7 +121,7 @@ export const RetractableSidebar: React.FC<RetractableSidebarProps> = ({
                 className="flex min-h-[44px] w-full items-center gap-3 rounded-xl px-3 text-[13.5px] font-bold transition-colors cursor-pointer"
                 style={{
                   backgroundColor: active ? 'var(--brand-primary)' : 'transparent',
-                  color: active ? '#FFFFFF' : 'var(--ink-primary)',
+                  color: active ? 'var(--brand-primary-ink)' : 'var(--ink-primary)',
                   justifyContent: mode === 'collapsed' ? 'center' : 'flex-start',
                 }}
               >
@@ -133,6 +134,10 @@ export const RetractableSidebar: React.FC<RetractableSidebarProps> = ({
 
         {/* Bottom Utility Actions */}
         <div className="flex flex-col gap-2 border-t border-[var(--border-subtle)] p-3">
+          <div className={mode === 'collapsed' ? 'flex justify-center' : 'flex justify-start'}>
+            <ThemeToggle compact={mode === 'collapsed'} />
+          </div>
+
           <button
             type="button"
             onClick={onOpenSarvamStack}

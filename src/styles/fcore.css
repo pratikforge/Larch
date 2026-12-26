@@ -19,9 +19,9 @@
     overflow: hidden;
     padding: 12px 34px;
     border-radius: 100px;
-    border: 1.5px solid rgba(26, 25, 24, 0.24);
+    border: 1.5px solid var(--border-subtle, #e5dccb);
     background-color: var(--bg-surface-alt, #ffffff);
-    color: var(--ink-primary, #1a1918);
+    color: var(--ink-primary, #181510);
     font-family: var(--font-display);
     font-size: 14px;
     font-weight: 700;
@@ -110,7 +110,7 @@
   .fc-flow-btn.is-active:not(:disabled),
   .fc-flow-btn[aria-pressed="true"]:not(:disabled) {
     border-color: transparent;
-    color: #ffffff;
+    color: var(--brand-primary-ink, #ffffff);
     border-radius: 14px;
     text-decoration: none;
   }
@@ -136,7 +136,7 @@
   .fc-flow-btn.is-active:not(:disabled) .fc-flow-arr-left,
   .fc-flow-btn[aria-pressed="true"]:not(:disabled) .fc-flow-arr-left {
     left: 13px;
-    stroke: #ffffff;
+    stroke: var(--brand-primary-ink, #ffffff);
   }
 
   .fc-flow-btn:hover:not(:disabled) .fc-flow-arr-right,
@@ -144,22 +144,32 @@
   .fc-flow-btn.is-active:not(:disabled) .fc-flow-arr-right,
   .fc-flow-btn[aria-pressed="true"]:not(:disabled) .fc-flow-arr-right {
     right: -25%;
-    stroke: #ffffff;
+    stroke: var(--brand-primary-ink, #ffffff);
   }
 
   /* Primary Filled Variant */
   .fc-flow-btn--primary {
-    background-color: var(--brand-primary, #2b5d47);
-    border-color: var(--brand-primary, #2b5d47);
-    color: #ffffff;
+    background-color: var(--brand-primary, #9a6408);
+    border-color: var(--brand-primary, #9a6408);
+    color: var(--brand-primary-ink, #ffffff);
   }
 
   .fc-flow-btn--primary .fc-flow-arr {
-    stroke: #ffffff;
+    stroke: var(--brand-primary-ink, #ffffff);
   }
 
   .fc-flow-btn--primary .fc-flow-circle {
-    background-color: var(--hold-wave-bg, #1c2621);
+    background-color: #7c4d04;
+  }
+
+  .fc-flow-btn--primary:hover:not(:disabled),
+  .fc-flow-btn--primary:focus-visible:not(:disabled) {
+    color: #ffffff;
+  }
+
+  .fc-flow-btn--primary:hover:not(:disabled) .fc-flow-arr-left,
+  .fc-flow-btn--primary:focus-visible:not(:disabled) .fc-flow-arr-left {
+    stroke: #ffffff;
   }
 
   /* Accent Variant (Winter Berry / Festive) */
@@ -666,7 +676,7 @@
     width: 170px;
     height: 170px;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(43, 93, 71, 0.16) 0%, rgba(43, 93, 71, 0) 70%);
+    background: radial-gradient(circle, rgba(229, 169, 50, 0.22) 0%, rgba(229, 169, 50, 0) 70%);
     pointer-events: none;
     will-change: transform;
   }
@@ -675,14 +685,14 @@
     flex: 1;
     height: 4px;
     border-radius: 9999px;
-    background: var(--border-subtle, #e3dfd8);
+    background: var(--border-subtle, #e5dccb);
     overflow: hidden;
   }
 
   .fc-cf-progress-fill {
     height: 100%;
     border-radius: 9999px;
-    background: linear-gradient(90deg, var(--brand-primary, #2b5d47), #4e9a78);
+    background: linear-gradient(90deg, var(--brand-primary, #9a6408), #f2be4e);
     will-change: width;
   }
 
@@ -717,7 +727,7 @@
   }
 
   .fc-faq-item {
-    border-bottom: 1px dotted #cfc9bf;
+    border-bottom: 1px dotted var(--border-subtle, #d8ceb9);
   }
 
   .fc-faq-item:last-child {
@@ -784,22 +794,22 @@
      8. DitheredFooter (stochastic SVG-dither spotlight + chamfered columns)
      ------------------------------------------------------------------------ */
   .fc-df-footer {
-    --df-accent: #4aa078;
-    background-color: var(--hold-wave-bg, #1c2621);
-    color: #faf9f7;
+    --df-accent: #e5a932;
+    background-color: #13110d;
+    color: #f7f3ea;
     overflow: hidden;
-    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-top: 1px solid rgba(247, 243, 234, 0.1);
   }
 
   .fc-df-cut {
     clip-path: polygon(0 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%);
-    background: rgba(255, 255, 255, 0.12);
+    background: rgba(229, 169, 50, 0.22);
     padding: 1px;
   }
 
   .fc-df-cut-inner {
     clip-path: polygon(0 0, 100% 0, 100% calc(100% - 17.5px), calc(100% - 17.5px) 100%, 0 100%);
-    background: #17201c;
+    background: #1a1610;
     height: 100%;
   }
 
@@ -862,7 +872,7 @@
     font-weight: 800;
     line-height: 0.82;
     letter-spacing: -0.055em;
-    color: #1c2621;
+    color: #13110d;
   }
 
   /* ------------------------------------------------------------------------
@@ -883,8 +893,8 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    background-color: rgba(255, 255, 255, 0.9);
-    border-right: 1px solid var(--border-subtle, #e3dfd8);
+    background-color: var(--bg-surface-alt, #ffffff);
+    border-right: 1px solid var(--border-subtle, #e5dccb);
     backdrop-filter: blur(12px);
     transition:
       width 220ms cubic-bezier(0.22, 1, 0.36, 1),

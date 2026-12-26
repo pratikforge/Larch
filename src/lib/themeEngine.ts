@@ -1,4 +1,5 @@
 import themesJson from '../../public/themes/themes.json';
+import { DARK_GOLDEN_LARCH_TOKENS, readColorMode } from './colorMode';
 import type {
   OtaThemeDefinition,
   OtaThemeManifest,
@@ -111,8 +112,11 @@ export function applyThemeTokens(
 
   if (typeof document !== 'undefined' && document.documentElement) {
     const root = document.documentElement;
+    const isDark = readColorMode() === 'dark';
     for (const tokenKey of REQUIRED_TOKEN_KEYS) {
-      const tokenValue = theme.tokens[tokenKey];
+      const tokenValue = isDark
+        ? DARK_GOLDEN_LARCH_TOKENS[tokenKey] ?? theme.tokens[tokenKey]
+        : theme.tokens[tokenKey];
       if (typeof tokenValue === 'string' && HEX_COLOR.test(tokenValue)) {
         root.style.setProperty(tokenKey, tokenValue);
       }

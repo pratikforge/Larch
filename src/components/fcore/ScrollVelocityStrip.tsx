@@ -130,7 +130,7 @@ export const ScrollVelocityStrip: React.FC<ScrollVelocityStripProps> = ({
     <div className="fc-scroll-velocity-set" aria-hidden={isClone ? 'true' : undefined}>
       {items.map((item) => (
         <div key={`${isClone ? 'clone-' : ''}${item.id}`} className="fc-scroll-velocity-item">
-          <article className="flex w-full flex-col rounded-[22px] border border-[var(--border-subtle)] bg-white p-5 shadow-[var(--shadow-card)]">
+          <article className="flex w-full flex-col rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-5 shadow-[var(--shadow-card)]">
             <span className="num-tabular text-[11px] font-extrabold text-[var(--brand-primary)]">
               {item.indexLabel}
             </span>

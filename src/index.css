@@ -4,24 +4,25 @@
 @import "./styles/fcore.css";
 
 :root {
-  /* Winter / Christmas Default OTA Tokens */
-  --bg-canvas: #FAF9F7;
-  --bg-surface: #F2F0EC;
+  /* Golden Larch Default Light Tokens */
+  --bg-canvas: #FAF8F4;
+  --bg-surface: #F2EDE4;
   --bg-surface-alt: #FFFFFF;
-  --border-subtle: #E3DFD8;
-  --ink-primary: #1A1918;
-  --ink-muted: #5F5C58;
-  --brand-primary: #2B5D47;
+  --border-subtle: #E5DCCB;
+  --ink-primary: #181510;
+  --ink-muted: #61584A;
+  --brand-primary: #9A6408;
   --brand-primary-ink: #FFFFFF;
-  --brand-primary-soft: #E6F0EB;
-  --brand-accent: #B5382A;
+  --brand-primary-soft: #F9EED7;
+  --brand-gold-bright: #E5A932;
+  --brand-accent: #B84227;
   --brand-accent-ink: #FFFFFF;
-  --brand-accent-soft: #FAEAE8;
-  --hold-wave-bg: #1C2621;
-  --path-track: #DDD8CF;
-  --cta-disabled-bg: #E8E5DF;
-  --cta-disabled-ink: #6E6A65;
-  --desktop-backdrop: #EDEAE4;
+  --brand-accent-soft: #FCEBE6;
+  --hold-wave-bg: #1B1710;
+  --path-track: #E0D5C2;
+  --cta-disabled-bg: #EAE3D6;
+  --cta-disabled-ink: #6F6658;
+  --desktop-backdrop: #EFE9DC;
 
   /* Global Theme-Invariant Semantic State Tokens */
   --state-success-ink: #1D5B3A;
@@ -30,8 +31,8 @@
   --state-warning-bg: #FDF3E1;
   --state-danger-ink: #9C2620;
   --state-danger-bg: #FCECEB;
-  --set-checked-ink: #1B4B34;
-  --set-checked-bg: #E6F4EC;
+  --set-checked-ink: #784A04;
+  --set-checked-bg: #FAF0DA;
 
   /* Confetti Palette */
   --confetti-1: #F0900C;
@@ -46,9 +47,43 @@
   --font-body: "Nunito Variable", "Nunito", "Plus Jakarta Sans Variable", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
 
   /* Radii & Elevation */
-  --shadow-card: 0 2px 8px rgba(26, 25, 24, 0.03);
-  --shadow-float: 0 12px 32px rgba(26, 25, 24, 0.10);
-  --shadow-shell: 0 24px 60px rgba(26, 25, 24, 0.08);
+  --shadow-card: 0 2px 8px rgba(24, 21, 16, 0.04);
+  --shadow-float: 0 12px 32px rgba(24, 21, 16, 0.12);
+  --shadow-shell: 0 24px 60px rgba(24, 21, 16, 0.08);
+}
+
+html[data-color-mode="dark"],
+html.dark {
+  color-scheme: dark;
+  --bg-canvas: #0E0C09;
+  --bg-surface: #171410;
+  --bg-surface-alt: #201C16;
+  --border-subtle: #332C22;
+  --ink-primary: #F7F3EA;
+  --ink-muted: #AEA493;
+  --brand-primary: #E5A932;
+  --brand-primary-ink: #181510;
+  --brand-primary-soft: #2C2314;
+  --brand-gold-bright: #F4C452;
+  --brand-accent: #E87454;
+  --brand-accent-ink: #181510;
+  --brand-accent-soft: #311D18;
+  --hold-wave-bg: #090806;
+  --path-track: #383024;
+  --cta-disabled-bg: #26211A;
+  --cta-disabled-ink: #8A8070;
+  --desktop-backdrop: #090806;
+  --state-success-ink: #7AD6A1;
+  --state-success-bg: rgba(42, 138, 86, 0.18);
+  --state-warning-ink: #F2BE4E;
+  --state-warning-bg: rgba(229, 169, 50, 0.16);
+  --state-danger-ink: #F28B77;
+  --state-danger-bg: rgba(214, 78, 56, 0.18);
+  --set-checked-ink: #F4C452;
+  --set-checked-bg: rgba(229, 169, 50, 0.16);
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.34);
+  --shadow-float: 0 16px 40px rgba(0, 0, 0, 0.52);
+  --shadow-shell: 0 24px 60px rgba(0, 0, 0, 0.45);
 }
 
 *,
@@ -62,7 +97,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100dvh;
-  overflow-x: hidden;
+  overflow-x: clip;
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
   font-family: var(--font-body);
