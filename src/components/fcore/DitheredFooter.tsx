@@ -268,7 +268,7 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
               fontWeight="800"
               letterSpacing="-18"
             >
-              larch
+              Larch
             </text>
           </svg>
         </div>
