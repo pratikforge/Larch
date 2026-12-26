@@ -112,7 +112,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             <button
               type="button"
               onClick={() => onNavigate('/demo')}
-              className={`inline-flex min-h-[38px] items-center gap-2 rounded-lg px-4 text-[13px] font-bold transition-colors cursor-pointer ${
+              className={`inline-flex min-h-[38px] items-center gap-2 rounded-full px-5 text-[13px] font-bold transition-colors cursor-pointer ${
                 overHero
                   ? 'bg-[#FAF8F4] text-[#141210] hover:bg-[#F59E0B]'
                   : 'bg-[var(--ink-primary)] text-[var(--bg-canvas)] hover:bg-[var(--brand-primary)] hover:text-[var(--brand-primary-ink)]'
@@ -159,7 +159,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => onNavigate('/demo')}
-                  className="inline-flex min-h-[46px] items-center gap-2 rounded-lg bg-[#FAF8F4] px-6 text-[13.5px] font-bold text-[#141210] shadow-lg transition-colors hover:bg-[#F59E0B] cursor-pointer"
+                  className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#FAF8F4] px-7 text-[13.5px] font-bold text-[#141210] shadow-lg transition-colors hover:bg-[#F59E0B] cursor-pointer"
                 >
                   <span>Try Live Demo</span>
                   <ArrowRight size={15} />
@@ -167,7 +167,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <button
                   type="button"
                   onClick={() => onNavigate('/app')}
-                  className="inline-flex min-h-[46px] items-center rounded-lg border border-white/35 bg-[#0A0907]/55 px-6 text-[13.5px] font-bold text-[#FAF8F4] backdrop-blur-md transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B] cursor-pointer"
+                  className="inline-flex min-h-[46px] items-center rounded-full border border-white/35 bg-[#0A0907]/55 px-7 text-[13.5px] font-bold text-[#FAF8F4] backdrop-blur-md transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B] cursor-pointer"
                 >
                   Start Fresh
                 </button>
