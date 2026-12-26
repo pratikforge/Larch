@@ -333,7 +333,7 @@ export const FindYourRhythmSection: React.FC<FindYourRhythmSectionProps> = ({
     <section id="rhythm" className="relative scroll-mt-16 overflow-hidden py-24 sm:py-32">
       {/* Full-Bleed Dark Editorial Backdrop (exact HEAT "FIND YOUR LANE") */}
       <img
-        src="/images/editorial/sprint-momentum.jpg"
+        src="/images/editorial/hero-controlled-motion.jpg"
         alt=""
         aria-hidden="true"
         loading="lazy"
@@ -344,7 +344,7 @@ export const FindYourRhythmSection: React.FC<FindYourRhythmSectionProps> = ({
         className="absolute inset-0"
         style={{
           background:
-            'linear-gradient(90deg, rgba(8, 7, 5, 0.86) 0%, rgba(8, 7, 5, 0.68) 52%, rgba(8, 7, 5, 0.56) 100%)',
+            'linear-gradient(90deg, rgba(8, 7, 5, 0.72) 0%, rgba(8, 7, 5, 0.44) 52%, rgba(8, 7, 5, 0.36) 100%)',
         }}
       />
 

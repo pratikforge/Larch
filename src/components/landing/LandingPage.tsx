@@ -111,16 +111,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         <section className="relative w-full overflow-hidden bg-[#0A0907]">
           <div className="relative flex min-h-[82vh] w-full items-center justify-center overflow-hidden">
             <img
-              src="/images/editorial/hero-controlled-motion.jpg"
-              alt="Monochrome panning motion-blur photograph of a solitary runner striding across dark horizontal architectural slats"
-              className="absolute inset-0 h-full w-full object-cover object-center"
+              src="/images/editorial/sprint-momentum.jpg"
+              alt="Monochrome panning motion-blur photograph of an athlete sprinting smoothly across dark track lanes"
+              className="absolute inset-0 h-full w-full object-cover object-[center_42%]"
             />
             <div
               aria-hidden="true"
               className="absolute inset-0"
               style={{
                 background:
-                  'radial-gradient(ellipse at center, rgba(8,7,6,0.46) 0%, rgba(8,7,6,0.68) 72%, rgba(8,7,6,0.86) 100%)',
+                  'radial-gradient(ellipse at center, rgba(8,7,5,0.62) 0%, rgba(8,7,5,0.74) 68%, rgba(8,7,5,0.88) 100%)',
               }}
             />
 
