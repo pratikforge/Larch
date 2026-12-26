@@ -13,7 +13,7 @@ export interface LivePhoneDarkStageProps {
 const PHONE_SPLITS = [
   { label: 'For You', detail: 'Scrollable checkpoint trail' },
   { label: 'Active Log', detail: '1,326 exercises · plate math' },
-  { label: 'Sharing', detail: '9:16 Strava-style PNG ($0)' },
+  { label: 'Sharing', detail: '9:16 Strava-style PNG' },
   { label: 'Club', detail: 'Follow profiles · adopt splits' },
 ] as const;
 
@@ -186,9 +186,9 @@ export const LivePhoneDarkStage: React.FC<LivePhoneDarkStageProps> = ({ onNaviga
             </div>
             <div>
               <dd className="font-condensed text-[44px] leading-none text-[#F59E0B] sm:text-[54px]">
-                <OdometerNumber value="$0" />
+                <OdometerNumber value="9:16" />
               </dd>
-              <dt className="mt-2 text-[12px] font-semibold text-white/55">Cloud Photo Cost</dt>
+              <dt className="mt-2 text-[12px] font-semibold text-white/55">Local Story Cards</dt>
             </div>
             <div>
               <dd className="font-condensed text-[44px] leading-none text-[#FAFAFA] sm:text-[54px]">
@@ -225,7 +225,7 @@ const LIFTER_CARDS: readonly LifterCard[] = [
     split: 'HYROX & Strength 4-Day',
     rhythm: '19 checkpoints · 4d/wk',
     image: '/images/editorial/kettlebell-portrait.jpg',
-    alt: 'Meera Nair resting calmly with a kettlebell in morning gym light',
+    alt: 'Focused athlete holding a matte iron kettlebell in a dark modern gym',
     exercises: ['Lat Pulldown 4x10', 'Back Squat 4x6', 'Sled Push 4x15m', 'Wall Balls 3x20'],
   },
   {
@@ -235,7 +235,7 @@ const LIFTER_CARDS: readonly LifterCard[] = [
     split: 'Clean Push / Pull / Legs',
     rhythm: '22 checkpoints · 4d/wk',
     image: '/images/editorial/barbell-chalk.jpg',
-    alt: 'Kabir Malhotra gripping a chalked barbell before a compound set',
+    alt: 'Lifter gripping a loaded steel barbell before a compound pull',
     exercises: ['Barbell Bench 4x6', 'Lat Pulldown 4x8', 'Back Squat 4x6', 'Hamstring Curl 3x12'],
   },
   {
@@ -245,7 +245,7 @@ const LIFTER_CARDS: readonly LifterCard[] = [
     split: 'Athletic Upper / Lower',
     rhythm: '16 checkpoints · 4d/wk',
     image: '/images/editorial/hyrox-sled.jpg',
-    alt: 'Rohan Deshmukh pushing a heavy black sled across gym turf',
+    alt: 'Athlete driving a weighted prowler sled across dark gym turf',
     exercises: ['Bench Press 4x6', 'Seated Cable Row 4x10', 'Sled Push 4x15m', 'RDL 3x8'],
   },
 ];
@@ -736,8 +736,8 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
               SHARE YOUR CHECKPOINT
             </h2>
             <p className="mx-auto mt-3 max-w-md text-[15px] leading-[1.6] text-white/80">
-              Free, open source, and offline-first. Three connected worlds built to keep your gym
-              habit steady at $0 cloud photo cost.
+              Offline-first and built to stay out of your way. Three connected worlds designed to
+              keep your gym habit steady every week.
             </p>
           </div>
 
@@ -751,10 +751,10 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
               </div>
               <div className="my-6 text-center">
                 <OdometerNumber
-                  value="$0"
+                  value="1,326"
                   className="font-condensed text-[72px] leading-none text-[#181510]"
                 />
-                <p className="mt-1 text-[12px] font-bold text-[#61584A]">offline-first forever</p>
+                <p className="mt-1 text-[12px] font-bold text-[#61584A]">offline-first exercises</p>
               </div>
               <div className="pt-4" style={{ borderTop: '1px solid #E5DCCB' }}>
                 <div className="flex items-baseline justify-between">
@@ -792,7 +792,7 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
               <div className="pt-4" style={{ borderTop: '1px solid #E5DCCB' }}>
                 <div className="flex items-baseline justify-between">
                   <h3 className="font-condensed text-[30px] leading-none">SHARING</h3>
-                  <span className="text-[11px] font-bold text-[#9A6408]">$0 Cloud Media</span>
+                  <span className="text-[11px] font-bold text-[#9A6408]">On-Device Render</span>
                 </div>
                 <ul className="mt-3 space-y-1.5 text-[13.5px] font-semibold text-[#61584A]">
                   <li>Rendered locally on your device</li>
@@ -908,7 +908,7 @@ const FAQ_ROWS = [
   },
   {
     q: 'Are my progress photos ever uploaded to a server?',
-    a: 'Never. Every progress photo stays strictly in your own device IndexedDB vault, and 9:16 Story Cards render locally via HTML5 Canvas at $0 cloud media cost.',
+    a: 'Never. Every progress photo stays strictly in your own device IndexedDB vault, and 9:16 Story Cards render locally via HTML5 Canvas without ever leaving your phone.',
   },
   {
     q: 'Can I follow friends and adopt their workout split?',
@@ -940,8 +940,7 @@ export const SplitFaqSection: React.FC<SplitFaqSectionProps> = ({ githubUrl }) =
               QUESTIONS
             </h2>
             <p className="mt-4 max-w-xs text-[14.5px] leading-[1.6] text-[var(--ink-muted)]">
-              Clean-room MIT build with transparent architecture, zero ads, and zero cloud photo
-              hosting.
+              Clean-room architecture with private on-device photos and zero algorithmic noise.
             </p>
             <a
               href={githubUrl}

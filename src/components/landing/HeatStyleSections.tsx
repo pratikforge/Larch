@@ -21,7 +21,7 @@ const METHOD_ITEMS = [
     ],
     kind: 'photo' as const,
     image: '/images/editorial/barbell-chalk.jpg',
-    alt: 'Chalked hands gripping a matte black steel barbell in warm morning light',
+    alt: 'Lifter gripping a loaded steel barbell over matte black gym floor tiles',
   },
   {
     num: '02',
@@ -34,7 +34,7 @@ const METHOD_ITEMS = [
     ],
     kind: 'photo' as const,
     image: '/images/editorial/turf-plates.jpg',
-    alt: 'Athletic training shoes and matte iron plates on warm ochre gym turf',
+    alt: 'Athlete lacing black training shoes beside conditioning ropes on a dark gym floor',
   },
   {
     num: '03',
@@ -53,7 +53,7 @@ const METHOD_ITEMS = [
     body: 'Render crisp 9:16 story cards locally on your phone with muscle silhouette, HYROX prep stamps, and @Partner accompaniment while exact kg stay private by default.',
     meta: [
       { k: 'Format', v: '1080x1920 PNG' },
-      { k: 'Cloud Media Cost', v: '$0 on-device' },
+      { k: 'Photo Storage', v: 'On-device vault' },
       { k: 'Board', v: 'Mutual Friends only' },
     ],
     kind: 'story' as const,
@@ -69,7 +69,7 @@ const METHOD_ITEMS = [
     ],
     kind: 'photo' as const,
     image: '/images/editorial/training-partners.jpg',
-    alt: 'Two gym training partners sharing a fist bump beside a squat rack',
+    alt: 'Two gym training partners preparing together beside a loaded barbell',
   },
 ] as const;
 
@@ -505,41 +505,41 @@ export const ClubSplitsStaircaseSection: React.FC<ClubSplitsStaircaseSectionProp
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
           <SteppedPhotoCard
             imageSrc="/images/editorial/kettlebell-portrait.jpg"
-            imageAlt="Indian woman athlete holding kettlebell in warm morning gym light"
+            imageAlt="Focused athlete holding a matte iron kettlebell in a dark modern gym"
             title="Calm Full Body"
             subtitle="Priya Subramanian · 3d / wk"
-            metaLeft="Free"
+            metaLeft="1-Tap Adopt"
             metaRight="Split 01"
             delayMs={0}
             onClick={onOpenDemo}
           />
           <SteppedPhotoCard
             imageSrc="/images/editorial/hyrox-sled.jpg"
-            imageAlt="Athlete pushing matte black prowler sled across gym turf"
+            imageAlt="Athlete driving a heavy weighted prowler sled across gym turf"
             tagLabel="Most Adopted"
             title="HYROX & Strength"
             subtitle="Meera Nair · 4d / wk"
-            metaLeft="Free"
+            metaLeft="1-Tap Adopt"
             metaRight="Split 02"
             delayMs={90}
             onClick={onOpenDemo}
           />
           <SteppedPhotoCard
             imageSrc="/images/editorial/barbell-chalk.jpg"
-            imageAlt="Chalked hands gripping steel barbell before a heavy lift"
+            imageAlt="Lifter gripping a loaded steel barbell over matte black floor tiles"
             title="Push / Pull / Legs"
             subtitle="Kabir Malhotra · 4d / wk"
-            metaLeft="Free"
+            metaLeft="1-Tap Adopt"
             metaRight="Split 03"
             delayMs={180}
             onClick={onOpenDemo}
           />
           <SteppedPhotoCard
             imageSrc="/images/editorial/turf-plates.jpg"
-            imageAlt="Training shoes and iron bumper plates on sunlit sprint turf"
+            imageAlt="Hands lacing black gym shoes beside heavy battle ropes on gym flooring"
             title="Athletic Upper / Lower"
             subtitle="Rohan Deshmukh · 4d / wk"
-            metaLeft="Free"
+            metaLeft="1-Tap Adopt"
             metaRight="Split 04"
             delayMs={270}
             onClick={onOpenDemo}

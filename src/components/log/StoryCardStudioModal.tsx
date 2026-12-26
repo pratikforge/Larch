@@ -151,7 +151,7 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
   return (
     <ModalShell
       title="9:16 Story Card Studio"
-      subtitle="Rendered locally on your device · $0 cloud upload"
+      subtitle="Rendered locally on your device · Never uploaded"
       onClose={onClose}
       variant="full"
     >
@@ -245,7 +245,7 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
 
         <div className="flex items-center gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--ink-muted)]">
           <ShieldCheck size={15} className="shrink-0 text-[var(--brand-primary)]" />
-          <span>Rendered locally on your device · $0 cloud upload</span>
+          <span>Rendered locally on your device · Private on-device PNG</span>
         </div>
 
         {exportStatus && (
