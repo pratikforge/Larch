@@ -1,3 +1,5 @@
+export { DitheredFooter } from './DitheredFooter';
+export type { DitheredFooterProps } from './DitheredFooter';
 export { FlowButton, FlowIconButton } from './FlowButton';
 export type { FlowButtonProps, FlowButtonSize, FlowButtonVariant, FlowIconButtonProps } from './FlowButton';
 export { LetterSwapNav } from './LetterSwapNav';

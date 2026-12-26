@@ -54,7 +54,14 @@ describe('Tier 3: Larch Editorial Kinetic Website, Mobile Replica Demo, Pro Logg
     expect(
       screen.getByRole('heading', { level: 2, name: /SHARE YOUR CHECKPOINT/i }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: /SEE YOU ON THE FLOOR/i })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: /QUESTIONS/i })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 2, name: /SEE YOU ON THE FLOOR/i })).not.toBeInTheDocument();
+
+    // Sarvam-style Golden Larch tapestry footer directly below Questions
+    const footer = screen.getByRole('contentinfo');
+    expect(within(footer).getByText(/Clean-room MIT open-source build/i)).toBeInTheDocument();
+    expect(within(footer).getByText(/^MIT Open$/i)).toBeInTheDocument();
+    expect(within(footer).getByRole('heading', { name: /Open Source/i })).toBeInTheDocument();
 
     // Central Light / Dark mode toggle applies pure black + amber gold dark tokens
     const darkBtn = screen.getByRole('button', { name: /^Dark mode$/i });
