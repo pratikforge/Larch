@@ -24,6 +24,7 @@ import { STARTER_PLAN_BUNDLES } from '../../lib/proLifter';
 import { fetchCoworkWeeklyPlan } from '../../lib/sarvamClient';
 import { computeDaysOut, createEmptyMuscleMap } from '../../lib/workoutLogic';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
+import { FlowButton } from '../fcore';
 
 export interface PlanTabProps {
   profile: UserProfile;
@@ -301,24 +302,25 @@ export const PlanTab: React.FC<PlanTabProps> = ({
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
+            <FlowButton
+              variant="primary"
               onClick={() => onStartRoutine(upNextRoutine)}
-              className="larch-flow-btn flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full bg-[var(--brand-primary)] px-5 text-[14px] font-extrabold text-[var(--brand-primary-ink)]"
+              className="min-h-[48px] flex-1"
             >
-              <Play size={16} fill="currentColor" strokeWidth={2.2} />
+              <Play size={15} fill="currentColor" strokeWidth={2.2} />
               <span>Start Next Session</span>
-            </button>
+            </FlowButton>
 
             {sortedRoutines.length > 1 && (
-              <button
-                type="button"
+              <FlowButton
+                variant="outline"
+                size="sm"
                 onClick={() => void handleSkipNext()}
-                className="larch-flow-btn flex min-h-[48px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
+                className="min-h-[48px]"
               >
-                <SkipForward size={15} />
+                <SkipForward size={14} />
                 <span>Next</span>
-              </button>
+              </FlowButton>
             )}
           </div>
         </section>
@@ -481,14 +483,15 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                 </div>
 
                 <div className="mt-3.5 flex justify-end">
-                  <button
-                    type="button"
+                  <FlowButton
+                    variant="primary"
+                    size="sm"
                     onClick={() => onStartRoutine(routine)}
-                    className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
+                    className="min-h-[44px]"
                   >
-                    <Play size={14} fill="currentColor" />
+                    <Play size={13} fill="currentColor" />
                     <span>Start Session</span>
-                  </button>
+                  </FlowButton>
                 </div>
               </article>
             );
@@ -571,19 +574,20 @@ export const PlanTab: React.FC<PlanTabProps> = ({
             </p>
           </div>
 
-          <button
-            type="button"
+          <FlowButton
+            variant="primary"
+            size="sm"
             disabled={coworkLoading}
             onClick={() => void handleAskCowork()}
-            className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
+            className="min-h-[44px] shrink-0"
           >
             {coworkLoading ? (
-              <Loader2 size={15} className="animate-spin" />
+              <Loader2 size={14} className="animate-spin" />
             ) : (
-              <Sparkles size={15} />
+              <Sparkles size={14} />
             )}
             <span>{coworkLoading ? 'Planning...' : coworkPlan ? 'Refresh Plan' : 'Ask Cowork Coach'}</span>
-          </button>
+          </FlowButton>
         </div>
 
         {coworkPlan && (

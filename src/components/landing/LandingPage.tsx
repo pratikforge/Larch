@@ -2,15 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
-  ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Cpu,
-  Download,
-  ExternalLink,
   Globe,
   HardDrive,
-  HeartHandshake,
   Layers,
   List,
   Lock,
@@ -28,12 +22,35 @@ import type {
 } from '../../contracts/types';
 import { LarchLogo } from '../common/LarchLogo';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
+import {
+  DemoCursorStage,
+  DitheredFooter,
+  DottedFaqAccordion,
+  FlowButton,
+  LetterSwapNav,
+  ScrambleText,
+  ScrollVelocityStrip,
+  SmoothCursor,
+  TestimonialCoverflow,
+  useProgressiveDisclosure,
+  type CoverflowSlideItem,
+  type DemoStageSlide,
+  type ScrollVelocityItem,
+} from '../fcore';
 
 export interface LandingPageProps {
   onNavigate: (path: string) => void;
 }
 
 const GITHUB_URL = 'https://github.com/pratikforge/Larch';
+
+const NAV_ITEMS = [
+  { label: 'Features', href: '#features' },
+  { label: 'Demo', href: '#demo' },
+  { label: 'Sarvam Stack', href: '#sarvam' },
+  { label: 'Download', href: '#download' },
+  { label: 'FAQ', href: '#faq' },
+] as const;
 
 const HERO_MUSCLE_INTENSITY: MuscleIntensityMap = {
   chest: 3,
@@ -125,56 +142,80 @@ const INTERACTIVE_MUSCLE_DATA: Record<
   },
 };
 
-const CAROUSEL_ITEMS = [
+const VELOCITY_ITEMS: readonly ScrollVelocityItem[] = [
   {
+    id: 'rotation',
+    indexLabel: '01',
     title: 'Fixed Week or A/B/C Rotation',
     body: 'Schedule by weekday or roll smoothly through Push/Pull/Legs without broken streaks when life happens.',
   },
   {
+    id: 'themes',
+    indexLabel: '02',
     title: 'Living Seasonal OTA Themes',
     body: 'Daylight palettes that shift with the seasons: Winter, Spring, Summer, Autumn, and Festive.',
   },
   {
+    id: 'plates',
+    indexLabel: '03',
     title: 'Barbell Plate Math',
     body: 'Instant per-side plate breakdown calibrated to your gym bar weight and available plates.',
   },
   {
+    id: 'swap',
+    indexLabel: '04',
     title: '1-Tap Machine Swap',
     body: 'Rack occupied? Swap any movement for a biomechanically matched alternative in one tap.',
   },
   {
+    id: 'e1rm',
+    indexLabel: '05',
     title: 'Estimated 1RM Curves',
     body: 'Clean Epley strength estimates over time without noisy charts or vanity scoring.',
   },
   {
+    id: 'csv',
+    indexLabel: '06',
     title: 'Strong & Hevy CSV Import',
     body: 'Bring years of existing workout history directly into your local Dexie vault.',
   },
   {
+    id: 'languages',
+    indexLabel: '07',
     title: '10 Indian Languages',
     body: 'Hindi, Tamil, Telugu, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi, and Odia plus English.',
   },
   {
+    id: 'cowork',
+    indexLabel: '08',
     title: 'Sarvam Cowork Coach',
     body: 'Adaptive weekly session suggestions grounded in your actual checkpoints and recovery.',
   },
   {
+    id: 'privacy',
+    indexLabel: '09',
     title: 'Private Weights Default',
     body: 'Share consistency with friends while keeping exact kg numbers private unless you opt in.',
   },
   {
+    id: 'media',
+    indexLabel: '10',
     title: '$0 Cloud Media',
     body: 'Progress photos stay in IndexedDB and 9:16 Story Cards render locally on HTML5 Canvas.',
   },
   {
+    id: 'offline',
+    indexLabel: '11',
     title: 'Offline-First IndexedDB',
     body: 'Zero loading spinners in basement gyms. Every set saves instantly to local storage.',
   },
   {
+    id: 'calm',
+    indexLabel: '12',
     title: 'No Calories or Timers',
     body: 'No food guilt, no screaming rest countdowns, and no streak-loss anxiety.',
   },
-] as const;
+];
 
 const SARVAM_STACK = [
   {
@@ -253,36 +294,289 @@ const FAQ_ITEMS = [
   },
   {
     q: 'What license does Larch use?',
-    a: 'Larch is a clean-room MIT-attributed build created for the Sarvam AI Year-End Hackathon (Track 02: Hit the Gym), pairing MIT ExerciseDB data with open web and Capacitor native standards.',
+    a: 'Larch is a clean-room MIT-attributed build pairing MIT ExerciseDB text data and MIT anatomical body paths with open web and Capacitor native standards. Zero AGPL code and zero proprietary exercise media.',
   },
 ] as const;
 
-const CLUB_PREVIEW_TRANSLATIONS = {
-  en: {
-    label: 'English',
-    note: 'Kept the sled push steady at 75 kg. Legs felt heavy after Tuesday, glad I showed up anyway.',
+const CLUB_REFLECTIONS_BY_LANG: Record<'en' | 'hi' | 'ta', readonly CoverflowSlideItem[]> = {
+  en: [
+    {
+      id: 'club-meera',
+      initials: 'MR',
+      name: 'Meera · Checkpoint #22',
+      role: 'Self-logged · Mutual Friends',
+      badge: 'Upper Pull · Steady',
+      footerMeta: 'Mayura · English',
+      quote:
+        'Kept rows crisp and swapped cable pulldowns in one tap when the stack was busy. Still made my 3rd day this week.',
+    },
+    {
+      id: 'club-arjun',
+      initials: 'AR',
+      name: 'Arjun · Checkpoint #18',
+      role: 'Self-logged · Mutual Friends',
+      badge: 'HYROX Prep · 42d out',
+      footerMeta: 'Mayura · English',
+      quote:
+        'Kept the sled push steady at 75 kg. Legs felt heavy after Tuesday, glad I showed up anyway.',
+    },
+    {
+      id: 'club-dev',
+      initials: 'DK',
+      name: 'Dev · Checkpoint #11',
+      role: 'Self-logged · Mutual Friends',
+      badge: 'Lower Power · PR',
+      footerMeta: 'Mayura · English',
+      quote:
+        'Dictated all five sets in Hinglish between rests. Zero timer stress, weights stayed private, showed up on schedule.',
+    },
+  ],
+  hi: [
+    {
+      id: 'club-meera',
+      initials: 'MR',
+      name: 'Meera · Checkpoint #22',
+      role: 'Self-logged · Mutual Friends',
+      badge: 'Upper Pull · Steady',
+      footerMeta: 'Mayura · Hindi',
+      quote:
+        'Cable machine busy thi toh 1-tap swap kiya aur rows clean rakhe. Is hafte ka 3rd session complete hua.',
+    },
+    {
+      id: 'club-arjun',
+      initials: 'AR',
+      name: 'Arjun · Checkpoint #18',
+      role: 'Self-logged · Mutual Friends',
+      badge: 'HYROX Prep · 42d out',
+      footerMeta: 'Mayura · Hindi',
+      quote:
+        '75 kg par sled push steady rakha. Tuesday ke baad legs heavy the, phir bhi gym aakar acha laga.',
+    },
+    {
+      id: 'club-dev',
+      initials: 'DK',
+      name: 'Dev · Checkpoint #11',
+      role: 'Self-logged · Mutual Friends',
+      badge: 'Lower Power · PR',
+      footerMeta: 'Mayura · Hindi',
+      quote:
+        'Set ke beech Hinglish mein bol kar log kiya. Koi timer pressure nahi, weights private rahe.',
+    },
+  ],
+  ta: [
+    {
+      id: 'club-meera',
+      initials: 'MR',
+      name: 'Meera · Checkpoint #22',
+      role: 'Self-logged · Mutual Friends',
+      badge: 'Upper Pull · Steady',
+      footerMeta: 'Mayura · Tamil',
+      quote:
+        'Cable machine busy-aga irundhadhal oru tap-il swap seithen. Indha varathil 3-vadhu session mudindhadhu.',
+    },
+    {
+      id: 'club-arjun',
+      initials: 'AR',
+      name: 'Arjun · Checkpoint #18',
+      role: 'Self-logged · Mutual Friends',
+      badge: 'HYROX Prep · 42d out',
+      footerMeta: 'Mayura · Tamil',
+      quote:
+        '75 kg sled push-ai nithanamaga seithen. Sevvai piragu kalgal kanamaga irundhana, aanalum vandhadhu magizhchi.',
+    },
+    {
+      id: 'club-dev',
+      initials: 'DK',
+      name: 'Dev · Checkpoint #11',
+      role: 'Self-logged · Mutual Friends',
+      badge: 'Lower Power · PR',
+      footerMeta: 'Mayura · Tamil',
+      quote:
+        'Kural moolam set-galai pathivu seithen. Timer azhutham illai, edai thagavalgal thanipattadhaga ullana.',
+    },
+  ],
+};
+
+const GUIDED_STAGE_SLIDES: readonly DemoStageSlide[] = [
+  {
+    id: 'voice-stack',
+    tabLabel: 'Voice & 11 Sarvam AI',
+    eyebrow: 'Voice & Language Intelligence',
+    headline: 'Speak naturally between sets across 10 Indian languages',
+    caption:
+      'Saaras v4 transcribes gym-floor speech, Sarvam 105B parses structured sets, and Prism checks daily readiness server-side with offline fallbacks.',
+    content: (
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl bg-[var(--bg-canvas)] p-4">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]">
+            <Mic className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <p className="font-display mt-3 text-[14.5px] font-extrabold text-[var(--ink-primary)]">
+            Log by voice
+          </p>
+          <p className="mt-1 text-[12.5px] leading-[1.5] text-[var(--ink-muted)]">
+            Saaras + Sarvam 105B turn Hinglish or regional speech into editable sets.
+          </p>
+        </div>
+        <div className="rounded-2xl bg-[var(--bg-canvas)] p-4">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--brand-accent-soft)] text-[var(--brand-accent)]">
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <p className="font-display mt-3 text-[14.5px] font-extrabold text-[var(--ink-primary)]">
+            Coached calmly
+          </p>
+          <p className="mt-1 text-[12.5px] leading-[1.5] text-[var(--ink-muted)]">
+            Prism readiness, Cowork weekly plans, and bilingual Voice Agents.
+          </p>
+        </div>
+        <div className="rounded-2xl bg-[var(--bg-canvas)] p-4">
+          <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]">
+            <Globe className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <p className="font-display mt-3 text-[14.5px] font-extrabold text-[var(--ink-primary)]">
+            10 Indian languages
+          </p>
+          <p className="mt-1 text-[12.5px] leading-[1.5] text-[var(--ink-muted)]">
+            Mayura translation, Bulbul TTS cheers, Document AI split import, Content Studio.
+          </p>
+        </div>
+      </div>
+    ),
   },
-  hi: {
-    label: 'Hindi',
-    note: '75 kg par sled push steady rakha. Tuesday ke baad legs heavy the, phir bhi gym aakar acha laga.',
+  {
+    id: 'pro-logger',
+    tabLabel: '1,326 Exercises & Plates',
+    eyebrow: 'Gym-Floor Ergonomics',
+    headline: 'Built for chalky hands and one-thumb logging',
+    caption:
+      'MIT ExerciseDB catalog + HYROX stations, instant barbell plate breakdown, 1-tap Machine Taken swaps, W/D/F tags, RIR, and linear load cues.',
+    content: (
+      <div className="rounded-2xl bg-[var(--bg-canvas)] p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
+              Barbell Bench Press
+            </p>
+            <p className="text-[12px] font-semibold text-[var(--brand-primary)]">
+              PREV 77.5 kg x 8 · +2.5 kg linear cue ready
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11.5px] font-bold text-[var(--ink-primary)] shadow-[var(--shadow-card)]">
+            <Repeat className="h-3.5 w-3.5 text-[var(--brand-primary)]" aria-hidden="true" />
+            Machine Taken?
+          </span>
+        </div>
+        <div className="num-tabular mt-2.5 rounded-xl bg-[var(--brand-primary-soft)] px-3 py-2 text-[12px] font-bold text-[var(--set-checked-ink)]">
+          80 kg total: 20 + 10 kg/side on 20 kg bar
+        </div>
+        <div className="num-tabular mt-3 divide-y divide-[var(--border-subtle)] overflow-hidden rounded-xl bg-white text-[12.5px]">
+          <div className="grid grid-cols-12 items-center px-3 py-2">
+            <span className="col-span-2 font-bold text-[var(--state-warning-ink)]">W</span>
+            <span className="col-span-4 text-[var(--ink-muted)]">40 kg x 10</span>
+            <span className="col-span-3 font-bold text-[var(--ink-primary)]">40 kg x 10</span>
+            <span className="col-span-3 text-right text-[11px] font-bold text-[var(--ink-muted)]">
+              Warm-up
+            </span>
+          </div>
+          <div className="grid grid-cols-12 items-center bg-[var(--set-checked-bg)] px-3 py-2">
+            <span className="col-span-2 font-bold text-[var(--state-success-ink)]">1</span>
+            <span className="col-span-4 text-[var(--ink-muted)]">77.5 x 8</span>
+            <span className="col-span-3 font-extrabold text-[var(--ink-primary)]">80 kg x 8</span>
+            <span className="col-span-3 text-right text-[11px] font-bold text-[var(--state-success-ink)]">
+              RIR 2 · Done
+            </span>
+          </div>
+          <div className="grid grid-cols-12 items-center px-3 py-2">
+            <span className="col-span-2 font-bold text-[var(--brand-accent)]">D</span>
+            <span className="col-span-4 text-[var(--ink-muted)]">60 x 10</span>
+            <span className="col-span-3 font-bold text-[var(--ink-primary)]">60 kg x 11</span>
+            <span className="col-span-3 text-right text-[11px] font-bold text-[var(--brand-accent)]">
+              Drop · Failure
+            </span>
+          </div>
+        </div>
+      </div>
+    ),
   },
-  ta: {
-    label: 'Tamil',
-    note: '75 kg sled push-ai nithanamaga seithen. Sevvai piragu kalgal kanamaga irundhana, aanalum vandhadhu magizhchi.',
+  {
+    id: 'local-vault',
+    tabLabel: 'On-Device Photo Vault',
+    eyebrow: 'Privacy & Continuity',
+    headline: 'Permanent checkpoints & local Visual Vault ($0 cloud media)',
+    caption:
+      'Like the deciduous larch tree that rests through winter and returns in spring, your checkpoints never reset to zero when you take a recovery week.',
+    content: (
+      <div className="space-y-3">
+        <div className="flex items-start gap-3 rounded-2xl bg-[var(--bg-canvas)] p-4">
+          <Lock className="mt-0.5 h-5 w-5 shrink-0 text-[var(--brand-primary)]" aria-hidden="true" />
+          <div>
+            <p className="text-[14px] font-extrabold text-[var(--ink-primary)]">
+              Stored only on your device. Never uploaded.
+            </p>
+            <p className="mt-1 text-[13px] leading-[1.5] text-[var(--ink-muted)]">
+              Before/After progress photos stay inside IndexedDB. Export crisp 1080x1920 9:16 Story
+              Cards locally via HTML5 Canvas.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center justify-between rounded-xl bg-[var(--bg-surface)] px-4 py-3 text-[12.5px] font-bold text-[var(--ink-muted)]">
+          <span className="inline-flex items-center gap-2 text-[var(--ink-primary)]">
+            <HardDrive className="h-4 w-4 text-[var(--brand-primary)]" aria-hidden="true" />
+            Local Story Studio · 1080x1920 PNG
+          </span>
+          <span className="num-tabular text-[var(--brand-primary)]">$0 server media</span>
+        </div>
+      </div>
+    ),
   },
-} as const;
+  {
+    id: 'rotation-plan',
+    tabLabel: 'A/B/C Rotation Plans',
+    eyebrow: 'Flexible Scheduling',
+    headline: 'Never punish a missed weekday again',
+    caption:
+      'Pick Fixed Week or guilt-free A -> B -> C Rotation with 4 built-in starter splits (PPL, Upper/Lower, Full Body, HYROX Engine) or Sarvam Cowork weekly coaching.',
+    content: (
+      <div className="grid grid-cols-3 gap-2.5">
+        {[
+          { code: 'A', name: 'Push Focus', detail: 'Bench · Incline · Delts', active: true },
+          { code: 'B', name: 'Pull & Back', detail: 'Row · Pulldown · RDL', active: false },
+          { code: 'C', name: 'Legs & HYROX', detail: 'Squat · Sled · Lunges', active: false },
+        ].map((slot) => (
+          <div
+            key={slot.code}
+            className="rounded-2xl border p-3.5"
+            style={{
+              backgroundColor: slot.active ? 'var(--brand-primary-soft)' : 'var(--bg-canvas)',
+              borderColor: slot.active ? 'var(--brand-primary)' : 'var(--border-subtle)',
+            }}
+          >
+            <span className="num-tabular inline-flex h-6 w-6 items-center justify-center rounded-full bg-[var(--brand-primary)] text-[11.5px] font-extrabold text-white">
+              {slot.code}
+            </span>
+            <p className="font-display mt-2.5 text-[14px] font-extrabold text-[var(--ink-primary)]">
+              {slot.name}
+            </p>
+            <p className="mt-1 text-[11.5px] font-medium text-[var(--ink-muted)]">{slot.detail}</p>
+          </div>
+        ))}
+      </div>
+    ),
+  },
+];
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
   const [mapMode, setMapMode] = useState<MuscleMapMode>('volume');
   const [mapGender, setMapGender] = useState<BodyDiagramGender>('male');
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroup | 'all'>('all');
   const [clubLang, setClubLang] = useState<'en' | 'hi' | 'ta'>('en');
-  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
   const [contentsOpen, setContentsOpen] = useState(false);
   const [demoMounted, setDemoMounted] = useState(false);
 
-  const carouselRef = useRef<HTMLDivElement | null>(null);
   const demoObserverRef = useRef<HTMLDivElement | null>(null);
+
+  // fCore Apple-style first-run-only downward scroll disclosure
+  useProgressiveDisclosure('/');
 
   useEffect(() => {
     const el = demoObserverRef.current;
@@ -315,13 +609,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [contentsOpen]);
 
-  const scrollCarousel = (direction: 'prev' | 'next') => {
-    const container = carouselRef.current;
-    if (!container) return;
-    const delta = direction === 'next' ? 320 : -320;
-    container.scrollBy({ left: delta, behavior: 'smooth' });
-  };
-
   const handleAnchorJump = (id: string) => {
     setContentsOpen(false);
     const target = document.getElementById(id);
@@ -334,23 +621,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
 
   return (
     <div id="top" className="min-h-dvh bg-[#FAF9F7] text-[#1A1918] selection:bg-[#E6F0EB] selection:text-[#1A1918]">
-      {/* Top Announcement Bar */}
-      <div className="bg-[#2B5D47] text-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-4 gap-y-1 px-4 py-2 text-center text-[12.5px] font-semibold tracking-[0.01em]">
-          <span>Built for Sarvam AI Year-End Hackathon · 11 Sarvam AI products · 10 Indian languages</span>
-          <button
-            type="button"
-            onClick={() => onNavigate('/demo')}
-            className="inline-flex items-center gap-1 font-bold underline decoration-white/60 underline-offset-4 transition-opacity hover:opacity-85 cursor-pointer"
-          >
-            Try the live demo
-            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      {/* fCore SmoothCursor (desktop fine-pointer directional pointer, auto-hides over iframe/inputs) */}
+      <SmoothCursor />
 
-      {/* Sticky Daylight Translucent Navbar */}
-      <header className="sticky top-0 z-40 border-b border-[#E3DFD8] bg-[#FAF9F7]/90 backdrop-blur-md">
+      {/* Sticky Daylight Translucent Navbar with fCore LetterSwapNav + FlowButton */}
+      <header className="sticky top-0 z-40 border-b border-[#E3DFD8] bg-[#FAF9F7]/92 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <a
             href="#top"
@@ -360,86 +635,51 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             <LarchLogo size={26} />
           </a>
 
-          <nav aria-label="Primary" className="hidden items-center gap-6 md:flex">
-            {[
-              { label: 'Features', href: '#features' },
-              { label: 'Demo', href: '#demo' },
-              { label: 'Sarvam Stack', href: '#sarvam' },
-              { label: 'Download', href: '#download' },
-              { label: 'FAQ', href: '#faq' },
-            ].map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="text-[13.5px] font-semibold text-[#5F5C58] transition-colors hover:text-[#1A1918]"
-              >
-                {item.label}
-              </a>
-            ))}
-          </nav>
+          <LetterSwapNav items={NAV_ITEMS} className="hidden md:block" />
 
           <div className="flex items-center gap-2.5">
             <a
               href={GITHUB_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden items-center gap-1.5 rounded-full border border-[#E3DFD8] bg-white px-3 py-1.5 text-[12.5px] font-bold text-[#1A1918] transition-colors hover:border-[#2B5D47]/40 sm:inline-flex"
+              className="hidden items-center gap-1.5 rounded-full border border-[#E3DFD8] bg-white px-3.5 py-2 text-[12.5px] font-bold text-[#1A1918] transition-colors hover:border-[#2B5D47]/40 sm:inline-flex"
             >
               GitHub
               <ArrowUpRight className="h-3.5 w-3.5 text-[#5F5C58]" aria-hidden="true" />
             </a>
-            <span className="hidden items-center gap-1.5 rounded-full bg-[#F2F0EC] px-3 py-1.5 text-[12px] font-bold text-[#5F5C58] lg:inline-flex">
-              <Globe className="h-3.5 w-3.5 text-[#2B5D47]" aria-hidden="true" />
-              10 Indian Languages + EN
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigate('/demo')}
-              className="larch-flow-btn inline-flex items-center gap-1.5 rounded-full bg-[#2B5D47] px-4 py-2 text-[13px] font-bold text-white cursor-pointer"
-            >
+            <FlowButton variant="primary" size="sm" onClick={() => onNavigate('/demo')}>
               Try Live Demo
-              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
+            </FlowButton>
           </div>
         </div>
       </header>
 
       <main>
-        {/* Hero Section */}
+        {/* Hero Section with fCore ScrambleText + FlowButtons */}
         <section className="mx-auto max-w-6xl px-4 pb-16 pt-12 sm:px-6 sm:pt-16 lg:pb-24 lg:pt-20">
           <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
             <div className="lg:col-span-7">
-              <p className="text-[13px] font-bold tracking-[0.04em] text-[#2B5D47]">
-                Larch · Track 02: Hit the Gym
-              </p>
-              <h1 className="font-display mt-3 text-[40px] font-extrabold leading-[1.06] tracking-[-0.035em] text-[#1A1918] sm:text-[52px] lg:text-[58px]">
-                Your own gym journey. Zero noise. Zero guilt.
-              </h1>
+              <ScrambleText
+                as="h1"
+                text="Your own gym journey. Zero noise. Zero guilt."
+                className="font-display text-[40px] font-extrabold leading-[1.06] tracking-[-0.035em] text-[#1A1918] sm:text-[52px] lg:text-[58px]"
+              />
               <p className="mt-5 max-w-xl text-[17px] leading-[1.6] text-[#5F5C58] sm:text-[18px]">
                 A calm daylight gym habit companion powered by 11 Sarvam AI products across 10
                 Indian languages. Offline-first, 1,326 exercises, on-device photo vault, $0 cloud
                 media.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/demo')}
-                  className="larch-flow-btn inline-flex items-center gap-2 rounded-full bg-[#2B5D47] px-6 py-3.5 text-[14.5px] font-bold text-white cursor-pointer"
-                >
+              <div className="mt-8 flex flex-wrap items-center gap-3.5">
+                <FlowButton variant="primary" onClick={() => onNavigate('/demo')}>
                   Try the live demo
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/app')}
-                  className="larch-flow-btn inline-flex items-center gap-2 rounded-full border border-[#D8D3CA] bg-white px-6 py-3.5 text-[14.5px] font-bold text-[#1A1918] cursor-pointer"
-                >
+                </FlowButton>
+                <FlowButton variant="outline" onClick={() => onNavigate('/app')}>
                   Start fresh onboarding
-                </button>
+                </FlowButton>
               </div>
 
-              <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13.5px] font-semibold text-[#5F5C58]">
+              <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-[13.5px] font-semibold text-[#5F5C58]">
                 <a
                   href={GITHUB_URL}
                   target="_blank"
@@ -459,14 +699,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 aria-label="Larch app daylight preview"
                 className="w-full max-w-[336px] rounded-[38px] border-[6px] border-[#1A1918] bg-[#FAF9F7] p-3.5 shadow-[0_24px_60px_rgba(26,25,24,0.12)]"
               >
-                {/* Device notch + status */}
                 <div className="mb-3 flex items-center justify-between px-2 pt-0.5 text-[11px] font-bold text-[#5F5C58]">
                   <span className="num-tabular">9:41</span>
                   <span className="h-4 w-20 rounded-full bg-[#1A1918]" aria-hidden="true" />
                   <span>Winter</span>
                 </div>
 
-                {/* Daylight Trail Card */}
                 <div className="rounded-2xl bg-white p-3.5 shadow-[var(--shadow-card)]">
                   <div className="flex items-center justify-between">
                     <div>
@@ -482,7 +720,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                     </span>
                   </div>
 
-                  {/* Winding Checkpoint Nodes */}
                   <div className="mt-3.5 space-y-2">
                     <div className="flex items-center gap-3 rounded-xl bg-[#FAF9F7] px-3 py-2">
                       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#2B5D47] text-[11px] font-extrabold text-white num-tabular">
@@ -528,7 +765,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                   </div>
                 </div>
 
-                {/* Live Compact MuscleMap Card */}
                 <div className="mt-2.5 flex items-center justify-between gap-3 rounded-2xl bg-white px-3.5 py-3 shadow-[var(--shadow-card)]">
                   <div>
                     <p className="text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#5F5C58]">
@@ -537,14 +773,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                     <p className="font-display text-[13.5px] font-extrabold text-[#1A1918]">
                       Chest · Back · Quads
                     </p>
-                    <p className="mt-0.5 text-[11px] text-[#5F5C58]">
-                      Balanced across 10 groups
-                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#5F5C58]">Balanced across 10 groups</p>
                   </div>
                   <MuscleHeatmap intensity={HERO_MUSCLE_INTENSITY} compact />
                 </div>
 
-                {/* Sarvam Voice Log Bar */}
                 <div className="mt-2.5 flex items-center gap-2.5 rounded-2xl bg-[#1C2621] px-3.5 py-2.5 text-white">
                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#2B5D47]">
                     <Mic className="h-4 w-4 text-white" aria-hidden="true" />
@@ -561,83 +794,32 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           </div>
         </section>
 
-        {/* #features: 5 Major Editorial Feature Showcases */}
+        {/* #features: fCore DemoCursorStage + Interactive 3-Mode MuscleMap + 3D Club Coverflow */}
         <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 lg:py-16">
-          <div className="max-w-2xl">
-            <p className="text-[12.5px] font-bold uppercase tracking-[0.08em] text-[#2B5D47]">
-              Designed for the gym floor
-            </p>
-            <h2 className="font-display mt-2 text-[30px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[#1A1918] sm:text-[38px]">
-              Five quiet tools that respect your focus.
+          <div className="max-w-2xl" data-fc-reveal>
+            <h2 className="font-display text-[30px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[#1A1918] sm:text-[38px]">
+              Quiet tools engineered for the gym floor.
             </h2>
+            <p className="mt-2.5 text-[16px] leading-[1.6] text-[#5F5C58]">
+              Explore how Larch pairs hands-free Sarvam AI voice workflows with zero-guilt strength
+              ergonomics and local privacy.
+            </p>
           </div>
 
-          <div className="mt-10 space-y-6">
-            {/* Feature 1: Hands-free voice & 11 Sarvam AI products */}
-            <article className="rounded-[28px] border border-[#E3DFD8] bg-white p-6 shadow-[var(--shadow-card)] sm:p-9">
-              <div className="max-w-2xl">
-                <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#2B5D47]">
-                  01 · Voice &amp; Language Intelligence
-                </p>
-                <h3 className="font-display mt-1.5 text-[24px] font-extrabold tracking-[-0.025em] text-[#1A1918] sm:text-[28px]">
-                  Hands-free voice &amp; 11 Sarvam AI products
-                </h3>
-                <p className="mt-2.5 text-[15.5px] leading-[1.6] text-[#5F5C58]">
-                  Speak naturally between sets in English or Indian languages. Every AI route runs
-                  server-side with strict schema validation and graceful offline fallbacks.
-                </p>
-              </div>
+          <div className="mt-9 space-y-8">
+            {/* Showcase 1: fCore DemoCursorStage (macOS Chrome + Guided Cursor) */}
+            <div data-fc-reveal>
+              <DemoCursorStage slides={GUIDED_STAGE_SLIDES} windowLabel="Larch · Guided Tour" />
+            </div>
 
-              <div className="mt-6 grid gap-4 md:grid-cols-3">
-                <div className="rounded-2xl bg-[#FAF9F7] p-5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E6F0EB] text-[#2B5D47]">
-                    <Mic className="h-4.5 w-4.5" aria-hidden="true" />
-                  </div>
-                  <h4 className="font-display mt-3.5 text-[16px] font-extrabold text-[#1A1918]">
-                    Log by voice
-                  </h4>
-                  <p className="mt-1.5 text-[14px] leading-[1.55] text-[#5F5C58]">
-                    Saaras v4 transcribes gym-floor speech and Sarvam 105B parses sets, reps, and
-                    weights into ready-to-confirm blocks.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl bg-[#FAF9F7] p-5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#FAEAE8] text-[#B5382A]">
-                    <Sparkles className="h-4.5 w-4.5" aria-hidden="true" />
-                  </div>
-                  <h4 className="font-display mt-3.5 text-[16px] font-extrabold text-[#1A1918]">
-                    Coached calmly
-                  </h4>
-                  <p className="mt-1.5 text-[14px] leading-[1.55] text-[#5F5C58]">
-                    Sarvam Prism checks daily readiness, Cowork builds adaptive weekly plans, and
-                    Voice Agents run bilingual check-ins.
-                  </p>
-                </div>
-
-                <div className="rounded-2xl bg-[#FAF9F7] p-5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#E6F0EB] text-[#2B5D47]">
-                    <Globe className="h-4.5 w-4.5" aria-hidden="true" />
-                  </div>
-                  <h4 className="font-display mt-3.5 text-[16px] font-extrabold text-[#1A1918]">
-                    10 Indian languages
-                  </h4>
-                  <p className="mt-1.5 text-[14px] leading-[1.55] text-[#5F5C58]">
-                    Mayura translation, Bulbul TTS cheers, Dictate note cleanup, Document AI split
-                    import, Token Factory wraps, and Content Studio dubbing.
-                  </p>
-                </div>
-              </div>
-            </article>
-
-            {/* Feature 2: Interactive 3-Mode Anatomical Muscle Map */}
-            <article className="rounded-[28px] border border-[#E3DFD8] bg-white p-6 shadow-[var(--shadow-card)] sm:p-9">
+            {/* Showcase 2: Interactive 3-Mode Anatomical Muscle Map */}
+            <article
+              data-fc-reveal
+              className="rounded-[28px] border border-[#E3DFD8] bg-white p-6 shadow-[var(--shadow-card)] sm:p-9"
+            >
               <div className="grid items-center gap-8 lg:grid-cols-12">
                 <div className="lg:col-span-6">
-                  <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#2B5D47]">
-                    02 · Interactive Preview
-                  </p>
-                  <h3 className="font-display mt-1.5 text-[24px] font-extrabold tracking-[-0.025em] text-[#1A1918] sm:text-[28px]">
+                  <h3 className="font-display text-[24px] font-extrabold tracking-[-0.025em] text-[#1A1918] sm:text-[28px]">
                     An anatomical muscle map that reads three ways
                   </h3>
                   <p className="mt-2.5 text-[15.5px] leading-[1.6] text-[#5F5C58]">
@@ -645,7 +827,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                     on the diagram to isolate it.
                   </p>
 
-                  {/* Mode Toggle */}
                   <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Muscle map mode">
                     {(['volume', 'fatigue', 'strength'] as const).map((mode) => {
                       const active = mapMode === mode;
@@ -670,7 +851,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                     })}
                   </div>
 
-                  {/* Gender Toggle */}
                   <div className="mt-3 flex items-center gap-2" role="group" aria-label="Body diagram geometry">
                     <span className="text-[12px] font-bold uppercase tracking-[0.05em] text-[#5F5C58]">
                       Anatomy:
@@ -704,7 +884,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                     )}
                   </div>
 
-                  {/* Readout Table */}
                   <div className="mt-5 grid grid-cols-2 gap-2.5">
                     {activeMapSpec.readout.map((item) => {
                       const highlighted = selectedMuscle === item.muscle;
@@ -748,260 +927,76 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               </div>
             </article>
 
-            {/* Feature 3: 1,326 searchable exercises & real gym-floor ergonomics */}
-            <article className="rounded-[28px] border border-[#E3DFD8] bg-white p-6 shadow-[var(--shadow-card)] sm:p-9">
-              <div className="grid items-center gap-8 lg:grid-cols-12">
-                <div className="lg:col-span-6">
-                  <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#2B5D47]">
-                    03 · Gym-Floor Ergonomics
-                  </p>
-                  <h3 className="font-display mt-1.5 text-[24px] font-extrabold tracking-[-0.025em] text-[#1A1918] sm:text-[28px]">
-                    1,326 searchable exercises &amp; real gym-floor ergonomics
-                  </h3>
-                  <p className="mt-2.5 text-[15.5px] leading-[1.6] text-[#5F5C58]">
-                    Built on MIT ExerciseDB plus dedicated HYROX stations. Every control is sized
-                    for chalky hands and one-thumb logging between sets.
-                  </p>
-
-                  <dl className="mt-6 grid grid-cols-2 gap-x-5 gap-y-4 border-t border-[#E3DFD8] pt-5 text-[13.5px]">
-                    <div>
-                      <dt className="font-bold text-[#1A1918]">Barbell Plate Math</dt>
-                      <dd className="mt-1 text-[#5F5C58] num-tabular">
-                        20 + 10 kg/side on 20 kg bar
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="font-bold text-[#1A1918]">&ldquo;Machine Taken?&rdquo;</dt>
-                      <dd className="mt-1 text-[#5F5C58]">1-tap biomechanically matched swap</dd>
-                    </div>
-                    <div>
-                      <dt className="font-bold text-[#1A1918]">Set Tags &amp; RIR</dt>
-                      <dd className="mt-1 text-[#5F5C58]">Warm-up, Drop, Failure, optional RIR</dd>
-                    </div>
-                    <div>
-                      <dt className="font-bold text-[#1A1918]">Real PREV &amp; Progression</dt>
-                      <dd className="mt-1 text-[#5F5C58]">Inline linear load cue per exercise</dd>
-                    </div>
-                  </dl>
-                </div>
-
-                {/* Live-style Exercise Block Preview */}
-                <div className="lg:col-span-6">
-                  <div className="rounded-2xl bg-[#FAF9F7] p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="font-display text-[17px] font-extrabold text-[#1A1918]">
-                          Barbell Bench Press
-                        </p>
-                        <p className="text-[12px] font-semibold text-[#2B5D47]">
-                          PREV 77.5 kg x 8 · +2.5 kg linear cue ready
-                        </p>
-                      </div>
-                      <span className="inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11.5px] font-bold text-[#1A1918] shadow-[var(--shadow-card)]">
-                        <Repeat className="h-3.5 w-3.5 text-[#2B5D47]" aria-hidden="true" />
-                        Machine Taken?
-                      </span>
-                    </div>
-
-                    <div className="mt-3 rounded-xl bg-[#E6F0EB]/80 px-3.5 py-2 text-[12px] font-bold text-[#1B4B34] num-tabular">
-                      80 kg total: 20 + 10 kg/side on 20 kg bar
-                    </div>
-
-                    <div className="mt-3.5 divide-y divide-[#E3DFD8] overflow-hidden rounded-xl bg-white text-[13px] num-tabular">
-                      <div className="grid grid-cols-12 items-center px-3.5 py-2.5">
-                        <span className="col-span-2 font-bold text-[#7A4908]">W</span>
-                        <span className="col-span-4 text-[#5F5C58]">40 kg x 10</span>
-                        <span className="col-span-3 font-bold text-[#1A1918]">40 kg x 10</span>
-                        <span className="col-span-3 text-right text-[11.5px] font-bold text-[#5F5C58]">
-                          Warm-up
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-12 items-center bg-[#E7F4EC] px-3.5 py-2.5">
-                        <span className="col-span-2 font-bold text-[#1D5B3A]">1</span>
-                        <span className="col-span-4 text-[#5F5C58]">77.5 x 8</span>
-                        <span className="col-span-3 font-extrabold text-[#1A1918]">80 kg x 8</span>
-                        <span className="col-span-3 text-right text-[11.5px] font-bold text-[#1D5B3A]">
-                          RIR 2 · Done
-                        </span>
-                      </div>
-                      <div className="grid grid-cols-12 items-center px-3.5 py-2.5">
-                        <span className="col-span-2 font-bold text-[#B5382A]">D</span>
-                        <span className="col-span-4 text-[#5F5C58]">60 x 10</span>
-                        <span className="col-span-3 font-bold text-[#1A1918]">60 kg x 11</span>
-                        <span className="col-span-3 text-right text-[11.5px] font-bold text-[#B5382A]">
-                          Drop · Failure
-                        </span>
-                      </div>
-                    </div>
+            {/* Showcase 3: fCore 3D TestimonialCoverflow for Mutual Friends Club & Mayura Translate */}
+            <article
+              data-fc-reveal
+              className="rounded-[28px] border border-[#E3DFD8] bg-[#F2F0EC]/75 p-6 shadow-[var(--shadow-card)] sm:p-9"
+            >
+              <TestimonialCoverflow
+                items={CLUB_REFLECTIONS_BY_LANG[clubLang]}
+                defaultIndex={1}
+                heading="Honest Mutual Friends Club, translated in 1 tap"
+                subtitle="Zero global stranger leaderboards. Share self-logged checkpoints with real training friends and translate notes across 10 Indian languages via Mayura."
+                headerRight={
+                  <div
+                    className="flex items-center gap-1 rounded-full border border-[#E3DFD8] bg-white p-1"
+                    role="group"
+                    aria-label="Translate club reflections"
+                  >
+                    {(
+                      [
+                        { code: 'en', label: 'English' },
+                        { code: 'hi', label: 'Hindi' },
+                        { code: 'ta', label: 'Tamil' },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.code}
+                        type="button"
+                        onClick={() => setClubLang(opt.code)}
+                        aria-pressed={clubLang === opt.code}
+                        className={`rounded-full px-3 py-1.5 text-[12px] font-bold transition-colors cursor-pointer ${
+                          clubLang === opt.code
+                            ? 'bg-[#2B5D47] text-white'
+                            : 'text-[#5F5C58] hover:text-[#1A1918]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
                   </div>
-                </div>
-              </div>
+                }
+              />
             </article>
-
-            {/* Feature 4 & 5 Side-by-Side */}
-            <div className="grid gap-6 lg:grid-cols-2">
-              {/* Feature 4: Permanent checkpoints & On-Device Visual Vault */}
-              <article className="flex flex-col rounded-[28px] border border-[#E3DFD8] bg-white p-6 shadow-[var(--shadow-card)] sm:p-8">
-                <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#2B5D47]">
-                  04 · Privacy &amp; Continuity
-                </p>
-                <h3 className="font-display mt-1.5 text-[23px] font-extrabold tracking-[-0.025em] text-[#1A1918]">
-                  Permanent checkpoints &amp; On-Device Visual Vault
-                </h3>
-                <p className="mt-2.5 text-[15px] leading-[1.6] text-[#5F5C58]">
-                  Like the deciduous larch tree that rests through winter and returns in spring,
-                  your checkpoints never reset to zero when you take a recovery week.
-                </p>
-
-                <div className="mt-5 flex items-start gap-3 rounded-2xl bg-[#FAF9F7] p-4">
-                  <Lock className="mt-0.5 h-5 w-5 shrink-0 text-[#2B5D47]" aria-hidden="true" />
-                  <div>
-                    <p className="text-[14px] font-extrabold text-[#1A1918]">
-                      Stored only on your device. Never uploaded.
-                    </p>
-                    <p className="mt-1 text-[13px] leading-[1.5] text-[#5F5C58]">
-                      Progress photos live strictly in IndexedDB. Export crisp 1080x1920 9:16 Story
-                      Cards locally via HTML5 Canvas with $0 cloud media cost.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-auto pt-4">
-                  <div className="flex items-center justify-between rounded-xl bg-[#F2F0EC] px-4 py-3 text-[12.5px] font-bold text-[#5F5C58]">
-                    <span className="inline-flex items-center gap-2 text-[#1A1918]">
-                      <HardDrive className="h-4 w-4 text-[#2B5D47]" aria-hidden="true" />
-                      Local Story Studio · 1080x1920 PNG
-                    </span>
-                    <span className="text-[#2B5D47] num-tabular">$0 server media</span>
-                  </div>
-                </div>
-              </article>
-
-              {/* Feature 5: Honest Mutual Friends Club & 12-Month Consistency */}
-              <article className="flex flex-col rounded-[28px] border border-[#E3DFD8] bg-white p-6 shadow-[var(--shadow-card)] sm:p-8">
-                <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#2B5D47]">
-                  05 · Mutual Friends Club
-                </p>
-                <h3 className="font-display mt-1.5 text-[23px] font-extrabold tracking-[-0.025em] text-[#1A1918]">
-                  Honest Mutual Friends Club &amp; 12-Month Consistency
-                </h3>
-                <p className="mt-2.5 text-[15px] leading-[1.6] text-[#5F5C58]">
-                  Zero global stranger leaderboards. Share honest self-logged checkpoints with
-                  friends you actually know, with 1-tap Mayura translation across 10 Indian
-                  languages.
-                </p>
-
-                {/* Interactive Mini Club Card */}
-                <div className="mt-5 rounded-2xl bg-[#FAF9F7] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#2B5D47] text-[12px] font-extrabold text-white">
-                        AR
-                      </span>
-                      <div>
-                        <p className="text-[13.5px] font-extrabold text-[#1A1918]">
-                          Arjun · Checkpoint #18
-                        </p>
-                        <p className="text-[11px] font-semibold text-[#5F5C58]">
-                          Self-logged · Mutual Friends
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1" role="group" aria-label="Translate club note">
-                      {(['en', 'hi', 'ta'] as const).map((code) => (
-                        <button
-                          key={code}
-                          type="button"
-                          onClick={() => setClubLang(code)}
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition-colors cursor-pointer ${
-                            clubLang === code
-                              ? 'bg-[#2B5D47] text-white'
-                              : 'bg-white text-[#5F5C58]'
-                          }`}
-                        >
-                          {CLUB_PREVIEW_TRANSLATIONS[code].label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <p className="mt-3 text-[13.5px] leading-[1.55] text-[#1A1918]">
-                    &ldquo;{CLUB_PREVIEW_TRANSLATIONS[clubLang].note}&rdquo;
-                  </p>
-                  <div className="mt-3 flex items-center justify-between text-[11.5px] font-semibold text-[#5F5C58]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <HeartHandshake className="h-3.5 w-3.5 text-[#2B5D47]" aria-hidden="true" />
-                      3 friends sent respect
-                    </span>
-                    <span>Mayura Translate</span>
-                  </div>
-                </div>
-              </article>
-            </div>
           </div>
         </section>
 
-        {/* "And the rest of it" Horizontal Scrollable Carousel */}
-        <section className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:py-14">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className="text-[12.5px] font-bold uppercase tracking-[0.08em] text-[#2B5D47]">
-                Crafted details
-              </p>
-              <h2 className="font-display mt-1.5 text-[26px] font-extrabold tracking-[-0.03em] text-[#1A1918] sm:text-[32px]">
-                And the rest of it.
-              </h2>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => scrollCarousel('prev')}
-                aria-label="Scroll features left"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E3DFD8] bg-white text-[#1A1918] transition-colors hover:border-[#2B5D47] cursor-pointer"
-              >
-                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-              </button>
-              <button
-                type="button"
-                onClick={() => scrollCarousel('next')}
-                aria-label="Scroll features right"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E3DFD8] bg-white text-[#1A1918] transition-colors hover:border-[#2B5D47] cursor-pointer"
-              >
-                <ChevronRight className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
+        {/* fCore ScrollVelocity Kinetic Showcase Strip ("And the rest of it") */}
+        <section className="py-10 lg:py-14" data-fc-reveal>
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <h2 className="font-display text-[26px] font-extrabold tracking-[-0.03em] text-[#1A1918] sm:text-[32px]">
+              And the rest of it.
+            </h2>
+            <p className="mt-1.5 text-[14.5px] font-medium text-[#5F5C58]">
+              Scroll momentum shifts the strip below. Hover any card to pause and read.
+            </p>
           </div>
-
-          <div
-            ref={carouselRef}
-            className="mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          >
-            {CAROUSEL_ITEMS.map((item, idx) => (
-              <div
-                key={item.title}
-                className="w-[268px] shrink-0 snap-start rounded-2xl border border-[#E3DFD8] bg-white p-5 shadow-[var(--shadow-card)] sm:w-[284px]"
-              >
-                <span className="text-[11px] font-bold text-[#2B5D47] num-tabular">
-                  {String(idx + 1).padStart(2, '0')}
-                </span>
-                <h3 className="font-display mt-2 text-[16px] font-extrabold text-[#1A1918]">
-                  {item.title}
-                </h3>
-                <p className="mt-1.5 text-[13.5px] leading-[1.55] text-[#5F5C58]">{item.body}</p>
-              </div>
-            ))}
+          <div className="mt-5">
+            <ScrollVelocityStrip items={VELOCITY_ITEMS} ariaLabel="Larch crafted capabilities" />
           </div>
         </section>
 
         {/* #demo: "Try it right here." Live Embedded Interactive Demo */}
-        <section id="demo" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 lg:py-16">
+        <section
+          id="demo"
+          data-fc-defer-render="true"
+          data-fc-reveal
+          className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 lg:py-16"
+        >
           <div className="rounded-[32px] border border-[#E3DFD8] bg-white p-6 shadow-[var(--shadow-card)] sm:p-10">
             <div className="grid items-center gap-10 lg:grid-cols-12">
               <div className="lg:col-span-5">
-                <p className="text-[12.5px] font-bold uppercase tracking-[0.08em] text-[#2B5D47]">
-                  Interactive sandbox
-                </p>
-                <h2 className="font-display mt-2 text-[30px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[#1A1918] sm:text-[38px]">
+                <h2 className="font-display text-[30px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[#1A1918] sm:text-[38px]">
                   Try it right here.
                 </h2>
                 <p className="mt-3.5 text-[15.5px] leading-[1.6] text-[#5F5C58]">
@@ -1010,21 +1005,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 </p>
 
                 <div className="mt-6 flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('/demo')}
-                    className="larch-flow-btn inline-flex items-center gap-2 rounded-full bg-[#2B5D47] px-5 py-3 text-[14px] font-bold text-white cursor-pointer"
-                  >
+                  <FlowButton variant="primary" onClick={() => onNavigate('/demo')}>
                     Open full-screen demo
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('/app')}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#F2F0EC] px-4 py-3 text-[13.5px] font-bold text-[#1A1918] transition-colors hover:bg-[#E6F0EB] cursor-pointer"
-                  >
+                  </FlowButton>
+                  <FlowButton variant="outline" size="sm" onClick={() => onNavigate('/app')}>
                     Start fresh (/app)
-                  </button>
+                  </FlowButton>
                 </div>
 
                 <p className="mt-5 rounded-2xl bg-[#FAF9F7] px-4 py-3 text-[13px] leading-[1.5] text-[#5F5C58]">
@@ -1033,7 +1019,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 </p>
               </div>
 
-              {/* Realistic Daylight iPhone Bezel */}
               <div ref={demoObserverRef} className="flex justify-center lg:col-span-7">
                 <div className="w-full max-w-[406px] rounded-[44px] border-[8px] border-[#1A1918] bg-[#FAF9F7] p-1 shadow-[0_24px_60px_rgba(26,25,24,0.14)]">
                   <div className="overflow-hidden rounded-[34px] bg-[#FAF9F7]">
@@ -1050,13 +1035,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                         <p className="text-[14px] font-semibold text-[#5F5C58]">
                           Interactive demo loads automatically as you scroll into view.
                         </p>
-                        <button
-                          type="button"
+                        <FlowButton
+                          variant="primary"
+                          size="sm"
                           onClick={() => setDemoMounted(true)}
-                          className="rounded-full bg-[#2B5D47] px-5 py-2.5 text-[13px] font-bold text-white cursor-pointer"
                         >
                           Load interactive demo now
-                        </button>
+                        </FlowButton>
                       </div>
                     )}
                   </div>
@@ -1067,12 +1052,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         </section>
 
         {/* #sarvam: All 11 Sarvam AI Products Matrix */}
-        <section id="sarvam" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 lg:py-16">
+        <section
+          id="sarvam"
+          data-fc-defer-render="true"
+          data-fc-reveal
+          className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 lg:py-16"
+        >
           <div className="max-w-2xl">
-            <p className="text-[12.5px] font-bold uppercase tracking-[0.08em] text-[#2B5D47]">
-              Architecture
-            </p>
-            <h2 className="font-display mt-2 text-[28px] font-extrabold leading-[1.14] tracking-[-0.03em] text-[#1A1918] sm:text-[36px]">
+            <h2 className="font-display text-[28px] font-extrabold leading-[1.14] tracking-[-0.03em] text-[#1A1918] sm:text-[36px]">
               All 11 Sarvam AI products, wired server-side.
             </h2>
             <p className="mt-2.5 text-[15.5px] leading-[1.6] text-[#5F5C58]">
@@ -1106,19 +1093,20 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           </div>
         </section>
 
-        {/* #download: "One app, two ways to run it." */}
-        <section id="download" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 lg:py-16">
+        {/* #download: Equal-Height Cards with fCore FlowButtons */}
+        <section
+          id="download"
+          data-fc-defer-render="true"
+          data-fc-reveal
+          className="mx-auto max-w-6xl scroll-mt-20 px-4 py-12 sm:px-6 lg:py-16"
+        >
           <div className="max-w-2xl">
-            <p className="text-[12.5px] font-bold uppercase tracking-[0.08em] text-[#2B5D47]">
-              Availability
-            </p>
-            <h2 className="font-display mt-2 text-[28px] font-extrabold leading-[1.14] tracking-[-0.03em] text-[#1A1918] sm:text-[36px]">
+            <h2 className="font-display text-[28px] font-extrabold leading-[1.14] tracking-[-0.03em] text-[#1A1918] sm:text-[36px]">
               One app, two ways to run it.
             </h2>
           </div>
 
           <div className="mt-8 grid items-stretch gap-6 md:grid-cols-2">
-            {/* Web App & PWA Card */}
             <div className="flex flex-col rounded-[28px] border border-[#E3DFD8] bg-white p-7 shadow-[var(--shadow-card)]">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#E6F0EB] text-[#2B5D47]">
                 <Layers className="h-5 w-5" aria-hidden="true" />
@@ -1126,23 +1114,17 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               <h3 className="font-display mt-5 text-[22px] font-extrabold tracking-[-0.02em] text-[#1A1918]">
                 Web App &amp; PWA (Mac, iPhone, Desktop, Android)
               </h3>
-              <p className="mt-2.5 text-[15px] leading-[1.6] text-[#5F5C58]">
+              <p className="mt-2.5 flex-1 text-[15px] leading-[1.6] text-[#5F5C58]">
                 Instant full-bleed responsive app right in your browser. Installable to your home
                 screen with an offline Dexie IndexedDB vault and zero account required.
               </p>
               <div className="mt-auto pt-7">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/demo')}
-                  className="larch-flow-btn inline-flex w-full items-center justify-center gap-2 rounded-full bg-[#2B5D47] px-5 py-3.5 text-[14.5px] font-bold text-white cursor-pointer"
-                >
+                <FlowButton variant="primary" fullWidth onClick={() => onNavigate('/demo')}>
                   Open Live Demo
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </button>
+                </FlowButton>
               </div>
             </div>
 
-            {/* Native Android APK Card */}
             <div className="flex flex-col rounded-[28px] border border-[#E3DFD8] bg-white p-7 shadow-[var(--shadow-card)]">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#FAEAE8] text-[#B5382A]">
                 <Smartphone className="h-5 w-5" aria-hidden="true" />
@@ -1150,114 +1132,66 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               <h3 className="font-display mt-5 text-[22px] font-extrabold tracking-[-0.02em] text-[#1A1918]">
                 Native Android APK (5.65 MB)
               </h3>
-              <p className="mt-2.5 text-[15px] leading-[1.6] text-[#5F5C58]">
+              <p className="mt-2.5 flex-1 text-[15px] leading-[1.6] text-[#5F5C58]">
                 Capacitor native Android build with tactile Haptics, native Share sheet for 9:16
                 Story Cards, zero ad SDKs, and zero READ_CONTACTS permission.
               </p>
               <div className="mt-auto pt-7">
-                <a
+                <FlowButton
+                  variant="outline"
+                  fullWidth
                   href={GITHUB_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="larch-flow-btn inline-flex w-full items-center justify-center gap-2 rounded-full border border-[#D8D3CA] bg-[#FAF9F7] px-5 py-3.5 text-[14.5px] font-bold text-[#1A1918]"
                 >
-                  <Download className="h-4 w-4 text-[#2B5D47]" aria-hidden="true" />
                   View Build on GitHub
-                  <ExternalLink className="h-3.5 w-3.5 text-[#5F5C58]" aria-hidden="true" />
-                </a>
+                </FlowButton>
               </div>
             </div>
           </div>
         </section>
 
-        {/* #faq: Minimalist Dotted-Divider Single-Column FAQ Card */}
-        <section id="faq" className="mx-auto max-w-4xl scroll-mt-20 px-4 py-12 sm:px-6 lg:py-16">
+        {/* #faq: fCore Minimalist Dotted-Divider Single-Column FAQ Card */}
+        <section
+          id="faq"
+          data-fc-defer-render="true"
+          data-fc-reveal
+          className="mx-auto max-w-4xl scroll-mt-20 px-4 py-12 sm:px-6 lg:py-16"
+        >
           <div className="text-center">
-            <p className="text-[12.5px] font-bold uppercase tracking-[0.08em] text-[#2B5D47]">
-              Questions
-            </p>
-            <h2 className="font-display mt-2 text-[28px] font-extrabold tracking-[-0.03em] text-[#1A1918] sm:text-[34px]">
+            <h2 className="font-display text-[28px] font-extrabold tracking-[-0.03em] text-[#1A1918] sm:text-[36px]">
               Straight answers, no fine print.
             </h2>
+            <p className="mx-auto mt-2.5 max-w-xl text-[16px] leading-[1.6] text-[#5F5C58]">
+              Everything about Larch&apos;s local privacy, language stack, and data portability.
+            </p>
           </div>
 
-          <div className="mt-8 rounded-[28px] border border-[#E3DFD8] bg-white px-6 py-2 shadow-[var(--shadow-card)] sm:px-8">
-            {FAQ_ITEMS.map((item, idx) => {
-              const isOpen = openFaqIndex === idx;
-              const isLast = idx === FAQ_ITEMS.length - 1;
-              return (
-                <div
-                  key={item.q}
-                  className={isLast ? '' : 'border-b border-dotted border-[#D5CFC6]'}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
-                    aria-expanded={isOpen}
-                    className="flex w-full items-center justify-between gap-4 py-5 text-left cursor-pointer"
+          <div className="mt-9">
+            <DottedFaqAccordion
+              items={FAQ_ITEMS}
+              defaultOpenIndex={0}
+              supportNote={
+                <>
+                  Still curious about how a route works?{' '}
+                  <a
+                    href={GITHUB_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-bold text-[#2B5D47] underline underline-offset-4 hover:opacity-85"
                   >
-                    <span className="font-display text-[16.5px] font-extrabold text-[#1A1918]">
-                      {item.q}
-                    </span>
-                    <ChevronDown
-                      className={`h-5 w-5 shrink-0 text-[#5F5C58] transition-transform duration-200 ${
-                        isOpen ? 'rotate-180 text-[#2B5D47]' : ''
-                      }`}
-                      aria-hidden="true"
-                    />
-                  </button>
-                  {isOpen && (
-                    <p className="pb-5 pr-8 text-[14.5px] leading-[1.65] text-[#5F5C58]">{item.a}</p>
-                  )}
-                </div>
-              );
-            })}
+                    Inspect the open-source repository on GitHub
+                  </a>
+                  .
+                </>
+              }
+            />
           </div>
         </section>
       </main>
 
-      {/* Clean Editorial Footer */}
-      <footer className="mt-8 border-t border-[#E3DFD8] bg-[#F2F0EC]/70">
-        <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 px-4 py-10 sm:flex-row sm:items-center sm:px-6">
-          <div>
-            <LarchLogo size={24} />
-            <p className="mt-2 text-[13px] font-semibold text-[#5F5C58]">
-              Larch · Track 02: Hit the Gym · MIT-attributed clean-room build
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-5 text-[13.5px] font-bold text-[#5F5C58]">
-            <button
-              type="button"
-              onClick={() => onNavigate('/demo')}
-              className="transition-colors hover:text-[#1A1918] cursor-pointer"
-            >
-              Demo
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/app')}
-              className="transition-colors hover:text-[#1A1918] cursor-pointer"
-            >
-              Fresh App
-            </button>
-            <a
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="transition-colors hover:text-[#1A1918]"
-            >
-              GitHub
-            </a>
-            <a href="#faq" className="transition-colors hover:text-[#1A1918]">
-              Privacy
-            </a>
-            <a href="#features" className="transition-colors hover:text-[#1A1918]">
-              Features
-            </a>
-          </div>
-        </div>
-      </footer>
+      {/* fCore DitheredFooter with Chamfered Columns + Stochastic SVG Dither Spotlight */}
+      <DitheredFooter githubUrl={GITHUB_URL} onNavigate={onNavigate} />
 
       {/* Floating Bottom-Left Contents Pill Drawer */}
       <div className="fixed bottom-5 left-5 z-40">
@@ -1330,7 +1264,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           type="button"
           onClick={() => setContentsOpen((prev) => !prev)}
           aria-expanded={contentsOpen}
-          className="larch-flow-btn inline-flex items-center gap-2 rounded-full border border-[#D8D3CA] bg-white/95 px-4 py-2.5 text-[13px] font-bold text-[#1A1918] shadow-[var(--shadow-float)] backdrop-blur-sm cursor-pointer"
+          className="inline-flex items-center gap-2 rounded-full border border-[#D8D3CA] bg-white/95 px-4 py-2.5 text-[13px] font-bold text-[#1A1918] shadow-[var(--shadow-float)] backdrop-blur-sm transition-colors hover:border-[#2B5D47] cursor-pointer"
         >
           <List className="h-4 w-4 text-[#2B5D47]" aria-hidden="true" />
           Contents

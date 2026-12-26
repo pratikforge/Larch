@@ -67,6 +67,7 @@ import {
   createEmptyMuscleMap,
 } from '../../lib/workoutLogic';
 import { ModalShell } from '../common/ModalShell';
+import { FlowButton } from '../fcore';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
 import { ExerciseLibraryModal } from './ExerciseLibraryModal';
 import { PlateCalculatorSheet } from './PlateCalculatorSheet';
@@ -2280,20 +2281,17 @@ export const LogTab: React.FC<LogTabProps> = ({
         </div>
       </section>
 
-      {/* Sticky Finish CTA */}
-      <button
-        type="button"
+      {/* Sticky Finish CTA (fCore FlowButton) */}
+      <FlowButton
+        variant="primary"
+        fullWidth
         disabled={finishing || exercises.length === 0}
         onClick={handleFinish}
-        className="larch-flow-btn flex min-h-[54px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-bold"
-        style={{
-          backgroundColor: 'var(--brand-primary)',
-          color: 'var(--brand-primary-ink)',
-        }}
+        className="min-h-[54px] text-[16px]"
       >
         {finishing ? <Loader2 size={18} className="animate-spin" /> : <Check size={19} />}
         <span>{finishing ? copy.savingBtn : copy.finishCheckpointBtn}</span>
-      </button>
+      </FlowButton>
 
       {/* 1,326-Exercise Library Modal (Add & Machine-Taken Swap) */}
       {libraryModalState && (

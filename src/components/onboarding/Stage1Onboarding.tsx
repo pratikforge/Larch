@@ -4,6 +4,7 @@ import type { SupportedLanguageCode } from '../../contracts/types';
 import { LANGUAGE_OPTIONS, getCopy, normalizeLanguageCode } from '../../lib/i18n';
 import { triggerHaptic } from '../../lib/nativeBridge';
 import { LarchLogo } from '../common/LarchLogo';
+import { FlowButton, ScrambleText } from '../fcore';
 
 export interface Stage1OnboardingProps {
   onComplete: (name: string, rhythm: 2 | 3 | 4 | 5) => void;
@@ -332,9 +333,11 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
             <LarchLogo size={38} showWordmark={false} />
           </div>
 
-          <h1 className="font-display text-[32px] leading-[1.12] font-extrabold tracking-[-0.03em] text-[var(--ink-primary)]">
-            {copy.welcomeHeadline}
-          </h1>
+          <ScrambleText
+            as="h1"
+            text={copy.welcomeHeadline}
+            className="font-display text-[32px] leading-[1.12] font-extrabold tracking-[-0.03em] text-[var(--ink-primary)]"
+          />
           <p className="mt-3 max-w-[280px] text-[16px] leading-[1.45] font-medium text-[var(--ink-muted)]">
             {copy.welcomeSub}
           </p>
@@ -342,21 +345,24 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
 
         {/* Bottom CTAs */}
         <div className="relative z-10 flex flex-col gap-3">
-          <button
-            type="button"
+          <FlowButton
+            variant="primary"
+            fullWidth
             onClick={() => setStep(2)}
-            className="larch-flow-btn flex min-h-[56px] w-full items-center justify-center rounded-full bg-[var(--brand-primary)] px-6 text-[16px] font-bold tracking-[-0.01em] text-[var(--brand-primary-ink)]"
+            className="min-h-[56px] text-[16px]"
           >
             {copy.beginCta}
-          </button>
+          </FlowButton>
 
-          <button
-            type="button"
+          <FlowButton
+            variant="outline"
+            size="sm"
+            fullWidth
             onClick={onLoadDemo}
-            className="larch-flow-btn flex min-h-[44px] w-full items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 text-[14px] font-bold text-[var(--ink-muted)]"
+            className="min-h-[46px]"
           >
             {copy.previewDemoCta}
-          </button>
+          </FlowButton>
         </div>
       </section>
     );
@@ -669,13 +675,14 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
       </div>
 
       <div className="relative z-10">
-        <button
-          type="button"
+        <FlowButton
+          variant="outline"
+          fullWidth
           onClick={() => onComplete(trimmedName || 'Friend', rhythm ?? 3)}
-          className="larch-flow-btn flex min-h-[56px] w-full items-center justify-center rounded-full bg-white px-6 text-[16px] font-bold text-[#1A1918]"
+          className="min-h-[56px] border-white bg-white text-[16px] text-[#1A1918]"
         >
           See My Path
-        </button>
+        </FlowButton>
       </div>
     </section>
   );
