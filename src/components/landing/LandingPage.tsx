@@ -22,7 +22,6 @@ import {
   HowItWorksSection,
   MethodAccordionSection,
 } from './HeatStyleSections';
-import { KineticHeroTicker } from './KineticPrimitives';
 
 export interface LandingPageProps {
   onNavigate: (path: string) => void;
@@ -35,14 +34,6 @@ const NAV_ITEMS = [
   { label: 'Sharing', href: '#sharing' },
   { label: 'Club', href: '#club' },
   { label: '11 Sarvam', href: '#sarvam' },
-] as const;
-
-const TICKER_ITEMS = [
-  'FOR YOU: CHECKPOINTS',
-  'STRAVA-STYLE 9:16 SHARING',
-  'FOLLOWABLE CLUB SPLITS',
-  '10 INDIAN LANGUAGES',
-  '11 SARVAM AI PRODUCTS',
 ] as const;
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
@@ -137,7 +128,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
       <main>
         {/* 1. Single Full-Bleed Controlled-Motion Hero (extends cleanly beneath floating navbar) */}
         <section className="relative w-full overflow-hidden bg-[#0A0907]">
-          <div className="relative flex min-h-[90vh] w-full items-center justify-center overflow-hidden pt-[70px]">
+          <div className="relative flex min-h-[94vh] w-full items-center justify-center overflow-hidden pt-[70px]">
             <img
               src="/images/editorial/sprint-momentum.jpg"
               alt="Monochrome panning motion-blur photograph of an athlete sprinting smoothly across dark track lanes"
@@ -183,9 +174,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
               </div>
             </div>
           </div>
-
-          {/* 2. Continuous Bold Black Kinetic Ticker with Golden Slashes */}
-          <KineticHeroTicker items={TICKER_ITEMS} />
         </section>
 
         {/* 3. Two Worlds Split Photographic Stage (exact HEAT "Two Places to Train") */}
