@@ -37,6 +37,7 @@ import {
 import { fetchCoworkWeeklyPlan, fetchJourneyWrap } from '../../lib/sarvamClient';
 import { computeDaysOut, computeTotalVolume } from '../../lib/workoutLogic';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
+import { FlowButton } from '../fcore';
 
 export interface StatsTabProps {
   profile: UserProfile;
@@ -553,11 +554,12 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                     Weekly Consistency Wrap
                   </h2>
                 </div>
-                <button
-                  type="button"
+                <FlowButton
+                  variant="primary"
+                  size="sm"
                   disabled={wrapLoading}
                   onClick={() => void handleGenerateWrap()}
-                  className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[12.5px] font-bold text-[var(--brand-primary-ink)]"
+                  className="min-h-[44px] shrink-0"
                 >
                   {wrapLoading ? (
                     <Loader2 size={14} className="animate-spin" />
@@ -565,7 +567,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                     <Sparkles size={14} />
                   )}
                   <span>{wrapLoading ? 'Writing...' : wrapData ? 'Refresh Wrap' : 'Generate Wrap'}</span>
-                </button>
+                </FlowButton>
               </div>
 
               {wrapData ? (
@@ -597,11 +599,12 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                     Weekly Cowork Coach
                   </h2>
                 </div>
-                <button
-                  type="button"
+                <FlowButton
+                  variant="outline"
+                  size="sm"
                   disabled={coworkLoading}
                   onClick={() => void handleAskCowork()}
-                  className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-primary-soft)] px-4 text-[12.5px] font-bold text-[var(--brand-primary)]"
+                  className="min-h-[44px] shrink-0"
                 >
                   {coworkLoading ? (
                     <Loader2 size={14} className="animate-spin" />
@@ -609,7 +612,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                     <Activity size={14} />
                   )}
                   <span>{coworkLoading ? 'Planning...' : coworkData ? 'Refresh Coach' : 'Ask Cowork Coach'}</span>
-                </button>
+                </FlowButton>
               </div>
 
               {coworkData ? (
@@ -1167,41 +1170,44 @@ export const StatsTab: React.FC<StatsTabProps> = ({
 
             <div className="flex flex-col justify-between gap-4 lg:col-span-6">
               <div className="flex flex-wrap gap-2.5">
-                <button
-                  type="button"
+                <FlowButton
+                  variant="primary"
+                  size="sm"
                   disabled={uploadingPhoto}
                   onClick={() => fileInputRef.current?.click()}
-                  className="larch-flow-btn flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
+                  className="min-h-[48px]"
                 >
-                  <Plus size={16} strokeWidth={2.5} />
+                  <Plus size={15} strokeWidth={2.5} />
                   <span>{uploadingPhoto ? 'Saving...' : 'Add Local Progress Photo'}</span>
-                </button>
+                </FlowButton>
 
                 {sortedPhotos.length < 2 && (
-                  <button
-                    type="button"
+                  <FlowButton
+                    variant="outline"
+                    size="sm"
                     disabled={seedingDemo}
                     onClick={() => void handleSeedDemo()}
-                    className="larch-flow-btn flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
+                    className="min-h-[48px]"
                   >
                     {seedingDemo ? (
-                      <Loader2 size={15} className="animate-spin" />
+                      <Loader2 size={14} className="animate-spin" />
                     ) : (
-                      <Images size={15} />
+                      <Images size={14} />
                     )}
                     <span>{seedingDemo ? 'Creating...' : 'Preview Before/After Demo'}</span>
-                  </button>
+                  </FlowButton>
                 )}
 
                 {latestCheckpoint && (
-                  <button
-                    type="button"
+                  <FlowButton
+                    variant="outline"
+                    size="sm"
                     onClick={() => onCreateStory(latestCheckpoint.id)}
-                    className="larch-flow-btn flex min-h-[48px] items-center gap-1.5 rounded-full bg-[var(--brand-primary-soft)] px-4 text-[13px] font-bold text-[var(--brand-primary)]"
+                    className="min-h-[48px]"
                   >
-                    <Sparkles size={15} />
+                    <Sparkles size={14} />
                     <span>Create 9:16 Journey Story</span>
-                  </button>
+                  </FlowButton>
                 )}
               </div>
 

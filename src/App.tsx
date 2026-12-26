@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, Cpu, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import type {
   CatalogExercise,
   ClubPost,
@@ -18,6 +18,7 @@ import type {
 import { BottomNav } from './components/common/BottomNav';
 import { DesktopJudgeRail } from './components/common/DesktopJudgeRail';
 import { SeasonalAtmosphere } from './components/common/SeasonalAtmosphere';
+import { RetractableSidebar, type SidebarMode } from './components/fcore';
 import { Stage1Onboarding } from './components/onboarding/Stage1Onboarding';
 import { YouPathTab } from './components/you/YouPathTab';
 import { createClubRepository } from './lib/clubRepository';
@@ -235,6 +236,7 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
   const [pendingCoworkSession, setPendingCoworkSession] = useState<CoworkPlannedSession | null>(null);
   const [pendingRoutine, setPendingRoutine] = useState<WorkoutRoutine | null>(null);
   const [stackDrawerOpen, setStackDrawerOpen] = useState(false);
+  const [sidebarMode, setSidebarMode] = useState<SidebarMode>('expanded');
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current !== null) {
@@ -720,59 +722,33 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
     onSaveCustomExercise: handleSaveCustomExercise,
   };
 
+  const showDesktopSidebar = !embed && Boolean(profile?.stage1Completed);
+
   return (
     <div
       data-theme={activeThemeId}
       data-atmosphere={atmosphereEnabled ? 'on' : 'off'}
-      className={`larch-viewport ${embed ? 'larch-viewport--embed' : ''}`}
+      data-sidebar-mode={sidebarMode}
+      className={`larch-viewport ${embed ? 'larch-viewport--embed' : ''} ${showDesktopSidebar ? 'fc-rs-shell' : ''}`}
     >
       <SeasonalAtmosphere themeId={activeThemeId} enabled={atmosphereEnabled} />
 
-      {/* Subtle Desktop Top-Left Back Link (Non-embed, visible on all tabs at xl:) */}
-      {!embed && profile?.stage1Completed && (
-        <a
-          href="/"
-          className="larch-flow-btn fixed top-4 left-5 z-40 hidden w-auto min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/92 px-3.5 text-[12.5px] font-bold whitespace-nowrap text-[var(--ink-primary)] shadow-[var(--shadow-card)] backdrop-blur-md xl:inline-flex"
-        >
-          <ArrowLeft size={14} strokeWidth={2.4} />
-          <span>Larch Home</span>
-        </a>
+      {showDesktopSidebar && (
+        <RetractableSidebar
+          mode={sidebarMode}
+          onChangeMode={setSidebarMode}
+          activeTab={activeTab}
+          onSelectTab={(tab) => {
+            setOverlay(null);
+            setActiveTab(tab);
+          }}
+          onOpenSarvamStack={() => setStackDrawerOpen(true)}
+          languageCode={activeLanguage}
+          userName={profile?.name}
+        />
       )}
 
-      {/* Subtle Desktop Top-Right Utility Button -> Sarvam Stack Slide-Over */}
-      {!embed && profile?.stage1Completed && (
-        <button
-          type="button"
-          onClick={() => setStackDrawerOpen(true)}
-          aria-label="Open Sarvam Stack live telemetry"
-          className="larch-flow-btn fixed top-4 right-5 z-40 hidden w-auto min-h-[40px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/92 px-3.5 text-[12.5px] font-bold whitespace-nowrap text-[var(--brand-primary)] shadow-[var(--shadow-card)] backdrop-blur-md xl:inline-flex"
-        >
-          <Cpu size={14} strokeWidth={2.3} />
-          <span>Sarvam Stack (11/11)</span>
-        </button>
-      )}
-
-      <div className={`larch-shell ${embed ? 'larch-shell--embed' : ''}`}>
-        {!embed && profile?.stage1Completed && (
-          <div className="mx-auto hidden w-full max-w-[960px] items-center justify-between px-5 pt-4 lg:flex xl:hidden">
-            <a
-              href="/"
-              className="larch-flow-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-white/92 px-3.5 text-[12.5px] font-bold text-[var(--ink-primary)] shadow-[var(--shadow-card)]"
-            >
-              <ArrowLeft size={14} strokeWidth={2.4} />
-              <span>Larch Home</span>
-            </a>
-            <button
-              type="button"
-              onClick={() => setStackDrawerOpen(true)}
-              aria-label="Open Sarvam Stack live telemetry"
-              className="larch-flow-btn inline-flex min-h-[38px] items-center gap-2 rounded-full border border-[var(--border-subtle)] bg-white/92 px-3.5 text-[12.5px] font-bold text-[var(--brand-primary)] shadow-[var(--shadow-card)]"
-            >
-              <Cpu size={14} strokeWidth={2.3} />
-              <span>Sarvam Stack (11/11)</span>
-            </button>
-          </div>
-        )}
+      <div className={`larch-shell ${embed ? 'larch-shell--embed' : ''} ${showDesktopSidebar ? 'fc-rs-main' : ''}`}>
         {!hydrated ? (
           <div className="flex flex-1 items-center justify-center p-6">
             <p className="font-display text-[15px] font-bold text-[var(--ink-muted)]">

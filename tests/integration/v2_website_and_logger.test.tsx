@@ -11,12 +11,23 @@ describe('Tier 3: Larch v2 Flagship Website, Full-Bleed Demo, Pro Logger & 3-Mod
     await resetLocalDatabase();
   });
 
-  it('renders flagship daylight LandingPage with interactive 3-mode MuscleMap, Contents jump menu, and /demo navigation', async () => {
+  it('renders flagship daylight LandingPage with fCore components, zero top banner, interactive MuscleMap, and /demo navigation', async () => {
     const onNavigate = vi.fn();
     render(<LandingPage onNavigate={onNavigate} />);
 
-    expect(screen.getByText(/Your own gym journey/i)).toBeInTheDocument();
+    // Announcement ribbon was explicitly removed
+    expect(screen.queryByText(/Built for Sarvam AI Year-End Hackathon/i)).not.toBeInTheDocument();
+
+    // fCore ScrambleText hero, DemoCursorStage, MuscleMap, 3D Coverflow, ScrollVelocity, Dotted FAQ, and DitheredFooter
+    expect(
+      screen.getByRole('heading', { level: 1, name: /Your own gym journey/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('tablist', { name: /Guided workflow preview/i })).toBeInTheDocument();
     expect(screen.getByText(/An anatomical muscle map that reads three ways/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: /Mutual Friends Club reflections/i }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: /Larch crafted capabilities/i })).toBeInTheDocument();
     expect(screen.getByText(/Try it right here/i)).toBeInTheDocument();
 
     // Switch interactive anatomical MuscleMap mode right on the landing page
@@ -34,7 +45,7 @@ describe('Tier 3: Larch v2 Flagship Website, Full-Bleed Demo, Pro Logger & 3-Mod
     expect(screen.getByRole('dialog', { name: /Page contents/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Open Full Demo/i })).toBeInTheDocument();
 
-    // Trigger /demo navigation
+    // Trigger /demo navigation via fCore FlowButton
     const demoButtons = screen.getAllByRole('button', { name: /Try Live Demo|Try the live demo/i });
     await act(async () => {
       fireEvent.click(demoButtons[0]);

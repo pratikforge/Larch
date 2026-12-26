@@ -1,6 +1,7 @@
 @import "@fontsource-variable/plus-jakarta-sans";
 @import "@fontsource-variable/nunito";
 @import "tailwindcss";
+@import "./styles/fcore.css";
 
 :root {
   /* Winter / Christmas Default OTA Tokens */
@@ -90,37 +91,50 @@ h4,
 }
 
 /* Full-Bleed Responsive Daylight Shell (Mobile + Spacious Desktop) */
-.larch-viewport {
-  position: relative;
-  min-height: 100dvh;
-  width: 100%;
-  background-color: var(--bg-canvas);
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-}
+@layer components {
+  .larch-viewport {
+    position: relative;
+    min-height: 100dvh;
+    width: 100%;
+    background-color: var(--bg-canvas);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
 
-.larch-shell {
-  position: relative;
-  width: 100%;
-  min-height: 100dvh;
-  background-color: var(--bg-canvas);
-  color: var(--ink-primary);
-  display: flex;
-  flex-direction: column;
-  padding-top: env(safe-area-inset-top, 0px);
-}
+  .larch-viewport.fc-rs-shell {
+    flex-direction: row;
+    align-items: stretch;
+  }
 
-/* Compact Embed Mode (inside Landing Page iPhone frame) */
-.larch-viewport--embed {
-  height: 100dvh;
-  overflow: hidden;
-}
+  .larch-shell {
+    position: relative;
+    width: 100%;
+    min-height: 100dvh;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    display: flex;
+    flex-direction: column;
+    padding-top: env(safe-area-inset-top, 0px);
+  }
 
-.larch-shell--embed {
-  height: 100dvh;
-  min-height: 100dvh;
-  overflow: hidden;
+  .larch-shell.fc-rs-main {
+    width: auto;
+    flex: 1 1 0%;
+    min-width: 0;
+  }
+
+  /* Compact Embed Mode (inside Landing Page iPhone frame) */
+  .larch-viewport--embed {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .larch-shell--embed {
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
 }
 
 /* Desktop Slide-Over Drawer for Sarvam Stack (11/11) */

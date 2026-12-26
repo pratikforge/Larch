@@ -38,7 +38,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({
       className={
         embed
           ? 'sticky bottom-0 z-30 w-full border-t border-[var(--border-subtle)] bg-white/92 backdrop-blur-md'
-          : 'larch-bottom-nav fixed right-0 bottom-0 left-0 z-30 w-full border-t border-[var(--border-subtle)] bg-white/95 backdrop-blur-md md:right-auto md:bottom-5 md:left-1/2 md:w-auto md:min-w-[440px] md:-translate-x-1/2 md:rounded-full md:border md:bg-white/92 md:px-3 md:shadow-[0_12px_36px_rgba(26,25,24,0.12)]'
+          : 'larch-bottom-nav fixed right-0 bottom-0 left-0 z-30 w-full border-t border-[var(--border-subtle)] bg-white/95 backdrop-blur-md md:right-auto md:bottom-5 md:left-1/2 md:w-auto md:min-w-[440px] md:-translate-x-1/2 md:rounded-full md:border md:bg-white/92 md:px-3 md:shadow-[0_12px_36px_rgba(26,25,24,0.12)] lg:hidden'
       }
       style={{
         paddingBottom: embed ? '0px' : 'env(safe-area-inset-bottom, 0px)',
