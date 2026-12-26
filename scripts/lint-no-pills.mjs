@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * Larch Zero-Pill & Zero-Capsule Linter
- * Enforces zero horizontal pill/capsule containers across src/, index.html, and public/.
+ * Larch Zero Static Text Pill & Capsule Badge Linter
+ * Enforces zero static decorative text pill/capsule containers across src/, index.html, and public/.
+ * Applies ONLY to static text capsules/badges/tags/eyebrows/SVG capsules, NOT to interactive button design or 1:1 circles.
  *
  * Rules:
- *   NO-PILL-01: Non-square element using Tailwind `rounded-full` (strictly 1:1 circles only).
- *   NO-PILL-02: Pill/capsule CSS border-radius (9999px, 999px, 100px, 99px) or `.pill`/`.capsule` selector on non-square rules.
+ *   NO-PILL-01: Static non-button, non-square element using Tailwind `rounded-full`.
+ *   NO-PILL-02: Pill/capsule CSS border-radius (9999px, 999px, 100px, 99px) or `.pill`/`.capsule` selector on non-button, non-square rules.
  *   NO-PILL-03: Elongated SVG <rect> capsule (rx >= h/2.2 with w > h*1.35).
  */
 
