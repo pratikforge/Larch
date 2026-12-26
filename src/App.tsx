@@ -800,6 +800,10 @@ export function App({ autoSeedDemo = false, embed = false }: AppProps = {}) {
                       onAcceptFriend={handleAcceptFriend}
                       onDeclineFriend={handleDeclineFriend}
                       onAddFriendByCode={handleAddFriendByCode}
+                      onAdoptSplit={async (adoptedRoutines, authorName) => {
+                        await handleUpdateRoutines(adoptedRoutines);
+                        showToast(`Adopted ${authorName}'s split into your Plan.`);
+                      }}
                     />
                   )}
                 </Suspense>

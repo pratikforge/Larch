@@ -1,151 +1,278 @@
-import React, { useRef } from 'react';
-import { ArrowUpRight } from 'lucide-react';
+import React from 'react';
+import { Globe, ShieldCheck, Smartphone, Sparkles } from 'lucide-react';
 import { LarchLogo } from '../common/LarchLogo';
-import { FlowButton } from './FlowButton';
 
 export interface DitheredFooterProps {
   githubUrl: string;
   onNavigate: (path: string) => void;
 }
 
+const FOOTER_COLUMNS = [
+  {
+    heading: 'Product',
+    links: [
+      { label: 'For You', href: '#for-you' },
+      { label: 'Sharing', href: '#sharing' },
+      { label: 'Club & Splits', href: '#club' },
+      { label: 'Live Demo', route: '/demo' },
+      { label: 'Fresh Start', route: '/app' },
+    ],
+  },
+  {
+    heading: 'Experience',
+    links: [
+      { label: 'Checkpoint Trail', href: '#worlds' },
+      { label: '9:16 Story Cards', href: '#sharing' },
+      { label: '3-Mode Muscle Map', href: '#worlds' },
+      { label: 'Followable Splits', href: '#club' },
+      { label: 'Mutual Friends Board', href: '#sharing' },
+    ],
+  },
+  {
+    heading: 'Sarvam AI',
+    links: [
+      { label: 'Sarvam 105B', href: '#sarvam' },
+      { label: 'Saaras Speech', href: '#sarvam' },
+      { label: 'Sarvam Prism', href: '#sarvam' },
+      { label: 'Mayura Translate', href: '#sarvam' },
+      { label: 'Document AI', href: '#sarvam' },
+      { label: 'Sarvam Cowork', href: '#sarvam' },
+    ],
+  },
+  {
+    heading: 'Community',
+    links: [
+      { label: 'Journey Feed', route: '/demo' },
+      { label: 'Partner Tagging', href: '#sharing' },
+      { label: 'HYROX Prep', href: '#sharing' },
+      { label: '10 Indian Languages', href: '#sarvam' },
+      { label: 'Questions & FAQ', href: '#faq' },
+    ],
+  },
+  {
+    heading: 'Open Source',
+    links: [
+      { label: 'GitHub Repo', external: true },
+      { label: 'MIT Attributions', externalNotice: true },
+      { label: 'On-Device Photos', href: '#faq' },
+      { label: 'Private Weights', href: '#faq' },
+    ],
+  },
+] as const;
+
 export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNavigate }) => {
-  const fieldRef = useRef<HTMLDivElement | null>(null);
-  const rafRef = useRef<number>(0);
-
-  const handlePointerMove: React.PointerEventHandler<HTMLDivElement> = (ev) => {
-    if (ev.pointerType !== 'mouse') return;
-    const field = fieldRef.current;
-    if (!field) return;
-    const rect = field.getBoundingClientRect();
-    const x = ev.clientX - rect.left;
-    const y = ev.clientY - rect.top;
-    if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
-    rafRef.current = window.requestAnimationFrame(() => {
-      field.style.setProperty('--df-x', `${x.toFixed(1)}px`);
-      field.style.setProperty('--df-y', `${y.toFixed(1)}px`);
-      field.classList.add('df-lit');
-    });
-  };
-
-  const handlePointerLeave = () => {
-    if (rafRef.current) window.cancelAnimationFrame(rafRef.current);
-    fieldRef.current?.classList.remove('df-lit');
-  };
-
   return (
-    <footer className="fc-df-footer mt-20">
-      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 lg:py-16">
-        <div className="grid gap-5 md:grid-cols-12">
-          {/* Chamfered Brand & Launch Box */}
-          <div className="fc-df-cut md:col-span-5">
-            <div className="fc-df-cut-inner flex flex-col justify-between p-6 sm:p-7">
-              <div>
-                <LarchLogo size={42} inverted />
-                <p className="mt-4 text-[14px] leading-[1.6] text-white/75">
-                  Offline-first gym checkpoints across 10 Indian languages. MIT-attributed, $0 cloud photo media.
-                </p>
-              </div>
-              <div className="mt-6 flex flex-wrap gap-2.5">
-                <FlowButton variant="primary" size="sm" onClick={() => onNavigate('/demo')}>
-                  Open Live Demo
-                </FlowButton>
-                <FlowButton variant="on-dark" size="sm" onClick={() => onNavigate('/app')}>
-                  Start Fresh
-                </FlowButton>
-              </div>
-            </div>
-          </div>
+    <div className="relative">
+      {/* Architectural curved apron terminating the page body above the footer (exact sarvam.ai bridge) */}
+      <div
+        aria-hidden="true"
+        className="relative z-10 -mb-4 h-14 w-full rounded-b-[32px] bg-[var(--bg-canvas)] md:h-24"
+        style={{ borderBottom: '1px solid var(--border-subtle)' }}
+      />
 
-          {/* Chamfered Product Column */}
-          <div className="fc-df-cut md:col-span-3">
-            <div className="fc-df-cut-inner p-6">
-              <p className="text-[11px] font-extrabold tracking-[0.1em] text-[#F59E0B] uppercase">
-                Product
+      <footer
+        className="relative flex w-full flex-col items-center justify-between gap-12 overflow-hidden pt-16 md:gap-20 md:pt-24"
+        style={{
+          background:
+            'linear-gradient(180deg, var(--bg-surface-alt) 0%, var(--bg-surface) 100%)',
+          borderTop: '1px solid var(--border-subtle)',
+        }}
+      >
+        {/* Top Content Grid (Left Brand/Trust/Legal + Right 5 Open Link Columns) */}
+        <div className="relative z-10 mx-auto flex w-[90%] max-w-[1200px] flex-col items-start justify-between gap-10 md:flex-row lg:gap-20">
+          {/* Left Column: Wordmark, Tagline, 2 Square Trust Tiles, Social Row, Sharp-Cornered Legal Box */}
+          <div className="flex w-full shrink-0 flex-col gap-8 md:w-[196px]">
+            <div className="flex flex-col gap-4">
+              <LarchLogo size={34} />
+              <p className="text-[12px] leading-none font-medium text-[var(--ink-muted)]">
+                Your own gym journey
               </p>
-              <ul className="mt-4 space-y-2.5 text-[14px] font-semibold text-white/80">
-                <li>
-                  <a href="#features" className="transition-colors hover:text-white">
-                    Features &amp; MuscleMap
-                  </a>
-                </li>
-                <li>
-                  <a href="#demo" className="transition-colors hover:text-white">
-                    Interactive Sandbox
-                  </a>
-                </li>
-                <li>
-                  <a href="#sarvam" className="transition-colors hover:text-white">
-                    11 Sarvam AI Products
-                  </a>
-                </li>
-                <li>
-                  <a href="#download" className="transition-colors hover:text-white">
-                    Web PWA &amp; Android APK
-                  </a>
-                </li>
-                <li>
-                  <a href="#faq" className="transition-colors hover:text-white">
-                    Questions &amp; Privacy
-                  </a>
-                </li>
-              </ul>
+
+              {/* Two 64x64 Quiet Trust Tiles (mirroring sarvam.ai's compliance tiles authentically) */}
+              <div className="mt-1 flex items-center gap-3">
+                <div className="flex h-16 w-16 flex-col items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-center">
+                  <ShieldCheck size={18} className="text-[var(--brand-primary)]" aria-hidden="true" />
+                  <span className="mt-1 text-[9px] font-bold tracking-[0.06em] text-[var(--ink-primary)] uppercase">
+                    Local
+                  </span>
+                </div>
+                <div className="flex h-16 w-16 flex-col items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-center">
+                  <Sparkles size={18} className="text-[var(--brand-primary)]" aria-hidden="true" />
+                  <span className="mt-1 text-[9px] font-bold tracking-[0.06em] text-[var(--ink-primary)] uppercase">
+                    MIT Open
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Find us at */}
+            <div className="flex flex-col gap-3">
+              <p className="text-[12px] font-medium text-[var(--ink-muted)]">Find us at</p>
+              <div className="flex items-center gap-3.5 text-[var(--ink-muted)]">
+                <a
+                  href={githubUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Larch GitHub Repository"
+                  className="transition-colors hover:text-[var(--brand-primary)]"
+                >
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M12 .5C5.648.5.5 5.648.5 12c0 5.084 3.292 9.398 7.865 10.919.575.106.785-.25.785-.555 0-.273-.01-1-.015-1.963-3.199.695-3.874-1.542-3.874-1.542-.523-1.328-1.277-1.682-1.277-1.682-1.044-.713.079-.699.079-.699 1.154.081 1.761 1.185 1.761 1.185 1.026 1.757 2.692 1.25 3.347.956.104-.743.402-1.25.731-1.537-2.554-.29-5.239-1.277-5.239-5.684 0-1.255.448-2.281 1.184-3.085-.119-.291-.513-1.46.112-3.044 0 0 .966-.309 3.163 1.179a11.02 11.02 0 0 1 2.88-.387c.977.004 1.961.132 2.88.387 2.196-1.488 3.16-1.179 3.16-1.179.627 1.584.233 2.753.114 3.044.737.804 1.183 1.83 1.183 3.085 0 4.418-2.69 5.39-5.252 5.675.413.356.781 1.057.781 2.131 0 1.539-.014 2.78-.014 3.158 0 .308.208.667.791.554C20.212 21.394 23.5 17.082 23.5 12 23.5 5.648 18.352.5 12 .5z" />
+                  </svg>
+                </a>
+                <a
+                  href="https://x.com/pratik_buildz"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label="Larch updates on X"
+                  className="transition-colors hover:text-[var(--brand-primary)]"
+                >
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                  </svg>
+                </a>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/demo')}
+                  aria-label="Open Larch live mobile demo"
+                  className="transition-colors hover:text-[var(--brand-primary)] cursor-pointer"
+                >
+                  <Smartphone size={18} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/app')}
+                  aria-label="Open fresh Larch web app"
+                  className="transition-colors hover:text-[var(--brand-primary)] cursor-pointer"
+                >
+                  <Globe size={18} />
+                </button>
+              </div>
+            </div>
+
+            {/* Sharp-Cornered Copyright & Privacy Identity Box (exact sarvam.ai geometry) */}
+            <div className="w-full border border-[var(--border-subtle)] p-3.5 text-[12px] leading-[1.55] text-[var(--ink-muted)]">
+              <p>© 2026 Larch. Clean-room MIT open-source build.</p>
+              <p className="mt-4">
+                Built with Sarvam AI across 10 Indian languages. Progress photos stay strictly on
+                your own device.
+              </p>
             </div>
           </div>
 
-          {/* Chamfered Open Source & Privacy Column */}
-          <div className="fc-df-cut md:col-span-4">
-            <div className="fc-df-cut-inner flex flex-col justify-between p-6">
-              <div>
-                <p className="text-[11px] font-extrabold tracking-[0.1em] text-[#F59E0B] uppercase">
-                  Open Source &amp; Architecture
-                </p>
-                <ul className="mt-4 space-y-2.5 text-[14px] font-semibold text-white/80">
-                  <li>
-                    <a
-                      href={githubUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 transition-colors hover:text-white"
-                    >
-                      GitHub Repository
-                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
-                  </li>
-                  <li>
-                    <a
-                      href={`${githubUrl}/blob/main/NOTICE.md`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 transition-colors hover:text-white"
-                    >
-                      MIT Attributions (NOTICE.md)
-                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </a>
-                  </li>
-                  <li className="text-white/60">1,326 MIT Exercises · Dexie IndexedDB</li>
+          {/* Right 5-Column Open Link Grid */}
+          <div className="grid w-full min-w-0 flex-1 grid-cols-2 gap-5 sm:grid-cols-3 md:flex md:justify-between md:gap-6">
+            {FOOTER_COLUMNS.map((col) => (
+              <div
+                key={col.heading}
+                className="border border-[var(--border-subtle)] p-5 md:border-none md:p-0"
+              >
+                <h3 className="font-mono text-[12px] leading-[18px] font-normal tracking-[0.06em] text-[var(--ink-primary)] uppercase">
+                  {col.heading}
+                </h3>
+                <ul className="mt-4 flex flex-col gap-[10px]">
+                  {col.links.map((link) => {
+                    if ('route' in link) {
+                      return (
+                        <li key={link.label}>
+                          <button
+                            type="button"
+                            onClick={() => onNavigate(link.route)}
+                            className="block text-left text-[15px] leading-[24px] font-normal text-[var(--ink-muted)] transition-colors duration-200 hover:text-[var(--brand-primary)] cursor-pointer"
+                          >
+                            {link.label}
+                          </button>
+                        </li>
+                      );
+                    }
+                    if ('external' in link) {
+                      return (
+                        <li key={link.label}>
+                          <a
+                            href={githubUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block text-[15px] leading-[24px] font-normal text-[var(--ink-muted)] transition-colors duration-200 hover:text-[var(--brand-primary)]"
+                          >
+                            {link.label}
+                          </a>
+                        </li>
+                      );
+                    }
+                    if ('externalNotice' in link) {
+                      return (
+                        <li key={link.label}>
+                          <a
+                            href={`${githubUrl}/blob/main/NOTICE.md`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="block text-[15px] leading-[24px] font-normal text-[var(--ink-muted)] transition-colors duration-200 hover:text-[var(--brand-primary)]"
+                          >
+                            {link.label}
+                          </a>
+                        </li>
+                      );
+                    }
+                    return (
+                      <li key={link.label}>
+                        <a
+                          href={link.href}
+                          className="block text-[15px] leading-[24px] font-normal text-[var(--ink-muted)] transition-colors duration-200 hover:text-[var(--brand-primary)]"
+                        >
+                          {link.label}
+                        </a>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
-              <p className="mt-6 text-[12px] font-semibold text-white/45">
-                Larch · Clean-room MIT build · No AGPL code · No cloud photo uploads
-              </p>
-            </div>
+            ))}
           </div>
         </div>
-      </div>
 
-      {/* Stochastic SVG-Dither Spotlight Band + Rising Wordmark */}
-      <div
-        className="fc-df-band"
-        onPointerMove={handlePointerMove}
-        onPointerLeave={handlePointerLeave}
-      >
-        <div ref={fieldRef} className="fc-df-field" aria-hidden="true">
-          <div className="fc-df-dots" />
+        {/* Bottom Monumental Lowercase Masked Wordmark (exact sarvam.ai signature with Himalayan Golden Larch tapestry) */}
+        <div
+          aria-hidden="true"
+          className="relative -mb-2 mx-auto w-[96%] max-w-[1320px] select-none md:-mb-6"
+        >
+          <svg
+            viewBox="0 0 1280 330"
+            className="block h-auto w-full"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <defs>
+              <pattern
+                id="larch-footer-tapestry-fill"
+                patternUnits="userSpaceOnUse"
+                width="1280"
+                height="720"
+              >
+                <image
+                  href="/images/larch-footer-tapestry.jpg"
+                  x="0"
+                  y="-190"
+                  width="1280"
+                  height="720"
+                  preserveAspectRatio="xMidYMid slice"
+                  className="larch-footer-tapestry-img"
+                />
+              </pattern>
+            </defs>
+            <text
+              x="640"
+              y="314"
+              textAnchor="middle"
+              fill="url(#larch-footer-tapestry-fill)"
+              fontFamily="var(--font-display)"
+              fontSize="455"
+              fontWeight="800"
+              letterSpacing="-18"
+            >
+              larch
+            </text>
+          </svg>
         </div>
-        <div className="fc-df-mark" aria-hidden="true">
-          LARCH
-        </div>
-      </div>
-    </footer>
+      </footer>
+    </div>
   );
 };

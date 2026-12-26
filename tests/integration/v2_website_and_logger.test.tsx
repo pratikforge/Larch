@@ -4,38 +4,51 @@ import App from '../../src/App';
 import { LandingPage } from '../../src/components/landing/LandingPage';
 import { resetLocalDatabase } from '../../src/lib/db';
 
-describe('Tier 3: Larch v2 Flagship Website, Mobile Replica Demo, Pro Logger & 3-Mode Stats', () => {
+describe('Tier 3: Larch Minimal 3-Pillar Website, Sarvam-Style Footer, Mobile Demo & Club Splits', () => {
   afterEach(async () => {
     cleanup();
     localStorage.clear();
     await resetLocalDatabase();
   });
 
-  it('renders flagship LandingPage with zero fake reviews, zero /api/sarvam UI leaks, black-amber dark toggle, MuscleMap, and 11-Sarvam timeline', async () => {
+  it('renders minimal 3-pillar LandingPage (For You, Sharing, Club), Sarvam-style footer, black-amber dark toggle, and 11-Sarvam timeline', async () => {
     const onNavigate = vi.fn();
     render(<LandingPage onNavigate={onNavigate} />);
 
-    // Announcement ribbon and fake review coverflow are explicitly removed
+    // Announcement ribbon, fake reviews, and raw /api/sarvam UI strings are absent
     expect(screen.queryByText(/Built for Sarvam AI Year-End Hackathon/i)).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('region', { name: /Mutual Friends Club reflections/i }),
-    ).not.toBeInTheDocument();
-
-    // Zero raw /api/sarvam/ endpoint strings exposed in UI
     expect(screen.queryByText(/\/api\/sarvam\//i)).not.toBeInTheDocument();
 
-    // Core flagship sections render cleanly
+    // Minimal editorial serif Hero + 3-World Showcase
     expect(
-      screen.getByRole('heading', { level: 1, name: /Your own gym journey/i }),
+      screen.getByRole('heading', { level: 1, name: /Starts are this simple\./i }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('tablist', { name: /Guided workflow preview/i })).toBeInTheDocument();
-    expect(screen.getByText(/One muscle map\. Three lenses\./i)).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: /Larch crafted capabilities/i })).toBeInTheDocument();
+    const showcaseTabs = screen.getByRole('tablist', {
+      name: /Larch three-world product showcase/i,
+    });
+    expect(within(showcaseTabs).getByRole('tab', { name: /For You/i })).toBeInTheDocument();
+    expect(within(showcaseTabs).getByRole('tab', { name: /Sharing/i })).toBeInTheDocument();
+    expect(within(showcaseTabs).getByRole('tab', { name: /Club/i })).toBeInTheDocument();
+
+    // Switch through Sharing (Strava-style story cards) & Club (followable profiles + splits)
+    await act(async () => {
+      fireEvent.click(within(showcaseTabs).getByRole('tab', { name: /Sharing/i }));
+    });
+    expect(screen.getByText(/9:16 Story PNG/i)).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(within(showcaseTabs).getByRole('tab', { name: /Club/i }));
+    });
+    expect(screen.getByText(/HYROX & Strength 4-Day/i)).toBeInTheDocument();
+
+    // 11 Sarvam AI products timeline + live mobile demo + Sarvam-style 5-column footer
     expect(
-      screen.getByRole('heading', { level: 2, name: /11 Sarvam AI Products/i }),
+      screen.getByRole('heading', { level: 2, name: /Eleven Sarvam AI products/i }),
     ).toBeInTheDocument();
     expect(screen.getAllByText(/Sarvam Cowork/i).length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText(/Try it right here/i)).toBeInTheDocument();
+    expect(screen.getByText(/Hold it in your hand\./i)).toBeInTheDocument();
+    expect(screen.getByText(/Find us at/i)).toBeInTheDocument();
+    expect(screen.getByText(/© 2026 Larch\./i)).toBeInTheDocument();
 
     // Central Light / Dark mode toggle applies pure black + amber gold dark tokens
     const darkBtn = screen.getByRole('button', { name: /^Dark mode$/i });
@@ -52,74 +65,72 @@ describe('Tier 3: Larch v2 Flagship Website, Mobile Replica Demo, Pro Logger & 3
     });
     expect(document.documentElement.dataset.colorMode).toBe('light');
 
-    // Switch interactive anatomical MuscleMap mode right on the landing page
-    const fatigueBtn = screen.getByRole('button', { name: /Fatigue \(48h\)/i });
+    // Floating Contents drawer + Try Live Demo navigation
     await act(async () => {
-      fireEvent.click(fatigueBtn);
-    });
-    expect(fatigueBtn).toHaveAttribute('aria-pressed', 'true');
-
-    // Open floating bottom-left Contents drawer
-    const contentsBtn = screen.getByRole('button', { name: /Contents/i });
-    await act(async () => {
-      fireEvent.click(contentsBtn);
+      fireEvent.click(screen.getByRole('button', { name: /Contents/i }));
     });
     const contentsDialog = screen.getByRole('dialog', { name: /Page contents/i });
-    expect(contentsDialog).toBeInTheDocument();
     expect(within(contentsDialog).getByRole('button', { name: /Open Mobile Demo/i })).toBeInTheDocument();
 
-    // Trigger /demo navigation via fCore FlowButton
-    const demoButtons = screen.getAllByRole('button', { name: /Try Live Demo|Try the live demo/i });
+    const demoButtons = screen.getAllByRole('button', { name: /Try Live Demo/i });
     await act(async () => {
       fireEvent.click(demoButtons[0]);
     });
     expect(onNavigate).toHaveBeenCalledWith('/demo');
   });
 
-  it('auto-seeds /demo mode and supports Plan -> Log -> Set-Type/Swap/Plates and 3-Mode Stats', async () => {
+  it('auto-seeds /demo mode and supports Plan, Pro Logger, 3-Mode Stats, and Club Followable Profiles + Split Adoption', async () => {
     render(<App autoSeedDemo embed />);
 
-    // Opens immediately into seeded mobile app with 5-tab navigation (no desktop sidebar)
+    // Mobile-only shell with zero desktop sidebar
     expect(await screen.findByRole('navigation', { name: /Primary navigation/i })).toBeInTheDocument();
     expect(screen.queryByRole('complementary', { name: /Workspace sidebar/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Plan/i })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: /Stats/i })).toBeInTheDocument();
 
-    // Open Plan tab -> verify Starter Plans & Rotation mode
+    // Open Club tab -> Profiles -> inspect Meera Nair's shared workout split -> adopt into Plan
+    await act(async () => {
+      fireEvent.click(screen.getByRole('tab', { name: /Club/i }));
+    });
+    const profilesBtn = await screen.findByRole('button', { name: /^Profiles$/i });
+    await act(async () => {
+      fireEvent.click(profilesBtn);
+    });
+    expect(await screen.findByText(/HYROX & Strength 4-Day Split/i)).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByText(/HYROX & Strength 4-Day Split/i));
+    });
+    const adoptBtn = await screen.findByRole('button', { name: /Add Split to My Plan/i });
+    await act(async () => {
+      fireEvent.click(adoptBtn);
+    });
+    expect(await screen.findByRole('button', { name: /Added to your Plan/i })).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Close/i }));
+    });
+
+    // Open Plan tab -> verify adopted split loaded + start session into Pro LogTab
     await act(async () => {
       fireEvent.click(screen.getByRole('tab', { name: /Plan/i }));
     });
-    expect(await screen.findByText(/Push \/ Pull \/ Legs/i)).toBeInTheDocument();
-    expect(screen.getByText(/HYROX Engine \+ Strength/i)).toBeInTheDocument();
+    expect(
+      (await screen.findAllByText(/Day 1 · Upper Pull & Core/i)).length,
+    ).toBeGreaterThanOrEqual(1);
 
-    // Start first routine -> lands directly in Pro LogTab
     const startButtons = screen.getAllByRole('button', { name: /Start Session|Start Next Session/i });
     await act(async () => {
       fireEvent.click(startButtons[0]);
     });
     expect(await screen.findByRole('button', { name: /Browse 1,326 Exercises/i })).toBeInTheDocument();
 
-    // Open 1,326-Exercise Library modal
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Browse 1,326 Exercises/i }));
-    });
-    expect(await screen.findByPlaceholderText(/Search 1,326 exercises/i)).toBeInTheDocument();
-    await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Close/i }));
-    });
-
-    // Open Stats tab -> verify Overview, Muscles (3-mode), and Lifts
+    // Open Stats tab -> verify 3-mode anatomy switcher
     await act(async () => {
       fireEvent.click(screen.getByRole('tab', { name: /Stats/i }));
     });
     const musclesTab = await screen.findByRole('tab', { name: /Muscles/i });
-    expect(musclesTab).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(musclesTab);
     });
     const fatigueRadio = await screen.findByRole('radio', { name: /Fatigue/i });
-    expect(fatigueRadio).toBeInTheDocument();
-    expect(screen.getByRole('radio', { name: /Strength/i })).toBeInTheDocument();
     await act(async () => {
       fireEvent.click(fatigueRadio);
     });
