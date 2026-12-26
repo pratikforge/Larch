@@ -899,7 +899,7 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
 };
 
 /* ============================================================================
-   4. SplitFaqAndKineticFooter (HEAT "QUESTIONS" + "SEE YOU AT THE LINE" + Kinetic LARCH)
+   4. SplitFaqSection (HEAT "QUESTIONS" sticky-left accordion)
    ============================================================================ */
 const FAQ_ROWS = [
   {
@@ -924,309 +924,70 @@ const FAQ_ROWS = [
   },
 ] as const;
 
-export interface SplitFaqAndKineticFooterProps {
+export interface SplitFaqSectionProps {
   githubUrl: string;
-  onNavigate: (path: string) => void;
 }
 
-export const SplitFaqAndKineticFooter: React.FC<SplitFaqAndKineticFooterProps> = ({
-  githubUrl,
-  onNavigate,
-}) => {
+export const SplitFaqSection: React.FC<SplitFaqSectionProps> = ({ githubUrl }) => {
   const [openFaq, setOpenFaq] = useState(0);
 
   return (
-    <>
-      {/* Split Sticky-Left FAQ (exact HEAT "QUESTIONS") */}
-      <section id="faq" className="scroll-mt-20 py-24 sm:py-32">
-        <div className="mx-auto w-[92%] max-w-[1260px]">
-          <div className="grid items-start gap-10 lg:grid-cols-12">
-            <div className="lg:sticky lg:top-28 lg:col-span-4">
-              <h2 className="font-condensed text-[54px] leading-[0.94] text-[var(--ink-primary)] sm:text-[68px]">
-                QUESTIONS
-              </h2>
-              <p className="mt-4 max-w-xs text-[14.5px] leading-[1.6] text-[var(--ink-muted)]">
-                Clean-room MIT build with transparent architecture, zero ads, and zero cloud photo
-                hosting.
-              </p>
-              <a
-                href={githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-6 inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[var(--ink-primary)] px-4 text-[13px] font-bold text-[var(--bg-canvas)] transition-opacity hover:opacity-85"
-              >
-                <span>Inspect on GitHub</span>
-                <ArrowUpRight size={14} />
-              </a>
-            </div>
-
-            <div className="lg:col-span-8">
-              {FAQ_ROWS.map((item, idx) => {
-                const open = openFaq === idx;
-                return (
-                  <div
-                    key={item.q}
-                    style={{
-                      borderTop: '1px solid var(--border-subtle)',
-                      borderBottom:
-                        idx === FAQ_ROWS.length - 1 ? '1px solid var(--border-subtle)' : undefined,
-                    }}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setOpenFaq(open ? -1 : idx)}
-                      aria-expanded={open}
-                      className="flex w-full items-center justify-between gap-4 py-6 text-left text-[17px] font-bold text-[var(--ink-primary)] transition-colors hover:text-[var(--brand-primary)] cursor-pointer"
-                    >
-                      <span>{item.q}</span>
-                      <span className="shrink-0 text-[var(--ink-muted)]">
-                        {open ? <Minus size={18} /> : <Plus size={18} />}
-                      </span>
-                    </button>
-                    {open && (
-                      <p className="pb-6 pr-8 text-[14.5px] leading-[1.68] text-[var(--ink-muted)]">
-                        {item.a}
-                      </p>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Full-Bleed Dark Stadium Lights Banner (exact HEAT "SEE YOU AT THE LINE") */}
-      <section className="relative overflow-hidden bg-[#000000] py-28 text-center text-[#FAFAFA] sm:py-36">
-        <img
-          src="/images/editorial/golden-floor.jpg"
-          alt=""
-          aria-hidden="true"
-          loading="lazy"
-          className="absolute inset-0 h-full w-full object-cover object-center opacity-55"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.68) 70%, #000000 100%)',
-          }}
-        />
-        <div className="relative z-10 mx-auto w-[92%] max-w-4xl">
-          <h2 className="font-condensed text-[60px] leading-[0.94] text-[#FAFAFA] sm:text-[96px] lg:text-[112px]">
-            SEE YOU ON THE FLOOR
-          </h2>
-          <p className="mt-4 text-[16px] font-medium text-white/75">
-            First checkpoint takes 15 seconds. Bring your rhythm, we&apos;ll keep it calm.
-          </p>
-          <div className="mt-8 flex flex-wrap justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate('/demo')}
-              className="inline-flex min-h-[46px] items-center gap-2 rounded-lg bg-[#F59E0B] px-6 text-[14px] font-bold text-[#000000] transition-colors hover:bg-[#FBBF24] cursor-pointer"
+    <section id="faq" className="scroll-mt-20 py-24 sm:py-32">
+      <div className="mx-auto w-[92%] max-w-[1260px]">
+        <div className="grid items-start gap-10 lg:grid-cols-12">
+          <div className="lg:sticky lg:top-28 lg:col-span-4">
+            <h2 className="font-condensed text-[54px] leading-[0.94] text-[var(--ink-primary)] sm:text-[68px]">
+              QUESTIONS
+            </h2>
+            <p className="mt-4 max-w-xs text-[14.5px] leading-[1.6] text-[var(--ink-muted)]">
+              Clean-room MIT build with transparent architecture, zero ads, and zero cloud photo
+              hosting.
+            </p>
+            <a
+              href={githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-6 inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[var(--ink-primary)] px-4 text-[13px] font-bold text-[var(--bg-canvas)] transition-opacity hover:opacity-85"
             >
-              <span>Try Live Demo</span>
-              <ArrowRight size={15} />
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/app')}
-              className="inline-flex min-h-[46px] items-center rounded-lg border border-white/25 px-6 text-[14px] font-bold text-[#FAFAFA] transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B] cursor-pointer"
-            >
-              Start Fresh
-            </button>
+              <span>Inspect on GitHub</span>
+              <ArrowUpRight size={14} />
+            </a>
+          </div>
+
+          <div className="lg:col-span-8">
+            {FAQ_ROWS.map((item, idx) => {
+              const open = openFaq === idx;
+              return (
+                <div
+                  key={item.q}
+                  style={{
+                    borderTop: '1px solid var(--border-subtle)',
+                    borderBottom:
+                      idx === FAQ_ROWS.length - 1 ? '1px solid var(--border-subtle)' : undefined,
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaq(open ? -1 : idx)}
+                    aria-expanded={open}
+                    className="flex w-full items-center justify-between gap-4 py-6 text-left text-[17px] font-bold text-[var(--ink-primary)] transition-colors hover:text-[var(--brand-primary)] cursor-pointer"
+                  >
+                    <span>{item.q}</span>
+                    <span className="shrink-0 text-[var(--ink-muted)]">
+                      {open ? <Minus size={18} /> : <Plus size={18} />}
+                    </span>
+                  </button>
+                  {open && (
+                    <p className="pb-6 pr-8 text-[14.5px] leading-[1.68] text-[var(--ink-muted)]">
+                      {item.a}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
-      </section>
-
-      {/* Pure Black Kinetic Footer with Monumental Sweeping L A R C H Wordmark (exact HEAT close) */}
-      <footer className="overflow-hidden bg-[#000000] pt-14 pb-8 text-[#FAFAFA]">
-        <div className="mx-auto w-[92%] max-w-[1260px]">
-          {/* Top Action Bar */}
-          <div
-            className="flex flex-col justify-between gap-6 pb-10 md:flex-row md:items-center"
-            style={{ borderBottom: '1px solid rgba(255,255,255,0.12)' }}
-          >
-            <div>
-              <h3 className="font-condensed text-[34px] leading-none text-[#FAFAFA] sm:text-[42px]">
-                START YOUR OWN TRAIL
-              </h3>
-              <p className="mt-1.5 text-[13.5px] text-white/60">
-                Offline-first checkpoints, 9:16 Strava-style cards, and followable Club splits.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => onNavigate('/demo')}
-                className="inline-flex min-h-[42px] items-center rounded-lg bg-[#FAFAFA] px-5 text-[13px] font-bold text-[#000000] transition-colors hover:bg-[#F59E0B] cursor-pointer"
-              >
-                Open Mobile Demo
-              </button>
-              <a
-                href={githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-lg border border-white/20 px-4 text-[13px] font-bold text-[#FAFAFA] transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B]"
-              >
-                <span>GitHub</span>
-                <ArrowUpRight size={14} />
-              </a>
-            </div>
-          </div>
-
-          {/* 4-Column Quiet Utility Grid */}
-          <div className="grid grid-cols-2 gap-8 py-10 text-[13.5px] sm:grid-cols-4">
-            <div>
-              <p className="text-[11px] font-bold tracking-[0.08em] text-white/45 uppercase">
-                For You
-              </p>
-              <ul className="mt-3 space-y-2 text-white/80">
-                <li>
-                  <a href="#method" className="hover:text-[#F59E0B]">
-                    Checkpoint Trail
-                  </a>
-                </li>
-                <li>
-                  <a href="#method" className="hover:text-[#F59E0B]">
-                    3-Mode Muscle Map
-                  </a>
-                </li>
-                <li>
-                  <a href="#rhythm" className="hover:text-[#F59E0B]">
-                    Find Your Rhythm
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-[11px] font-bold tracking-[0.08em] text-white/45 uppercase">
-                Sharing
-              </p>
-              <ul className="mt-3 space-y-2 text-white/80">
-                <li>
-                  <a href="#sharing" className="hover:text-[#F59E0B]">
-                    9:16 Story Cards
-                  </a>
-                </li>
-                <li>
-                  <a href="#hyrox" className="hover:text-[#F59E0B]">
-                    HYROX Prep Track
-                  </a>
-                </li>
-                <li>
-                  <a href="#sharing" className="hover:text-[#F59E0B]">
-                    Mutual Friends Board
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-[11px] font-bold tracking-[0.08em] text-white/45 uppercase">
-                Club
-              </p>
-              <ul className="mt-3 space-y-2 text-white/80">
-                <li>
-                  <a href="#club" className="hover:text-[#F59E0B]">
-                    Followable Profiles
-                  </a>
-                </li>
-                <li>
-                  <a href="#splits" className="hover:text-[#F59E0B]">
-                    Shared Workout Splits
-                  </a>
-                </li>
-                <li>
-                  <a href="#club-week" className="hover:text-[#F59E0B]">
-                    This Week Feed
-                  </a>
-                </li>
-              </ul>
-            </div>
-
-            <div>
-              <p className="text-[11px] font-bold tracking-[0.08em] text-white/45 uppercase">
-                Built With
-              </p>
-              <ul className="mt-3 space-y-2 text-white/80">
-                <li>
-                  <a href="#sarvam" className="hover:text-[#F59E0B]">
-                    11 Sarvam AI Products
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href={`${githubUrl}/blob/main/NOTICE.md`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-[#F59E0B]"
-                  >
-                    MIT Attributions
-                  </a>
-                </li>
-                <li>
-                  <a
-                    href="https://x.com/pratik_buildz"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-[#F59E0B]"
-                  >
-                    Updates on X
-                  </a>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          {/* Monumental Full-Width Kinetic L A R C H Letter Wave (exact HEAT sweeping wordmark) */}
-          <div
-            aria-hidden="true"
-            className="flex w-full items-center justify-between py-2 select-none"
-          >
-            {['L', 'A', 'R', 'C', 'H'].map((letter, idx) => (
-              <span
-                key={letter}
-                className="font-condensed larch-kinetic-letter block text-center leading-[0.84]"
-                style={
-                  {
-                    fontSize: 'clamp(5.2rem, 23vw, 19.5rem)',
-                    '--letter-delay': `${idx * 0.42}s`,
-                  } as React.CSSProperties
-                }
-              >
-                {letter}
-              </span>
-            ))}
-          </div>
-
-          {/* Bottom Legal Row */}
-          <div
-            className="mt-6 flex flex-wrap items-center justify-between gap-4 pt-5 text-[12px] text-white/45"
-            style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}
-          >
-            <p>© 2026 Larch · Clean-room MIT build · Progress photos stay on your device</p>
-            <div className="flex items-center gap-5">
-              <a href="#faq" className="hover:text-white">
-                Privacy
-              </a>
-              <a
-                href={githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-white"
-              >
-                GitHub
-              </a>
-              <a href="#top" className="hover:text-[#F59E0B]">
-                Back to Top
-              </a>
-            </div>
-          </div>
-        </div>
-      </footer>
-    </>
+      </div>
+    </section>
   );
 };

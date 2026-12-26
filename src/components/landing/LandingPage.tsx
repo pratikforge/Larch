@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowRight, ArrowUpRight, List, X } from 'lucide-react';
 import { LarchLogo } from '../common/LarchLogo';
 import {
+  DitheredFooter,
   LetterSwapNav,
   ScrambleText,
   SmoothCursor,
@@ -13,7 +14,7 @@ import {
   ClubProfilesAndWeekSection,
   HyroxEventAndBibsSection,
   LivePhoneDarkStage,
-  SplitFaqAndKineticFooter,
+  SplitFaqSection,
 } from './HeatStyleLowerSections';
 import {
   ClubSplitsStaircaseSection,
@@ -369,9 +370,12 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         {/* 11. HYROX MUMBAI PREP Countdown + Terracotta-Amber SHARE YOUR CHECKPOINT Bibs */}
         <HyroxEventAndBibsSection onNavigate={onNavigate} />
 
-        {/* 12. QUESTIONS Sticky-Left FAQ + SEE YOU ON THE FLOOR + Kinetic L A R C H Footer */}
-        <SplitFaqAndKineticFooter githubUrl={GITHUB_URL} onNavigate={onNavigate} />
+        {/* 12. QUESTIONS Sticky-Left FAQ */}
+        <SplitFaqSection githubUrl={GITHUB_URL} />
       </main>
+
+      {/* Sarvam-inspired Golden Larch Tapestry Footer */}
+      <DitheredFooter githubUrl={GITHUB_URL} onNavigate={onNavigate} />
 
       {/* Floating Bottom-Right Live Chapter Clock (exact HEAT bottom-right scroll tracker, zero pill) */}
       <FloatingScrollClock />
