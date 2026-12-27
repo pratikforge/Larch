@@ -471,7 +471,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
             <button
               type="button"
               onClick={() => onCreateStory(latestCheckpoint.id)}
-              className="larch-flow-btn inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-3.5 text-[12.5px] font-bold text-[var(--brand-primary-ink)]"
+              className="larch-flow-btn inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[12.5px] font-bold text-[var(--brand-primary-ink)]"
             >
               <Share2 size={14} strokeWidth={2.3} />
               <span>9:16 Story</span>
@@ -494,7 +494,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
                 type="button"
                 disabled={wrapLoading}
                 onClick={() => void handleGenerateWrap()}
-                className="larch-flow-btn flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-primary-soft)] px-3 text-[12px] font-bold text-[var(--brand-primary)]"
+                className="larch-flow-btn flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-primary-soft)] px-3.5 text-[12px] font-bold text-[var(--brand-primary)]"
               >
                 {wrapLoading ? (
                   <Loader2 size={13} className="animate-spin" />
@@ -539,7 +539,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
                 type="button"
                 disabled={coworkLoading}
                 onClick={() => void handleAskCowork()}
-                className="larch-flow-btn flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl bg-[var(--brand-primary-soft)] px-3 text-[12px] font-bold text-[var(--brand-primary)]"
+                className="larch-flow-btn flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-full bg-[var(--brand-primary-soft)] px-3.5 text-[12px] font-bold text-[var(--brand-primary)]"
               >
                 {coworkLoading ? (
                   <Loader2 size={13} className="animate-spin" />
@@ -746,7 +746,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
               type="button"
               disabled={isUploading}
               onClick={() => fileInputRef.current?.click()}
-              className="larch-flow-btn flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-3.5 text-[12.5px] font-bold text-[var(--brand-primary-ink)]"
+              className="larch-flow-btn flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[12.5px] font-bold text-[var(--brand-primary-ink)]"
             >
               <Plus size={15} strokeWidth={2.5} />
               <span>{isUploading ? journeyCopy.savingBtn : 'Add Photo'}</span>
@@ -757,7 +757,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
                 type="button"
                 disabled={seedingDemo}
                 onClick={() => void handleSeedDemo()}
-                className="larch-flow-btn flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[12.5px] font-bold text-[var(--ink-primary)]"
+                className="larch-flow-btn flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[12.5px] font-bold text-[var(--ink-primary)]"
               >
                 {seedingDemo ? (
                   <Loader2 size={14} className="animate-spin" />

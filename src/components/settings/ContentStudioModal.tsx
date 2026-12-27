@@ -360,7 +360,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
               type="button"
               disabled={selectedTargets.length === 0 || dubLoading}
               onClick={() => void handleCreateDubJob()}
-              className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
+              className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14px] font-bold"
               style={{
                 backgroundColor: 'var(--brand-primary)',
                 color: 'var(--brand-primary-ink)',
@@ -504,7 +504,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
                 type="button"
                 disabled={!consentChecked || !refBlob || cloneLoading}
                 onClick={() => void handleSynthesizeClone()}
-                className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[13.5px] font-bold"
+                className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full text-[13.5px] font-bold"
                 style={{
                   backgroundColor:
                     consentChecked && refBlob
@@ -530,7 +530,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
                 type="button"
                 disabled={voicesLoading}
                 onClick={() => void handleCheckVoices()}
-                className="larch-flow-btn flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-[12.5px] font-bold text-[var(--ink-primary)]"
+                className="larch-flow-btn flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 text-[12.5px] font-bold text-[var(--ink-primary)]"
               >
                 {voicesLoading && <Loader2 size={14} className="animate-spin" />}
                 <span>{copy.listVoicesBtn}</span>

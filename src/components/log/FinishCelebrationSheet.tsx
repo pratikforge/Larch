@@ -103,7 +103,7 @@ export const FinishCelebrationSheet: React.FC<FinishCelebrationSheetProps> = ({
           <button
             type="button"
             onClick={onOpenStoryStudio}
-            className="larch-flow-btn flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl text-[15px] font-bold"
+            className="larch-flow-btn flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full text-[14.5px] font-bold"
             style={{
               backgroundColor: 'var(--brand-primary)',
               color: 'var(--brand-primary-ink)',
@@ -116,7 +116,7 @@ export const FinishCelebrationSheet: React.FC<FinishCelebrationSheetProps> = ({
           <button
             type="button"
             onClick={onShareToClub}
-            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
+            className="larch-flow-btn flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
           >
             <Share2 size={17} />
             <span>Share to Connect</span>
@@ -126,7 +126,7 @@ export const FinishCelebrationSheet: React.FC<FinishCelebrationSheetProps> = ({
             <button
               type="button"
               onClick={onOpenContentStudio}
-              className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[13px] font-bold text-[var(--brand-primary)]"
+              className="larch-flow-btn flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[13px] font-bold text-[var(--brand-primary)]"
             >
               <Globe size={16} />
               <span>Dub in Indian Languages</span>
@@ -136,7 +136,7 @@ export const FinishCelebrationSheet: React.FC<FinishCelebrationSheetProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] w-full rounded-xl text-[14px] font-bold text-[var(--ink-muted)]"
+            className="min-h-[44px] w-full rounded-full text-[14px] font-bold text-[var(--ink-muted)]"
           >
             Done
           </button>

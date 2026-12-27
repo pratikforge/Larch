@@ -95,7 +95,7 @@ export const ClubProfileModal: React.FC<ClubProfileModalProps> = ({
             type="button"
             onClick={() => onToggleFollow(member.id)}
             aria-pressed={isFollowing}
-            className="larch-flow-btn flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg border px-3.5 text-[12.5px] font-bold transition-colors"
+            className="larch-flow-btn flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border px-4 text-[12.5px] font-bold transition-colors"
             style={{
               backgroundColor: isFollowing
                 ? 'var(--brand-primary-soft)'
@@ -235,7 +235,7 @@ export const ClubProfileModal: React.FC<ClubProfileModalProps> = ({
                 type="button"
                 disabled={adopting || adopted}
                 onClick={() => void handleAdopt()}
-                className="larch-flow-btn flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl text-[13.5px] font-bold transition-colors disabled:opacity-80"
+                className="larch-flow-btn flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full text-[13.5px] font-bold transition-colors disabled:opacity-80"
                 style={{
                   backgroundColor: adopted ? 'var(--state-success-bg)' : 'var(--brand-primary)',
                   color: adopted ? 'var(--state-success-ink)' : 'var(--brand-primary-ink)',
