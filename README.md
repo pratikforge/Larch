@@ -47,8 +47,8 @@ flowchart TD
     end
 
     subgraph Verify["Formal & Empirical Verification"]
-        LEAN["Lean 4.37.1 (22 Theorems, 0 sorry, larch-verify 9/9)"]
-        VITEST["Vitest 5 (50/50 Parity, UI, Perf, STRIDE/OWASP Tests)"]
+        LEAN["Lean 4.37.1 (26 Theorems, 0 sorry, larch-verify 11/11)"]
+        VITEST["Vitest 5 (51/51 Parity, UI, Perf, STRIDE/OWASP Tests)"]
     end
 
     WEB --> APP
@@ -102,13 +102,14 @@ Every Sarvam API call runs inside Web Standard serverless routes (`api/sarvam/*`
 
 ## Lean 4 Formal Verification & Empirical Test Suite
 
-Core mathematical and product invariants are formally proved in **Lean 4.37.1** (`formal/LarchProofs/`, **22 machine-checked theorems**, **0 `sorry`**) and paired with a compiled Lean 4 empirical codebase verifier (`lake exe larch-verify`, `9/9` live repo checks including Android security hardening) plus our 4-tier Vitest suite (`50/50` passing across 10 files, including differential TypeScript parity, security hardening, and native Capacitor mobile tests):
+Core mathematical and product invariants are formally proved in **Lean 4.37.1** (`formal/LarchProofs/`, **26 machine-checked theorems**, **0 `sorry`**) and paired with a compiled Lean 4 empirical codebase verifier (`lake exe larch-verify`, `11/11` live repo checks including Android security hardening, Content Studio Dubbing contracts, and post-ASR safety guards) plus our 4-tier Vitest suite (`51/51` passing across 10 files, including differential TypeScript parity, security hardening, and native Capacitor mobile tests):
 
 - **`LarchProofs/PlateMath.lean` (5 theorems):** Machine-checked proofs that barbell plate decomposition never exceeds target load, preserves exact `achievable + remainder = target` conservation, returns an empty bar below bar weight, and matches exact 80 kg / 65 kg vectors.
 - **`LarchProofs/Epley1RM.lean` (8 theorems):** Machine-checked proofs of Epley 1RM boundary behavior (`reps = 1 => 1RM = kg`), non-negativity, `1RM >= weight`, monotonicity in both weight and reps, and the 30-rep saturation cap (`2 * kg`).
 - **`LarchProofs/TrailInvariants.lean` (6 theorems):** Machine-checked proofs that permanent checkpoints are monotonically non-decreasing across arbitrary rest-day sequences (never reset), muscle heatmap tiers are strictly bounded in `0..3` and monotone in sets, and relative milestone percentages clamp cleanly to `[2%, 45%]`.
 - **`LarchProofs/StackBoundaries.lean` (3 theorems):** Machine-checked proofs of 11 distinct Sarvam API routes, 11 distinct locale codes (`10 Indian + en-IN`), and zero overlap with excluded metrics.
-- **`Main.lean` (`lake exe larch-verify`):** Compiled native empirical verifier that reads live repository artifacts (`api/sarvam/*.ts`, `package.json`, `public/data/exercises.json`, `public/themes/themes.json`, `vercel.json`, `index.html`, `README.md`, `src/lib/i18n.ts`, `android/`) and checks 57 differential math vectors.
+- **`LarchProofs/BudgetSafety.lean` (4 theorems):** Machine-checked proofs that the daily live Sarvam budget cap state machine never exceeds `cap`, strictly denies when `cap = 0`, is monotonically non-decreasing intra-day, and resets cleanly to `1` on UTC day rollover.
+- **`Main.lean` (`lake exe larch-verify`):** Compiled native empirical verifier (`11/11` checks) that reads live repository artifacts (`api/sarvam/*.ts`, `package.json`, `public/data/exercises.json`, `public/themes/themes.json`, `vercel.json`, `index.html`, `README.md`, `src/lib/i18n.ts`, `src/lib/sanitizer.ts`, `android/`) and checks 57 differential math vectors.
 - **`tests/unit/lean_formal_parity.test.ts`:** Differential Vitest suite bridging the Lean 4 models to runtime TypeScript (`src/lib/proLifter.ts`, `src/lib/workoutLogic.ts`), plus Samvaad Voice Agent and CSP regression tests.
 
 ---

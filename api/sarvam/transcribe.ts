@@ -1,7 +1,11 @@
 import { createHash } from 'node:crypto';
 import { SampleIdRequestSchema, TranscribeResponseSchema } from '../../src/contracts/schemas.js';
 import type { TranscribeResponse } from '../../src/contracts/types.js';
-import { sanitizeUserText, validateMagicBytes } from '../../src/lib/sanitizer.js';
+import {
+  normalizeGymTranscript,
+  sanitizeUserText,
+  validateMagicBytes,
+} from '../../src/lib/sanitizer.js';
 import { SAMPLE_VOICE_CLIPS } from '../../src/lib/seedData.js';
 import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
 import {
@@ -166,7 +170,7 @@ export async function POST(request: Request): Promise<Response> {
           transcript?: string;
           language_code?: string;
         };
-        const cleanText = sanitizeUserText(String(data.transcript ?? ''), 800);
+        const cleanText = normalizeGymTranscript(String(data.transcript ?? ''), 800);
         if (cleanText.length >= 2) {
           const payload = TranscribeResponseSchema.parse({
             transcript: cleanText,

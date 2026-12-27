@@ -97,6 +97,24 @@ export function sanitizeUserText(input: string, maxLen = 200): string {
   return cleaned.length > maxLen ? cleaned.slice(0, maxLen).trimEnd() : cleaned;
 }
 
+/**
+ * Deterministic post-ASR gym transcript normalizer.
+ * Neutralizes known homophone mis-transcriptions (e.g. SARVAM-BUG-001) and
+ * standardizes common strength/HYROX lift vocabulary.
+ */
+export function normalizeGymTranscript(input: string, maxLen = 800): string {
+  const safe = sanitizeUserText(input, maxLen);
+  if (!safe) return '';
+  const normalized = safe
+    .replace(/\bchink\s*point\b/gi, 'checkpoint')
+    .replace(/\bhigh\s*rocks?\b/gi, 'HYROX')
+    .replace(/\blat\s+pull\s+down\b/gi, 'lat pulldown')
+    .replace(/\bincline\s+dumb\s+bell\b/gi, 'incline dumbbell')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return normalized.length > maxLen ? normalized.slice(0, maxLen).trimEnd() : normalized;
+}
+
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false;

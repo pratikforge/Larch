@@ -383,7 +383,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-extrabold tracking-[0.05em] text-[var(--state-success-ink)] uppercase">
-                    {dubReceipt.status}
+                    {dubReceipt.fallbackUsed ? 'Offline Preview' : 'Live Sarvam Dubbing Job'}
                   </span>
                   <span className="num-tabular text-[11px] font-semibold text-[var(--ink-muted)]">
                     {dubReceipt.latencyMs}ms
@@ -522,16 +522,18 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
 
             <button
               type="button"
-              disabled={!consentChecked || cloneLoading}
+              disabled={!consentChecked || !refBlob || cloneLoading}
               onClick={() => void handleSynthesizeClone()}
               className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
               style={{
-                backgroundColor: consentChecked
-                  ? 'var(--brand-primary)'
-                  : 'var(--cta-disabled-bg)',
-                color: consentChecked
-                  ? 'var(--brand-primary-ink)'
-                  : 'var(--cta-disabled-ink)',
+                backgroundColor:
+                  consentChecked && refBlob
+                    ? 'var(--brand-primary)'
+                    : 'var(--cta-disabled-bg)',
+                color:
+                  consentChecked && refBlob
+                    ? 'var(--brand-primary-ink)'
+                    : 'var(--cta-disabled-ink)',
               }}
             >
               {cloneLoading ? (
@@ -543,6 +545,11 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
                 {cloneLoading ? 'Synthesizing Cheer...' : 'Synthesize Custom-Voice Cheer'}
               </span>
             </button>
+            {consentChecked && !refBlob && (
+              <p className="text-center text-[11px] font-medium text-[var(--ink-muted)]">
+                Record or upload a 5-15s voice clip above to enable synthesis.
+              </p>
+            )}
 
             {cloneError && (
               <p className="rounded-xl bg-[var(--state-warning-bg)] px-3 py-2 text-[12px] font-semibold text-[var(--state-warning-ink)]">

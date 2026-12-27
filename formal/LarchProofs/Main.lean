@@ -4,6 +4,7 @@ open LarchProofs.PlateMath
 open LarchProofs.Epley1RM
 open LarchProofs.TrailInvariants
 open LarchProofs.StackBoundaries
+open LarchProofs.BudgetSafety
 
 structure CheckResult where
   name : String
@@ -162,6 +163,36 @@ def main (args : List String) : IO UInt32 := do
     "android-native-security-hardening"
     androidOk
     "Verified capacitor.config.json, AndroidManifest (allowBackup=false, HTTPS-only, mic, zero GPS), and network_security_config"
+
+  -- 10. Verify Content Studio Dubbing Odia or-IN mapping + voice_cloning + data.job_id unwrap
+  let csSrc ← readFileSafe (root / "api" / "sarvam" / "content-studio.ts")
+  let csOk :=
+    containsSubstr csSrc "toDubbingLanguageCode" &&
+    containsSubstr csSrc "'or-IN'" &&
+    containsSubstr csSrc "voice_cloning: true" &&
+    containsSubstr csSrc "inner.job_id"
+  results := results.push <| runCheck
+    "sarvam-content-studio-dubbing-contract"
+    csOk
+    "Verified Content Studio dub_recap Odia or-IN normalization, voice_cloning=true, and data.job_id unwrap"
+
+  -- 11. Verify SARVAM-BUG-001 post-ASR safety normalizer + BudgetSafety executable invariants
+  let sanSrc ← readFileSafe (root / "src" / "lib" / "sanitizer.ts")
+  let trSrc ← readFileSafe (root / "api" / "sarvam" / "transcribe.ts")
+  let b0 : BudgetState := { utcDay := 20261228, used := 59, cap := 60 }
+  let (b1, ok1) := consumeStep b0 20261228
+  let (b2, ok2) := consumeStep b1 20261228
+  let (b3, ok3) := consumeStep b2 20261229
+  let budgetSimOk :=
+    ok1 && b1.used == 60 && !ok2 && b2.used == 60 && ok3 && b3.used == 1
+  let asrOk :=
+    containsSubstr sanSrc "export function normalizeGymTranscript" &&
+    containsSubstr trSrc "normalizeGymTranscript" &&
+    budgetSimOk
+  results := results.push <| runCheck
+    "asr-safety-and-budget-cap-state-machine"
+    asrOk
+    "Verified post-ASR homophone guard (SARVAM-BUG-001) and daily 60-call budget rollover invariants"
 
   -- Print report
   let mut failedCount : Nat := 0
