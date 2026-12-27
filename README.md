@@ -49,7 +49,7 @@ flowchart TD
 
     subgraph Verify["Formal & Empirical Verification"]
         LEAN["Lean 4.37.1 (26 Theorems, 0 sorry, larch-verify 11/11)"]
-        VITEST["Vitest 5 (52/52 Parity, UI, Perf, STRIDE/OWASP Tests)"]
+        VITEST["Vitest 5 (53/53 Parity, UI, Perf, STRIDE/OWASP Tests)"]
     end
 
     WEB --> APP
@@ -76,7 +76,7 @@ flowchart TD
   - **`Plan`:** 3-way schedule switcher (**`Rotation` | `Fixed Week` | `Specials`**) with a central Plan customizer, per-day routine editor (`sets x reps`) backed by the searchable exercise catalog + **"Add Your Own"** persistence, collapsible Starter Splits, **Event-Based Focus Prep** (`Save Goal` with live countdown), and **Sarvam Cowork Weekly Coach** scoped cleanly inside `Specials`.
   - **`Log`:** Compact 7-day split calendar strip, custom template popover switcher, floating **`Speak to Log`** voice assistant dock (animated waveform + `+` drawer for **Document AI Split Sheet OCR** and regional voice samples -> **Saaras v4 + Sarvam 105B** with post-ASR homophone guard), auto-collapsing completed lifts, live `@Partner` follower autocomplete, optional private weights by default, and **1080x1920 full-bleed dark-tinted photo Story Cards** with glowing floating Front/Back anatomical muscle vectors, custom photo upload, and 1-tap Instagram Stories share.
   - **`Stats`:** Multi-column analytics (`Overview`, high-contrast 16-week Consistency Grid, **3-Mode Anatomical MuscleMap** `Volume / Fatigue / Strength`, **Estimated 1RM Progression Chart**, and the **On-Device Visual Progress Vault** `"On-device only"`).
-  - **`Connect`:** Unified community tab (`Feed | Discover | Profile | Board`) featuring `Suggested Athletes`, 1-tap **Mayura / Sarvam Translate** across all 10 Indian languages, Discover search with photo-backed profiles, adoptable splits, and zero-match invite/import recovery, embedded personal **Profile** (`@handle`, interactive Sessions/Sets/Volume chart, dashboard shortcuts with top `<- Back to Profile` navigation), dedicated **Followers & Following directory** (`mutual | followers | following | For You` underlined tabs + live search), and clickable **Mutual Friends Board** training insights (zero global stranger rankings).
+  - **`Connect`:** Unified community tab (`Feed | Discover | Profile | Board`) featuring `Suggested Athletes`, authentic regional-language friend reflections (**Malayalam, Marathi, Tamil, Hindi, Telugu**) with 1-tap **Mayura / Sarvam Translate** into your Settings language across all 10 Indian languages + English, Discover search with photo-backed profiles, adoptable splits, and zero-match invite/import recovery, embedded personal **Profile** (`@handle`, interactive Sessions/Sets/Volume chart, dashboard shortcuts with top `<- Back to Profile` navigation), dedicated **Followers & Following directory** (`mutual | followers | following | For You` underlined tabs + live search), and clickable **Mutual Friends Board** training insights (zero global stranger rankings).
 - **On-Device Media Privacy:** Progress photos stay strictly on-device in IndexedDB, and **9:16 Progress Story Cards (`1080x1920` PNG)** render 100% locally via HTML5 Canvas (`Path2D` anatomical vectors).
 
 ---
@@ -92,7 +92,7 @@ Every Sarvam API call runs inside Web Standard serverless routes (`api/sarvam/*`
 | 3 | **Saaras** | `POST /api/sarvam/transcribe` (`LogTab.tsx`) | `saaras:v4` (`/speech-to-text`, `mode=codemix`) | `1,384ms` (live) | Hands-free gym voice transcription in 10 Indian languages + gym `keyterms` + post-ASR homophone guard |
 | 4 | **Bulbul** | `POST /api/sarvam/cheer` (`SettingsDrawer.tsx`, `FinishCelebrationSheet.tsx`) | `bulbul:v3` / configurable `SARVAM_TTS_MODEL` (`/text-to-speech`, tested with Sarvam's latest TTS model) | `1,893ms` (live) | Expressive multilingual partner milestone voice cheers across all 10 Indian languages |
 | 5 | **Document AI** | `POST /api/sarvam/import-split` (`Stage2PersonalizeSheet.tsx`, `LogTab.tsx`) | `sarvam-vision-v1` (`/doc-ai/v1/job/parse`) | `2,889ms` (live) | Parses printed or handwritten trainer split sheets (multipart `image`/`file`) into selectable workout days |
-| 6 | **Mayura / Sarvam Translate** | `POST /api/sarvam/translate` (`ClubTab.tsx`) | `mayura:v1` / `sarvam-translate:v1` (`/translate` + `/text-lid`) | `1,251ms` (live) | 1-tap Connect feed post and milestone translation across all 10 Indian languages |
+| 6 | **Mayura / Sarvam Translate** | `POST /api/sarvam/translate` (`ClubTab.tsx`, `ClubProfileModal.tsx`) | `mayura:v1` / `sarvam-translate:v1` (`/translate` + `/text-lid`) | `734ms` (live) | 1-tap Connect feed and profile reflection translation across Malayalam, Marathi, Tamil, Hindi, Telugu, and all 10 Indian languages + English |
 | 7 | **Dictate** | `POST /api/sarvam/dictate` (`api/sarvam/dictate.ts`) | `/v2/dictate` (`mode=codemix`, `preset=clean`, gym vocabulary) | `1,791ms` (live) | Cleans raw spoken post-workout reflections into crisp, punctuated checkpoint notes with post-ASR guard |
 | 8 | **Token Factory** | `POST /api/sarvam/journey-wrap` (`DeepJourneyView.tsx`) | `gemma4` (`/v2/chat/completions`, `deepseekv4.1-flash-1017` fallback) | `1,167ms` (live) | Synthesizes editorial checkpoint journey wraps and Event Prep pacing cues |
 | 9 | **Content Studio** | `POST /api/sarvam/content-studio` (`ContentStudioModal.tsx`, `SettingsDrawer.tsx`) | `/dubbing/jobs` (`voice_cloning: true`, `od-IN -> or-IN`), `/voices`, `/voices/clone` | `722ms` (live) | Multilingual milestone audio dubbing jobs and consented personal partner voice cheers |
@@ -103,7 +103,7 @@ Every Sarvam API call runs inside Web Standard serverless routes (`api/sarvam/*`
 
 ## Lean 4 Formal Verification & Empirical Test Suite
 
-Core mathematical and product invariants are formally proved in **Lean 4.37.1** (`formal/LarchProofs/`, **26 machine-checked theorems**, **0 `sorry`**) and paired with a compiled Lean 4 empirical codebase verifier (`lake exe larch-verify`, `11/11` live repo checks including Android security hardening, Content Studio Dubbing contracts, and post-ASR safety guards) plus our 4-tier Vitest suite (`52/52` passing across 10 files, including differential TypeScript parity, security hardening, and native Capacitor mobile tests):
+Core mathematical and product invariants are formally proved in **Lean 4.37.1** (`formal/LarchProofs/`, **26 machine-checked theorems**, **0 `sorry`**) and paired with a compiled Lean 4 empirical codebase verifier (`lake exe larch-verify`, `11/11` live repo checks including Android security hardening, Content Studio Dubbing contracts, and post-ASR safety guards) plus our 4-tier Vitest suite (`53/53` passing across 10 files, including differential TypeScript parity, security hardening, and native Capacitor mobile tests):
 
 - **`LarchProofs/PlateMath.lean` (5 theorems):** Machine-checked proofs that barbell plate decomposition never exceeds target load, preserves exact `achievable + remainder = target` conservation, returns an empty bar below bar weight, and matches exact 80 kg / 65 kg vectors.
 - **`LarchProofs/Epley1RM.lean` (8 theorems):** Machine-checked proofs of Epley 1RM boundary behavior (`reps = 1 => 1RM = kg`), non-negativity, `1RM >= weight`, monotonicity in both weight and reps, and the 30-rep saturation cap (`2 * kg`).
@@ -130,7 +130,7 @@ Core mathematical and product invariants are formally proved in **Lean 4.37.1** 
 ### Prerequisites
 - Node.js `>= 24` and `pnpm` `>= 11`
 - Optional for formal proofs: Lean 4 (`elan` / `lake`)
-- Optional for native APK builds: JDK 21 + Android SDK (Gradle wrapper included in `android/`)
+- Optional for native APK builds: JDK 17+ + Android SDK (Gradle wrapper included in `android/`)
 - A Sarvam AI API key from https://indus.sarvam.ai/key-management
 
 ### 1. Install Dependencies
