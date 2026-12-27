@@ -103,8 +103,8 @@ export const MethodAccordionSection: React.FC = () => {
         <div className="grid items-start gap-10 lg:grid-cols-12 lg:gap-12">
           {/* Left Sticky Column (exact HEAT "THE METHOD" layout) */}
           <div className="lg:sticky lg:top-28 lg:col-span-4">
-            <h2 className="font-condensed text-[54px] leading-[0.94] text-[var(--ink-primary)] sm:text-[68px] lg:text-[76px]">
-              THE METHOD
+            <h2 className="font-condensed text-[48px] leading-[1.02] text-[var(--ink-primary)] sm:text-[62px] lg:text-[68px]">
+              The Method
             </h2>
             <div className="mt-5 space-y-1.5 text-[15px] leading-[1.5]">
               <p className="font-bold text-[var(--ink-primary)]">Five Quiet Pillars</p>
@@ -252,8 +252,8 @@ export const MethodAccordionSection: React.FC = () => {
                               </div>
                               <div className="flex min-w-0 items-center justify-between gap-2 py-1">
                                 <div className="min-w-0">
-                                  <p className="font-condensed text-[26px] leading-[0.95] text-[var(--ink-primary)]">
-                                    UPPER PUSH
+                                  <p className="font-condensed text-[24px] leading-[1.05] text-[var(--ink-primary)]">
+                                    Upper Push
                                   </p>
                                   <p className="mt-1.5 text-[12px] font-semibold text-[var(--ink-muted)]">
                                     with @Rohan · 41d out

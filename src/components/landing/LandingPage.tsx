@@ -216,8 +216,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             <div className="relative z-20 flex flex-col items-center justify-center px-6 py-20 text-center">
               <ScrambleText
                 as="h1"
-                text="STARTS ARE THIS SIMPLE"
-                className="font-condensed text-[54px] leading-[0.94] tracking-[-0.01em] text-[#FAF8F4] drop-shadow-[0_12px_36px_rgba(0,0,0,0.72)] sm:text-[88px] lg:text-[120px]"
+                text="Starts Are This Simple"
+                className="font-condensed text-[52px] leading-[1.02] text-[#FAF8F4] drop-shadow-[0_12px_36px_rgba(0,0,0,0.72)] sm:text-[84px] lg:text-[112px]"
               />
               <p className="mt-5 max-w-md text-[17px] leading-[1.6] font-medium text-white/92 drop-shadow-[0_4px_18px_rgba(0,0,0,0.82)] sm:text-[20px]">
                 Start messy. Start now.
@@ -250,7 +250,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         <MobileDemoSection
           id="worlds"
           eyebrow="01 · For You"
-          headlineLines={['YOUR OWN', 'GYM TRAIL']}
+          headlineLines={['Your Own', 'Gym Trail']}
           body="Every session stays on your path. Take a rest day whenever you need without breaking a streak."
           callout="Private visual vault. Your progress photos never leave your phone."
           phoneSrc="/demo?embed=1&tab=you"
@@ -269,7 +269,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         <MobileDemoSection
           id="log-demo"
           eyebrow="02 · Log & Plan"
-          headlineLines={['LOG BETWEEN', 'BREATHS']}
+          headlineLines={['Log Between', 'Breaths']}
           body="Speak your sets out loud or tap them in. Works smoothly even in basement gyms with zero signal."
           highlights={[
             'Voice logging in 10 Indian languages + English',
@@ -292,7 +292,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         <MobileDemoSection
           id="stats-demo"
           eyebrow="03 · Progress"
-          headlineLines={['SEE WHAT', 'GREW']}
+          headlineLines={['See What', 'Grew']}
           body="Spot which muscles worked, what needs rest, and watch your strength climb at a glance."
           highlights={[
             'Visual body map for sets, recovery, and strength',
@@ -314,7 +314,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         <MobileDemoSection
           id="club-demo"
           eyebrow="04 · Connect"
-          headlineLines={['FOLLOW REAL', 'SPLITS']}
+          headlineLines={['Follow Real', 'Splits']}
           body="Follow friends who keep you consistent, browse their workout splits, and copy a routine straight into your plan."
           highlights={[
             'Follow real friends and training partners',

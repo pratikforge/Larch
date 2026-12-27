@@ -23,6 +23,9 @@ importers:
       '@capacitor/share':
         specifier: 6.0.4
         version: 6.0.4(@capacitor/core@6.2.4)
+      '@fontsource-variable/fraunces':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@fontsource-variable/newsreader':
         specifier: ^5.3.1
         version: 5.3.1
@@ -165,6 +168,9 @@ packages:
     peerDependenciesMeta:
       '@noble/hashes':
         optional: true
+
+  '@fontsource-variable/fraunces@6.0.0':
+    resolution: {integrity: sha512-rjSW1m6lFOsvMnp1QvqaC6vjdaAMPCfmTO5SYgRiHQzI4pDytOBH5SrxdoU7nO+Pm/MUlVyLZv4geeRPJtZdqw==}
 
   '@fontsource-variable/newsreader@5.3.1':
     resolution: {integrity: sha512-4Q0C5ZKVhL2s6H89ZGsbqdSkA7mc4mcbjw1281TLggSU5ukNrCmF4Ut+4FQmirV/uXzqJ8bw68oe6xRs+tDf3A==}
@@ -1685,6 +1691,8 @@ snapshots:
       '@capacitor/core': 6.2.4
 
   '@exodus/bytes@1.16.0': {}
+
+  '@fontsource-variable/fraunces@6.0.0': {}
 
   '@fontsource-variable/newsreader@5.3.1': {}
 

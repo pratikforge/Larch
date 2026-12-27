@@ -34,10 +34,10 @@ export const LivePhoneDarkStage: React.FC<LivePhoneDarkStageProps> = ({ onNaviga
         <div className="grid items-center gap-12 lg:grid-cols-12">
           {/* Left Dramatic Condensed Headline */}
           <div className="lg:col-span-4">
-            <h2 className="font-condensed text-[58px] leading-[0.92] text-[#FAFAFA] sm:text-[74px]">
-              FRIENDS WHO
+            <h2 className="font-condensed text-[50px] leading-[1.02] text-[#FAFAFA] sm:text-[66px]">
+              Friends Who
               <br />
-              SHOW UP
+              Show Up
             </h2>
             <p className="mt-4 max-w-xs text-[15.5px] leading-[1.6] text-white/75">
               A private board strictly for friends who train with you. Cheer real consistency with
@@ -76,8 +76,8 @@ export const LivePhoneDarkStage: React.FC<LivePhoneDarkStageProps> = ({ onNaviga
                   value="14"
                   className="font-condensed text-[104px] leading-none text-[#FAFAFA] sm:text-[132px]"
                 />
-                <span className="font-condensed text-[36px] tracking-[0.02em] text-[#F59E0B]">
-                  SESSIONS
+                <span className="font-condensed text-[34px] text-[#F59E0B]">
+                  Sessions
                 </span>
               </div>
               <div className="mt-4 h-[2px] w-full overflow-hidden bg-white/12">
@@ -188,10 +188,10 @@ export const ClubProfilesAndWeekSection: React.FC<ClubProfilesAndWeekSectionProp
       <div className="mx-auto w-[92%] max-w-[1260px]">
         {/* Followable Club Lifters */}
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <h2 className="font-condensed text-[54px] leading-[0.92] text-[var(--ink-primary)] sm:text-[72px]">
-            FOLLOW REAL
+          <h2 className="font-condensed text-[48px] leading-[1.02] text-[var(--ink-primary)] sm:text-[64px]">
+            Follow Real
             <br />
-            LIFTERS
+            Lifters
           </h2>
           <p className="max-w-sm text-[16px] leading-[1.55] font-medium text-[var(--ink-muted)]">
             Follow your favourites and their journey.
@@ -356,10 +356,10 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
             <p className="text-[12px] font-bold tracking-[0.12em] text-[#F59E0B] uppercase">
               Custom Countdown · Focus Mode
             </p>
-            <h2 className="font-condensed mt-2 text-[56px] leading-[0.92] sm:text-[74px]">
-              EVENT-BASED
+            <h2 className="font-condensed mt-2 text-[48px] leading-[1.02] sm:text-[66px]">
+              Event-Based
               <br />
-              FOCUS PREP
+              Focus Prep
             </h2>
 
             {/* Live Countdown Strip */}
@@ -423,8 +423,8 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
       >
         <div className="mx-auto w-[92%] max-w-[1200px]">
           <div className="text-center">
-            <h2 className="font-condensed text-[56px] leading-[0.94] text-[#FAFAFA] sm:text-[78px]">
-              SHARE YOUR CHECKPOINT
+            <h2 className="font-condensed text-[48px] leading-[1.02] text-[#FAFAFA] sm:text-[68px]">
+              Share Your Checkpoint
             </h2>
             <p className="mx-auto mt-3 max-w-md text-[15px] leading-[1.6] text-white/80">
               Offline-first and built to stay out of your way. Three connected worlds designed to
@@ -449,7 +449,7 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
               </div>
               <div className="pt-4" style={{ borderTop: '1px solid #E5DCCB' }}>
                 <div className="flex items-baseline justify-between">
-                  <h3 className="font-condensed text-[28px] leading-none">FOR YOU</h3>
+                  <h3 className="font-condensed text-[26px] leading-none">For You</h3>
                   <span className="text-[11px] font-bold text-[#61584A]">Logging</span>
                 </div>
                 <ul className="mt-3 space-y-1.5 text-[13px] font-semibold text-[#61584A]">
@@ -485,7 +485,7 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
               </div>
               <div className="pt-4" style={{ borderTop: '1px solid #E5DCCB' }}>
                 <div className="flex items-baseline justify-between">
-                  <h3 className="font-condensed text-[30px] leading-none">SHARING</h3>
+                  <h3 className="font-condensed text-[28px] leading-none">Sharing</h3>
                   <span className="text-[11px] font-bold text-[#9A6408]">Story Cards</span>
                 </div>
                 <ul className="mt-3 space-y-1.5 text-[13.5px] font-semibold text-[#61584A]">
@@ -521,7 +521,7 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
               </div>
               <div className="pt-4" style={{ borderTop: '1px solid #E5DCCB' }}>
                 <div className="flex items-baseline justify-between">
-                  <h3 className="font-condensed text-[28px] leading-none">CONNECT</h3>
+                  <h3 className="font-condensed text-[26px] leading-none">Connect</h3>
                   <span className="text-[11px] font-bold text-[#61584A]">Splits &amp; Profiles</span>
                 </div>
                 <ul className="mt-3 space-y-1.5 text-[13px] font-semibold text-[#61584A]">
@@ -636,8 +636,8 @@ export const SplitFaqSection: React.FC<SplitFaqSectionProps> = ({ githubUrl }) =
       <div className="mx-auto w-[92%] max-w-[1260px]">
         <div className="grid items-start gap-10 lg:grid-cols-12">
           <div className="lg:sticky lg:top-28 lg:col-span-4">
-            <h2 className="font-condensed text-[54px] leading-[0.94] text-[var(--ink-primary)] sm:text-[68px]">
-              QUESTIONS
+            <h2 className="font-condensed text-[48px] leading-[1.02] text-[var(--ink-primary)] sm:text-[62px]">
+              Questions
             </h2>
             <p className="mt-4 max-w-xs text-[14.5px] leading-[1.6] text-[var(--ink-muted)]">
               Clean-room architecture with private on-device photos and zero algorithmic noise.

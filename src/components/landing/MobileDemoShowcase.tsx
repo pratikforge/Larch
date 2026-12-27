@@ -212,7 +212,7 @@ export const MobileDemoSection: React.FC<MobileDemoSectionProps> = ({
             <p className="text-[12px] font-bold tracking-[0.12em] text-[var(--brand-primary)] uppercase">
               {eyebrow}
             </p>
-            <h2 className="font-condensed mt-2.5 text-[54px] leading-[0.92] text-[var(--ink-primary)] sm:text-[72px]">
+            <h2 className="font-condensed mt-2.5 text-[48px] leading-[1.02] text-[var(--ink-primary)] sm:text-[64px]">
               {headlineLines[0]}
               <br />
               {headlineLines[1]}
