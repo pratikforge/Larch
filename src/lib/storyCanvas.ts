@@ -1,11 +1,13 @@
 import { BRAND_NAME } from '../config/brand';
 import type {
+  BodyDiagramGender,
   MuscleGroup,
   MuscleIntensityMap,
   OtaThemeDefinition,
   UserProfile,
   WorkoutCheckpoint,
 } from '../contracts/types';
+import { getBodyPaths, type BodyRegionPath } from '../data/bodyMapPaths';
 import { blendHexColors, computeDaysOut } from './workoutLogic';
 
 export type StoryTemplateId = 'editorial' | 'photo_overlay' | 'journey_wrapped';
@@ -26,8 +28,23 @@ const SAFE_TOP = 220;
 const SAFE_BOTTOM = 260;
 const SAFE_X = 84;
 const CONTENT_W = CANVAS_W - SAFE_X * 2;
-const DISPLAY_FONT = "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Nunito Variable', 'Nunito', system-ui, sans-serif";
-const BODY_FONT = "'Nunito Variable', 'Nunito', 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif";
+const DISPLAY_FONT =
+  "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Nunito Variable', 'Nunito', system-ui, sans-serif";
+const BODY_FONT =
+  "'Nunito Variable', 'Nunito', 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, sans-serif";
+
+const MUSCLE_PRETTY: Record<MuscleGroup, string> = {
+  chest: 'Chest',
+  back: 'Back',
+  shoulders: 'Shoulders',
+  biceps: 'Biceps',
+  triceps: 'Triceps',
+  quads: 'Quads',
+  hamstrings: 'Hamstrings',
+  glutes: 'Glutes',
+  calves: 'Calves',
+  core: 'Core',
+};
 
 function formatStoryDate(dateISO: string): string {
   const parsed = new Date(`${dateISO}T12:00:00`);
@@ -39,15 +56,36 @@ function formatStoryDate(dateISO: string): string {
     .toUpperCase();
 }
 
+function buildPunchyCaption(checkpoint: WorkoutCheckpoint, completedSets: number): string {
+  const worked = (Object.keys(checkpoint.muscleIntensity) as MuscleGroup[])
+    .filter((m) => checkpoint.muscleIntensity[m] > 0)
+    .sort((a, b) => checkpoint.muscleIntensity[b] - checkpoint.muscleIntensity[a])
+    .slice(0, 2)
+    .map((m) => MUSCLE_PRETTY[m]);
+
+  if (worked.length >= 2) {
+    return `${worked[0]} & ${worked[1]} cooked. ${completedSets} sets banked.`;
+  }
+  if (worked.length === 1) {
+    return `${worked[0]} lit up. ${completedSets} sets banked.`;
+  }
+  return `${completedSets} sets banked. Still showing up.`;
+}
+
 function getMuscleFillColor(
   level: 0 | 1 | 2 | 3,
   primaryHex: string,
-  surfaceHex: string,
+  neutralHex: string,
 ): string {
-  if (level === 0) return surfaceHex;
-  if (level === 1) return blendHexColors(primaryHex, '#FFFFFF', 0.32);
-  if (level === 2) return blendHexColors(primaryHex, '#FFFFFF', 0.65);
+  if (level === 0) return neutralHex;
+  if (level === 1) return blendHexColors(primaryHex, neutralHex, 0.38);
+  if (level === 2) return blendHexColors(primaryHex, neutralHex, 0.72);
   return primaryHex;
+}
+
+function parseViewBox(vb: string): [number, number, number, number] {
+  const parts = vb.trim().split(/\s+/).map(Number);
+  return [parts[0] || 0, parts[1] || 0, parts[2] || 727, parts[3] || 1280];
 }
 
 function drawRoundedRect(
@@ -139,24 +177,52 @@ function drawWrappedText(
   return currentY;
 }
 
-function drawMusclePart(
+function drawAnatomicalSide(
   ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-  muscle: MuscleGroup,
+  regions: readonly BodyRegionPath[],
+  viewBoxStr: string,
   intensity: MuscleIntensityMap,
   primaryHex: string,
-  surfaceHex: string,
+  neutralMuscleHex: string,
+  neutralBodyHex: string,
+  outlineHex: string,
+  targetCenterX: number,
+  topY: number,
+  targetHeight: number,
 ): void {
-  drawRoundedRect(ctx, x, y, w, h, r);
-  ctx.fillStyle = getMuscleFillColor(intensity[muscle] ?? 0, primaryHex, surfaceHex);
-  ctx.fill();
-  ctx.strokeStyle = '#8A857E';
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
+  const [vbX, vbY, vbW, vbH] = parseViewBox(viewBoxStr);
+  const scale = targetHeight / Math.max(1, vbH);
+  const drawnWidth = vbW * scale;
+  const originX = targetCenterX - drawnWidth / 2;
+
+  ctx.save();
+  ctx.translate(originX, topY);
+  ctx.scale(scale, scale);
+  ctx.translate(-vbX, -vbY);
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 4.2;
+  ctx.strokeStyle = outlineHex;
+
+  const hasPath2D = typeof Path2D !== 'undefined';
+
+  for (const region of regions) {
+    const isMuscle = region.group !== 'body';
+    const level = isMuscle ? (intensity[region.group as MuscleGroup] ?? 0) : 0;
+    ctx.fillStyle = isMuscle
+      ? getMuscleFillColor(level, primaryHex, neutralMuscleHex)
+      : neutralBodyHex;
+
+    for (const d of region.paths) {
+      if (hasPath2D) {
+        const path = new Path2D(d);
+        ctx.fill(path);
+        ctx.stroke(path);
+      }
+    }
+  }
+
+  ctx.restore();
 }
 
 function drawCanvasMuscleHeatmap(
@@ -165,78 +231,59 @@ function drawCanvasMuscleHeatmap(
   primaryHex: string,
   surfaceHex: string,
   inkMuted: string,
+  inkPrimary: string,
   centerX: number,
   topY: number,
   scale = 1,
+  gender: BodyDiagramGender = 'male',
+  showLabels = true,
 ): void {
-  ctx.save();
-  ctx.translate(centerX, topY);
-  ctx.scale(scale, scale);
+  const bodyData = getBodyPaths(gender);
+  const figureHeight = 468 * scale;
+  const sideOffset = 188 * scale;
+  const neutralMuscleHex = blendHexColors(inkMuted, surfaceHex, 0.16);
+  const neutralBodyHex = blendHexColors(inkMuted, surfaceHex, 0.12);
+  const outlineHex = blendHexColors(inkPrimary, surfaceHex, 0.28);
 
-  // Front silhouette (centered at x = -170)
-  const fx = -170;
-  // Head
-  ctx.beginPath();
-  ctx.arc(fx, 34, 26, 0, Math.PI * 2);
-  ctx.fillStyle = surfaceHex;
-  ctx.fill();
-  ctx.strokeStyle = '#8A857E';
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
+  drawAnatomicalSide(
+    ctx,
+    bodyData.front,
+    bodyData.viewBox.front,
+    intensity,
+    primaryHex,
+    neutralMuscleHex,
+    neutralBodyHex,
+    outlineHex,
+    centerX - sideOffset,
+    topY,
+    figureHeight,
+  );
 
-  // Shoulders (front)
-  drawMusclePart(ctx, fx - 82, 74, 34, 48, 16, 'shoulders', intensity, primaryHex, surfaceHex);
-  drawMusclePart(ctx, fx + 48, 74, 34, 48, 16, 'shoulders', intensity, primaryHex, surfaceHex);
-  // Chest
-  drawMusclePart(ctx, fx - 44, 74, 88, 60, 18, 'chest', intensity, primaryHex, surfaceHex);
-  // Biceps
-  drawMusclePart(ctx, fx - 86, 128, 30, 82, 14, 'biceps', intensity, primaryHex, surfaceHex);
-  drawMusclePart(ctx, fx + 56, 128, 30, 82, 14, 'biceps', intensity, primaryHex, surfaceHex);
-  // Core
-  drawMusclePart(ctx, fx - 38, 140, 76, 86, 16, 'core', intensity, primaryHex, surfaceHex);
-  // Quads
-  drawMusclePart(ctx, fx - 46, 234, 42, 124, 18, 'quads', intensity, primaryHex, surfaceHex);
-  drawMusclePart(ctx, fx + 4, 234, 42, 124, 18, 'quads', intensity, primaryHex, surfaceHex);
-  // Calves (front)
-  drawMusclePart(ctx, fx - 42, 366, 34, 90, 15, 'calves', intensity, primaryHex, surfaceHex);
-  drawMusclePart(ctx, fx + 8, 366, 34, 90, 15, 'calves', intensity, primaryHex, surfaceHex);
+  drawAnatomicalSide(
+    ctx,
+    bodyData.back,
+    bodyData.viewBox.back,
+    intensity,
+    primaryHex,
+    neutralMuscleHex,
+    neutralBodyHex,
+    outlineHex,
+    centerX + sideOffset,
+    topY,
+    figureHeight,
+  );
 
-  // Back silhouette (centered at x = +170)
-  const bx = 170;
-  ctx.beginPath();
-  ctx.arc(bx, 34, 26, 0, Math.PI * 2);
-  ctx.fillStyle = surfaceHex;
-  ctx.fill();
-  ctx.strokeStyle = '#8A857E';
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-
-  // Rear shoulders
-  drawMusclePart(ctx, bx - 82, 74, 34, 48, 16, 'shoulders', intensity, primaryHex, surfaceHex);
-  drawMusclePart(ctx, bx + 48, 74, 34, 48, 16, 'shoulders', intensity, primaryHex, surfaceHex);
-  // Upper & mid back
-  drawMusclePart(ctx, bx - 44, 74, 88, 108, 18, 'back', intensity, primaryHex, surfaceHex);
-  // Triceps
-  drawMusclePart(ctx, bx - 86, 128, 30, 82, 14, 'triceps', intensity, primaryHex, surfaceHex);
-  drawMusclePart(ctx, bx + 56, 128, 30, 82, 14, 'triceps', intensity, primaryHex, surfaceHex);
-  // Glutes
-  drawMusclePart(ctx, bx - 46, 190, 92, 56, 22, 'glutes', intensity, primaryHex, surfaceHex);
-  // Hamstrings
-  drawMusclePart(ctx, bx - 46, 254, 42, 104, 18, 'hamstrings', intensity, primaryHex, surfaceHex);
-  drawMusclePart(ctx, bx + 4, 254, 42, 104, 18, 'hamstrings', intensity, primaryHex, surfaceHex);
-  // Calves (back)
-  drawMusclePart(ctx, bx - 42, 366, 34, 90, 15, 'calves', intensity, primaryHex, surfaceHex);
-  drawMusclePart(ctx, bx + 8, 366, 34, 90, 15, 'calves', intensity, primaryHex, surfaceHex);
-
-  // Front / Back labels
-  ctx.fillStyle = inkMuted;
-  ctx.font = `700 22px ${BODY_FONT}`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'top';
-  ctx.fillText('FRONT', fx, 474);
-  ctx.fillText('BACK', bx, 474);
-
-  ctx.restore();
+  if (showLabels) {
+    ctx.save();
+    ctx.fillStyle = inkMuted;
+    ctx.font = `700 ${Math.max(14, Math.round(21 * scale))}px ${BODY_FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    const labelY = topY + figureHeight + 16 * scale;
+    ctx.fillText('FRONT', centerX - sideOffset, labelY);
+    ctx.fillText('BACK', centerX + sideOffset, labelY);
+    ctx.restore();
+  }
 }
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
@@ -283,7 +330,6 @@ function drawEditorialHeader(
   inkMuted: string,
   primaryHex: string,
 ): void {
-  // Subtle brand mark dot + wordmark
   ctx.save();
   ctx.beginPath();
   ctx.arc(SAFE_X + 14, SAFE_TOP + 22, 12, 0, Math.PI * 2);
@@ -305,13 +351,14 @@ function drawEditorialHeader(
 
 function drawHonestFooter(
   ctx: CanvasRenderingContext2D,
+  opts: StoryCardOptions,
   inkMuted: string,
   primaryHex: string,
   y = CANVAS_H - SAFE_BOTTOM + 44,
 ): void {
   ctx.save();
   ctx.fillStyle = inkMuted;
-  ctx.font = `600 24px ${BODY_FONT}`;
+  ctx.font = `700 24px ${BODY_FONT}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
   ctx.fillText(`Logged on ${BRAND_NAME}`, SAFE_X, y);
@@ -319,7 +366,9 @@ function drawHonestFooter(
   ctx.fillStyle = primaryHex;
   ctx.font = `700 24px ${BODY_FONT}`;
   ctx.textAlign = 'right';
-  ctx.fillText('On-device · Private by default', CANVAS_W - SAFE_X, y);
+  const handle =
+    opts.profile.handle ?? `@${opts.profile.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'lifter'}`;
+  ctx.fillText(handle, CANVAS_W - SAFE_X, y);
   ctx.restore();
 }
 
@@ -352,12 +401,19 @@ export async function renderStoryCardToCanvas(
   const primarySoft = t['--brand-primary-soft'];
   const accent = t['--brand-accent'];
   const accentSoft = t['--brand-accent-soft'];
+  const gender: BodyDiagramGender = opts.profile.bodyDiagramGender ?? 'male';
+
+  const completedSets = opts.checkpoint.exercises.reduce(
+    (sum, ex) => sum + ex.sets.filter((s) => s.completed).length,
+    0,
+  );
+  const punchyCaption = buildPunchyCaption(opts.checkpoint, completedSets);
 
   const daysOut = opts.profile.activeEventPrep
     ? computeDaysOut(opts.profile.activeEventPrep.targetDateISO)
     : null;
   const eventPrepTagText = opts.profile.activeEventPrep
-    ? `${opts.profile.activeEventPrep.name.toUpperCase()} · ${daysOut} DAYS OUT`
+    ? `${opts.profile.activeEventPrep.name.toUpperCase()} · ${daysOut}D OUT`
     : opts.checkpoint.eventPrepLabel
       ? opts.checkpoint.eventPrepLabel.toUpperCase()
       : null;
@@ -377,7 +433,6 @@ export async function renderStoryCardToCanvas(
       ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
     }
 
-    // Subtle dark bottom scrim for readability
     const scrim = ctx.createLinearGradient(0, 880, 0, CANVAS_H);
     scrim.addColorStop(0, 'rgba(26, 25, 24, 0)');
     scrim.addColorStop(0.65, 'rgba(26, 25, 24, 0.56)');
@@ -385,7 +440,6 @@ export async function renderStoryCardToCanvas(
     ctx.fillStyle = scrim;
     ctx.fillRect(0, 880, CANVAS_W, CANVAS_H - 880);
 
-    // Top label
     drawTagRule(
       ctx,
       SAFE_X,
@@ -402,7 +456,6 @@ export async function renderStoryCardToCanvas(
       drawTagRule(ctx, SAFE_X, SAFE_TOP + 68, eventPrepTagText, accentSoft, accent, 22, 22, 46);
     }
 
-    // Floating frosted light editorial summary card (y: 1200..1600)
     const cardY = 1200;
     const cardH = 400;
     drawRoundedRect(ctx, SAFE_X, cardY, CONTENT_W, cardH, 36);
@@ -416,30 +469,22 @@ export async function renderStoryCardToCanvas(
     ctx.font = `800 24px ${BODY_FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText(`CHECKPOINT #${opts.checkpoint.checkpointNumber}`, SAFE_X + 40, cardY + 38);
+    ctx.fillText(`SESSION #${opts.checkpoint.checkpointNumber}`, SAFE_X + 40, cardY + 38);
 
     ctx.fillStyle = inkPrimary;
     ctx.font = `800 46px ${DISPLAY_FONT}`;
     ctx.fillText(opts.checkpoint.title, SAFE_X + 40, cardY + 78);
 
     ctx.fillStyle = inkMuted;
-    ctx.font = `600 27px ${BODY_FONT}`;
-    drawWrappedText(
-      ctx,
-      opts.checkpoint.relativeMilestone,
-      SAFE_X + 40,
-      cardY + 148,
-      CONTENT_W - 310,
-      38,
-      2,
-    );
+    ctx.font = `700 27px ${BODY_FONT}`;
+    drawWrappedText(ctx, punchyCaption, SAFE_X + 40, cardY + 148, CONTENT_W - 330, 38, 2);
 
     if (!opts.hideExactWeights && opts.checkpoint.prHighlight) {
       drawTagRule(
         ctx,
         SAFE_X + 40,
         cardY + 242,
-        `PR · ${opts.checkpoint.prHighlight}`,
+        `NEW PR · ${opts.checkpoint.prHighlight}`,
         accentSoft,
         accent,
         22,
@@ -448,32 +493,31 @@ export async function renderStoryCardToCanvas(
       );
     }
 
-    // Mini heatmap inside right side of frosted card
     drawCanvasMuscleHeatmap(
       ctx,
       opts.checkpoint.muscleIntensity,
       primary,
       bgSurface,
       inkMuted,
-      SAFE_X + CONTENT_W - 150,
-      cardY + 46,
+      inkPrimary,
+      SAFE_X + CONTENT_W - 155,
+      cardY + 52,
       0.56,
+      gender,
+      false,
     );
 
-    // Honest micro footer inside card
     ctx.fillStyle = inkMuted;
-    ctx.font = `600 22px ${BODY_FONT}`;
+    ctx.font = `700 22px ${BODY_FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
     ctx.fillText(`Logged on ${BRAND_NAME} · ${opts.profile.name}`, SAFE_X + 40, cardY + cardH - 30);
     return;
   }
 
-  // Calm seasonal light backdrop for 'editorial' & 'journey_wrapped'
   ctx.fillStyle = bgCanvas;
   ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-  // Subtle decorative top arc (10% quiet seasonal signal)
   ctx.save();
   ctx.beginPath();
   ctx.arc(CANVAS_W - 110, 130, 260, 0, Math.PI * 2);
@@ -488,19 +532,23 @@ export async function renderStoryCardToCanvas(
     ctx.font = `700 26px ${BODY_FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText(`${opts.profile.name.toUpperCase()}'S JOURNEY`, SAFE_X, 310);
+    ctx.fillText(`${opts.profile.name.toUpperCase()}'S TRAIL`, SAFE_X, 310);
 
     ctx.fillStyle = inkPrimary;
     ctx.font = `800 72px ${DISPLAY_FONT}`;
-    ctx.fillText(`${opts.totalCheckpoints} Checkpoints`, SAFE_X, 354);
+    ctx.fillText(`${opts.totalCheckpoints} Sessions In`, SAFE_X, 354);
 
-    // 3 Stat Cards Row
     const statY = 474;
     const gap = 22;
     const statW = (CONTENT_W - gap * 2) / 3;
     const stats = [
-      { label: 'CHECKPOINTS', value: `${opts.totalCheckpoints}`, tint: primarySoft, ink: primary },
-      { label: 'RHYTHM', value: `${opts.profile.weeklyRhythm}d/wk`, tint: bgSurface, ink: inkPrimary },
+      { label: 'SESSIONS', value: `${opts.totalCheckpoints}`, tint: primarySoft, ink: primary },
+      {
+        label: 'RHYTHM',
+        value: `${opts.profile.weeklyRhythm}d/wk`,
+        tint: bgSurface,
+        ink: inkPrimary,
+      },
       {
         label: opts.profile.activeEventPrep ? 'EVENT PREP' : 'SEASON',
         value: daysOut !== null ? `${daysOut}d out` : opts.theme.season.toUpperCase(),
@@ -529,7 +577,6 @@ export async function renderStoryCardToCanvas(
       ctx.fillText(item.value, sx + 24, statY + 72);
     });
 
-    // Muscle Heatmap Card
     const mapCardY = 668;
     const mapCardH = 660;
     drawRoundedRect(ctx, SAFE_X, mapCardY, CONTENT_W, mapCardH, 40);
@@ -543,7 +590,7 @@ export async function renderStoryCardToCanvas(
     ctx.font = `700 24px ${BODY_FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
-    ctx.fillText('MUSCLE FOCUS MAP', SAFE_X + 42, mapCardY + 38);
+    ctx.fillText('MUSCLE HEATMAP', SAFE_X + 42, mapCardY + 38);
 
     drawCanvasMuscleHeatmap(
       ctx,
@@ -551,19 +598,20 @@ export async function renderStoryCardToCanvas(
       primary,
       bgSurface,
       inkMuted,
+      inkPrimary,
       CANVAS_W / 2,
-      mapCardY + 96,
+      mapCardY + 94,
       1.02,
+      gender,
     );
 
-    // Warm partner summary line
     ctx.fillStyle = inkPrimary;
     ctx.font = `700 34px ${DISPLAY_FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'top';
     drawWrappedText(
       ctx,
-      `Latest: ${opts.checkpoint.title} · ${opts.checkpoint.relativeMilestone}`,
+      `${opts.checkpoint.title} · ${punchyCaption}`,
       SAFE_X,
       1380,
       CONTENT_W,
@@ -575,16 +623,16 @@ export async function renderStoryCardToCanvas(
       drawTagRule(ctx, SAFE_X, 1492, eventPrepTagText, accentSoft, accent, 24, 24, 52);
     }
 
-    drawHonestFooter(ctx, inkMuted, primary);
+    drawHonestFooter(ctx, opts, inkMuted, primary);
     return;
   }
 
   // Default Template 1: 'editorial'
   ctx.fillStyle = inkPrimary;
-  ctx.font = `800 80px ${DISPLAY_FONT}`;
+  ctx.font = `800 78px ${DISPLAY_FONT}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText(`CHECKPOINT #${opts.checkpoint.checkpointNumber}`, SAFE_X, 340);
+  ctx.fillText(`SESSION #${opts.checkpoint.checkpointNumber}`, SAFE_X, 340);
 
   let nextY = 446;
   if (eventPrepTagText) {
@@ -595,7 +643,7 @@ export async function renderStoryCardToCanvas(
       ctx,
       SAFE_X,
       nextY,
-      `${opts.profile.name} · ${opts.profile.weeklyRhythm}d/wk Rhythm`,
+      `${opts.profile.name} · ${opts.profile.weeklyRhythm}d/wk`,
       primarySoft,
       primary,
       24,
@@ -605,9 +653,8 @@ export async function renderStoryCardToCanvas(
     nextY += 80;
   }
 
-  // Rounded white card with rasterized Muscle Heatmap
   const cardY = Math.max(560, nextY + 20);
-  const cardH = 680;
+  const cardH = 684;
   drawRoundedRect(ctx, SAFE_X, cardY, CONTENT_W, cardH, 44);
   ctx.fillStyle = bgSurfaceAlt;
   ctx.fill();
@@ -616,20 +663,20 @@ export async function renderStoryCardToCanvas(
   ctx.stroke();
 
   ctx.fillStyle = inkPrimary;
-  ctx.font = `700 34px ${DISPLAY_FONT}`;
+  ctx.font = `800 36px ${DISPLAY_FONT}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillText(opts.checkpoint.title, SAFE_X + 44, cardY + 38);
 
   const exerciseCount = opts.checkpoint.exercises.length;
-  const completedSets = opts.checkpoint.exercises.reduce(
-    (sum, ex) => sum + ex.sets.filter((s) => s.completed).length,
-    0,
-  );
   ctx.fillStyle = inkMuted;
-  ctx.font = `600 24px ${BODY_FONT}`;
+  ctx.font = `700 24px ${BODY_FONT}`;
   ctx.textAlign = 'right';
-  ctx.fillText(`${exerciseCount} exercises · ${completedSets} sets`, SAFE_X + CONTENT_W - 44, cardY + 46);
+  ctx.fillText(
+    `${exerciseCount} lifts · ${completedSets} sets`,
+    SAFE_X + CONTENT_W - 44,
+    cardY + 46,
+  );
 
   drawCanvasMuscleHeatmap(
     ctx,
@@ -637,33 +684,26 @@ export async function renderStoryCardToCanvas(
     primary,
     bgSurface,
     inkMuted,
+    inkPrimary,
     CANVAS_W / 2,
     cardY + 114,
     1.04,
+    gender,
   );
 
-  // Relative Milestone strip
   const milestoneY = cardY + cardH + 54;
   ctx.fillStyle = inkPrimary;
-  ctx.font = `700 36px ${DISPLAY_FONT}`;
+  ctx.font = `800 38px ${DISPLAY_FONT}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  const afterMilestoneY = drawWrappedText(
-    ctx,
-    opts.checkpoint.relativeMilestone,
-    SAFE_X,
-    milestoneY,
-    CONTENT_W,
-    48,
-    2,
-  );
+  const afterMilestoneY = drawWrappedText(ctx, punchyCaption, SAFE_X, milestoneY, CONTENT_W, 50, 2);
 
   if (!opts.hideExactWeights && opts.checkpoint.prHighlight) {
     drawTagRule(
       ctx,
       SAFE_X,
-      afterMilestoneY + 16,
-      `Personal Record · ${opts.checkpoint.prHighlight}`,
+      afterMilestoneY + 18,
+      `NEW PR · ${opts.checkpoint.prHighlight}`,
       accentSoft,
       accent,
       24,
@@ -674,8 +714,8 @@ export async function renderStoryCardToCanvas(
     drawTagRule(
       ctx,
       SAFE_X,
-      afterMilestoneY + 16,
-      `Trained with ${opts.checkpoint.partnerTag}`,
+      afterMilestoneY + 18,
+      `Lifted with ${opts.checkpoint.partnerTag}`,
       primarySoft,
       primary,
       24,
@@ -684,7 +724,7 @@ export async function renderStoryCardToCanvas(
     );
   }
 
-  drawHonestFooter(ctx, inkMuted, primary);
+  drawHonestFooter(ctx, opts, inkMuted, primary);
 }
 
 export async function exportStoryCardBlob(opts: StoryCardOptions): Promise<Blob> {

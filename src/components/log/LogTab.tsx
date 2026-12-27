@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Activity,
   Award,
   Camera,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -22,6 +22,7 @@ import {
   Trash2,
   Undo2,
   UserPlus,
+  X,
 } from 'lucide-react';
 import {
   ALL_MUSCLE_GROUPS,
@@ -31,8 +32,6 @@ import {
   type ImportSplitResponse,
   type MuscleGroup,
   type ParsedExerciseDraft,
-  type ReadinessRequest,
-  type ReadinessResponse,
   type SetEntry,
   type SetTag,
   type TrackingMode,
@@ -52,7 +51,6 @@ import {
 import { validateMagicBytes } from '../../lib/sanitizer';
 import {
   dictateGymNote,
-  fetchReadiness,
   importTrainerSplit,
   parseWorkoutTranscript,
   transcribeAudio,
@@ -67,7 +65,7 @@ import { ModalShell } from '../common/ModalShell';
 import { FlowButton } from '../fcore';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
 import { ExerciseLibraryModal } from './ExerciseLibraryModal';
-import { PlateCalculatorSheet } from './PlateCalculatorSheet';
+import { PlateCalculatorSheet, type LoadCalculatorMode } from './PlateCalculatorSheet';
 
 export interface LogTabProps {
   profile: UserProfile;
@@ -87,12 +85,6 @@ export interface LogTabProps {
 
 const SAMPLE_SPOKEN_REFLECTION =
   'uhh felt kinda heavy on set 3 of incline press tbh but like we still showed up and locked it in';
-
-const READINESS_PRESETS: Array<{ label: string; req: Omit<ReadinessRequest, 'sessionsThisWeek'> }> = [
-  { label: 'Fresh & Rested', req: { energy: 'high', soreness: 'fresh', sleep: 'good' } },
-  { label: 'Mild Soreness', req: { energy: 'medium', soreness: 'mild', sleep: 'good' } },
-  { label: 'Short Sleep', req: { energy: 'low', soreness: 'mild', sleep: 'short' } },
-];
 
 const LAYOUT_MODES: Array<{ id: WorkoutLayoutMode; label: string }> = [
   { id: 'cards', label: 'Cards' },
@@ -319,6 +311,9 @@ export const LogTab: React.FC<LogTabProps> = ({
       : defaultTitle,
   );
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>('custom');
+  const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
+  const templateMenuRef = useRef<HTMLDivElement | null>(null);
+  const [dismissedNudges, setDismissedNudges] = useState<Record<string, boolean>>({});
   const [voicePanelOpen, setVoicePanelOpen] = useState(false);
   const weekStrip = useMemo(() => buildCurrentWeekStrip(), []);
   const [tagEventPrep, setTagEventPrep] = useState(Boolean(profile.activeEventPrep));
@@ -344,6 +339,7 @@ export const LogTab: React.FC<LogTabProps> = ({
     setId: string;
     initialKg: number;
     barWeightKg: number;
+    initialMode: LoadCalculatorMode;
   }>(null);
   const [activeRirPicker, setActiveRirPicker] = useState<{ exId: string; setId: string } | null>(
     null,
@@ -466,10 +462,23 @@ export const LogTab: React.FC<LogTabProps> = ({
     }
   }, [openSplitImportOnMount, onConsumeOpenSplitImport]);
 
-  // Readiness Check (Sarvam Prism)
-  const [readinessOpen, setReadinessOpen] = useState(false);
-  const [readinessLoading, setReadinessLoading] = useState(false);
-  const [readinessResult, setReadinessResult] = useState<ReadinessResponse | null>(null);
+  useEffect(() => {
+    if (!templateMenuOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (templateMenuRef.current && !templateMenuRef.current.contains(event.target as Node)) {
+        setTemplateMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setTemplateMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [templateMenuOpen]);
 
   // Voice Logger (Saaras -> Sarvam 105B)
   const [voicePhase, setVoicePhase] = useState<
@@ -578,19 +587,6 @@ export const LogTab: React.FC<LogTabProps> = ({
     }
     return map;
   }, [exercises, checkpoints]);
-
-  const handleRunReadiness = async (preset: Omit<ReadinessRequest, 'sessionsThisWeek'>) => {
-    setReadinessLoading(true);
-    try {
-      const res = await fetchReadiness({
-        ...preset,
-        sessionsThisWeek: Math.min(7, checkpoints.length),
-      });
-      setReadinessResult(res);
-    } finally {
-      setReadinessLoading(false);
-    }
-  };
 
   const applyParsedDrafts = (drafts: ParsedExerciseDraft[], latencyMs: number, hint: string) => {
     const built = buildExercisesFromDrafts(drafts);
@@ -1219,28 +1215,6 @@ export const LogTab: React.FC<LogTabProps> = ({
     }
   };
 
-  const decisionBadgeStyle = (decision: ReadinessResponse['decision']) => {
-    if (decision === 'push') {
-      return {
-        label: 'Push',
-        bg: 'var(--state-success-bg)',
-        ink: 'var(--state-success-ink)',
-      };
-    }
-    if (decision === 'go_easy') {
-      return {
-        label: 'Go Easy',
-        bg: 'var(--state-warning-bg)',
-        ink: 'var(--state-warning-ink)',
-      };
-    }
-    return {
-      label: 'Steady',
-      bg: 'var(--brand-primary-soft)',
-      ink: 'var(--brand-primary)',
-    };
-  };
-
   const jumpToExercise = (index: number, exId: string) => {
     setFocusedExIdx(index);
     if (layoutMode !== 'focus') {
@@ -1285,26 +1259,6 @@ export const LogTab: React.FC<LogTabProps> = ({
             >
               <Mic size={14} className="shrink-0" />
               <span>Voice</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setReadinessOpen((prev) => !prev)}
-              aria-expanded={readinessOpen}
-              aria-label={copy.readinessCheckBtn}
-              title={copy.readinessCheckBtn}
-              className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)] transition-colors"
-              style={
-                readinessOpen
-                  ? {
-                      backgroundColor: 'var(--brand-primary-soft)',
-                      borderColor: 'var(--brand-primary)',
-                      color: 'var(--brand-primary)',
-                    }
-                  : undefined
-              }
-            >
-              <Activity size={15} />
             </button>
 
             {onOpenVoicePartner && (
@@ -1364,30 +1318,110 @@ export const LogTab: React.FC<LogTabProps> = ({
           })}
         </div>
 
-        {/* 1-Tap Workout Template Switcher + Optional Custom Title */}
+        {/* 1-Tap Workout Template Switcher (Custom Styled Dropdown) */}
         <div className="flex items-center gap-2">
           {routines.length > 0 ? (
-            <select
-              aria-label="Choose workout template"
-              value={selectedTemplateId}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                if (nextId === 'custom') {
-                  setSelectedTemplateId('custom');
-                  return;
-                }
-                const picked = routines.find((r) => r.id === nextId);
-                if (picked) applyRoutineTemplate(picked);
-              }}
-              className="min-h-[44px] flex-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 font-display text-[14.5px] font-bold text-[var(--ink-primary)]"
-            >
-              <option value="custom">Custom · {title || 'Free Session'}</option>
-              {routines.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name} ({r.exercises.length} exercises)
-                </option>
-              ))}
-            </select>
+            <div ref={templateMenuRef} className="relative flex-1 min-w-0">
+              <button
+                type="button"
+                role="combobox"
+                aria-label="Choose workout template"
+                aria-expanded={templateMenuOpen}
+                aria-haspopup="listbox"
+                onClick={() => setTemplateMenuOpen((prev) => !prev)}
+                className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 py-2 text-left transition-colors hover:border-[var(--brand-primary)]"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="truncate font-display text-[14.5px] leading-tight font-bold text-[var(--ink-primary)]">
+                    {selectedTemplateId === 'custom'
+                      ? title || 'Free Session'
+                      : routines.find((r) => r.id === selectedTemplateId)?.name ?? title}
+                  </p>
+                  <p className="num-tabular mt-0.5 text-[11px] font-semibold text-[var(--ink-muted)]">
+                    {selectedTemplateId === 'custom'
+                      ? `Custom · ${exercises.length} exercises`
+                      : `${routines.find((r) => r.id === selectedTemplateId)?.exercises.length ?? exercises.length} exercises · Tap to switch split`}
+                  </p>
+                </div>
+                <ChevronDown
+                  size={16}
+                  className={`shrink-0 text-[var(--ink-muted)] transition-transform duration-150 ${
+                    templateMenuOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {templateMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Workout templates"
+                  className="absolute right-0 left-0 z-30 mt-1.5 overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-1.5"
+                  style={{ boxShadow: 'var(--shadow-float)' }}
+                >
+                  {routines.map((r) => {
+                    const active = selectedTemplateId === r.id;
+                    return (
+                      <button
+                        key={r.id}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => {
+                          applyRoutineTemplate(r);
+                          setTemplateMenuOpen(false);
+                        }}
+                        className="flex min-h-[42px] w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-colors"
+                        style={{
+                          backgroundColor: active ? 'var(--brand-primary-soft)' : 'transparent',
+                          color: active ? 'var(--brand-primary)' : 'var(--ink-primary)',
+                        }}
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate font-display text-[13.5px] font-bold">
+                            {r.name}
+                          </p>
+                          <p className="num-tabular text-[11px] font-semibold text-[var(--ink-muted)]">
+                            {r.exercises.length} exercises
+                            {r.focusTag ? ` · ${r.focusTag}` : ''}
+                          </p>
+                        </div>
+                        {active && <Check size={15} className="shrink-0 text-[var(--brand-primary)]" />}
+                      </button>
+                    );
+                  })}
+
+                  <div className="my-1 h-px bg-[var(--border-subtle)]" />
+
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={selectedTemplateId === 'custom'}
+                    onClick={() => {
+                      setSelectedTemplateId('custom');
+                      setTemplateMenuOpen(false);
+                    }}
+                    className="flex min-h-[40px] w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left transition-colors"
+                    style={{
+                      backgroundColor:
+                        selectedTemplateId === 'custom'
+                          ? 'var(--brand-primary-soft)'
+                          : 'transparent',
+                      color:
+                        selectedTemplateId === 'custom'
+                          ? 'var(--brand-primary)'
+                          : 'var(--ink-primary)',
+                    }}
+                  >
+                    <span className="font-display text-[13px] font-bold">
+                      Custom / Free Session
+                    </span>
+                    {selectedTemplateId === 'custom' && (
+                      <Check size={15} className="shrink-0 text-[var(--brand-primary)]" />
+                    )}
+                  </button>
+                </div>
+              )}
+            </div>
           ) : (
             <input
               type="text"
@@ -1565,67 +1599,6 @@ export const LogTab: React.FC<LogTabProps> = ({
           )}
         </div>
       </section>
-
-      {/* Expandable Readiness Check Card (Sarvam Prism) */}
-      {readinessOpen && (
-        <section
-          aria-label="Readiness Check"
-          className="flex flex-col gap-3 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
-        >
-          <div className="flex items-center justify-between">
-            <p className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
-              How are we feeling today?
-            </p>
-            <span className="text-[11px] font-bold text-[var(--ink-muted)]">Sarvam Prism</span>
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            {READINESS_PRESETS.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                disabled={readinessLoading}
-                onClick={() => handleRunReadiness(preset.req)}
-                className="larch-flow-btn min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-[12px] font-bold text-[var(--ink-primary)]"
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
-
-          <div aria-live="polite">
-            {readinessLoading ? (
-              <p className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink-muted)]">
-                <Loader2 size={14} className="animate-spin" />
-                Checking readiness...
-              </p>
-            ) : readinessResult ? (
-              <div className="flex flex-col gap-1.5 rounded-xl bg-[var(--bg-surface)] p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className="text-[11px] font-extrabold tracking-wider uppercase"
-                    style={{
-                      color: decisionBadgeStyle(readinessResult.decision).ink,
-                    }}
-                  >
-                    {decisionBadgeStyle(readinessResult.decision).label}
-                  </span>
-                  <span className="num-tabular text-[11px] font-bold text-[var(--ink-muted)]">
-                    {readinessResult.latencyMs}ms · Sarvam Prism
-                  </span>
-                </div>
-                <p className="text-[13px] font-semibold text-[var(--ink-primary)]">
-                  {readinessResult.partnerNote}
-                </p>
-              </div>
-            ) : (
-              <p className="text-[12px] font-medium text-[var(--ink-muted)]">
-                Tap a quick state above for a calibrated pacing cue.
-              </p>
-            )}
-          </div>
-        </section>
-      )}
 
       {/* On-Demand Voice & Split Import Drawer (Saaras -> Sarvam 105B + Document AI) */}
       {(voicePanelOpen || voicePhase !== 'idle' || Boolean(voiceMessage)) && (
@@ -1854,25 +1827,37 @@ export const LogTab: React.FC<LogTabProps> = ({
                 </button>
               </div>
 
-              {/* Linear Progression Nudge Pill */}
-              {!isCompact && hist?.progressionNudge && (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--brand-primary-soft)] px-3 py-2">
-                  <p className="text-[11px] leading-snug font-bold text-[var(--brand-primary)]">
-                    {hist.progressionNudge}
-                  </p>
-                  {nudgeBump && trackingMode === 'weighted' && (
-                    <button
-                      type="button"
-                      onClick={() => applyProgressionBump(exercise.id, nudgeBump)}
-                      className="num-tabular shrink-0 rounded-lg bg-[var(--brand-primary)] px-2.5 py-1 text-[11px] font-bold text-white"
-                    >
-                      Apply +{nudgeBump} kg
-                    </button>
-                  )}
+              {/* Linear Progression Nudge */}
+              {!isCompact && hist?.progressionNudge && !dismissedNudges[exercise.id] && (
+                <div className="flex items-start justify-between gap-2 rounded-xl bg-[var(--brand-primary-soft)] px-3 py-2.5">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    <p className="text-[11.5px] leading-snug font-bold text-[var(--brand-primary)]">
+                      {hist.progressionNudge}
+                    </p>
+                    {nudgeBump && trackingMode === 'weighted' && (
+                      <button
+                        type="button"
+                        onClick={() => applyProgressionBump(exercise.id, nudgeBump)}
+                        className="num-tabular shrink-0 rounded-lg bg-[var(--brand-primary)] px-2.5 py-1 text-[11px] font-bold text-[var(--brand-primary-ink)]"
+                      >
+                        Apply +{nudgeBump} kg
+                      </button>
+                    )}
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Dismiss suggestion"
+                    onClick={() =>
+                      setDismissedNudges((prev) => ({ ...prev, [exercise.id]: true }))
+                    }
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--brand-primary)] opacity-80 transition-opacity hover:opacity-100"
+                  >
+                    <X size={14} />
+                  </button>
                 </div>
               )}
 
-              {/* Card Action Bar: Swap, Plates, Link Superset */}
+              {/* Card Action Bar: Swap, Plates / DB, Link Superset */}
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
@@ -1897,20 +1882,19 @@ export const LogTab: React.FC<LogTabProps> = ({
                       const targetSet =
                         exercise.sets.find((s) => !s.completed) ?? exercise.sets[0];
                       if (!targetSet) return;
+                      const barbell = isBarbellEquipment(exercise.equipment);
                       setPlateSheetState({
                         exerciseId: exercise.id,
                         setId: targetSet.id,
                         initialKg: targetSet.kg,
-                        barWeightKg:
-                          !isBarbellEquipment(exercise.equipment) || targetSet.kg < 20
-                            ? 0
-                            : exBarWeight,
+                        barWeightKg: !barbell || targetSet.kg < 20 ? 0 : exBarWeight,
+                        initialMode: barbell ? 'barbell' : 'dumbbell',
                       });
                     }}
                     className="flex min-h-[34px] items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-bold text-[var(--ink-primary)]"
                   >
                     <Disc size={12} />
-                    <span>Plates</span>
+                    <span>Plates / DB</span>
                   </button>
                 )}
 
@@ -2230,6 +2214,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                                     setId: setEntry.id,
                                     initialKg: setEntry.kg,
                                     barWeightKg: exBarWeight,
+                                    initialMode: 'barbell',
                                   })
                                 }
                                 className="num-tabular rounded-lg bg-[var(--bg-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--ink-muted)] underline-offset-2 hover:underline"
@@ -2456,11 +2441,12 @@ export const LogTab: React.FC<LogTabProps> = ({
         />
       )}
 
-      {/* Barbell Plate Calculator Sheet */}
+      {/* Barbell Plates & Dumbbell Load Calculator Sheet */}
       {plateSheetState && (
         <PlateCalculatorSheet
           initialKg={plateSheetState.initialKg}
           barWeightKg={plateSheetState.barWeightKg}
+          initialMode={plateSheetState.initialMode}
           availablePlatesKg={equipmentProfile.availablePlatesKg}
           onApplyKg={(kg) =>
             updateSetField(plateSheetState.exerciseId, plateSheetState.setId, 'kg', String(kg))

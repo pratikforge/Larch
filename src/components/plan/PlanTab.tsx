@@ -438,7 +438,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
       {planMode === 'rotation' && upNextRoutine && (
         <section
           aria-label="Up next session"
-          className="larch-snow-cap rounded-[24px] border-2 border-[var(--brand-primary)] bg-[var(--bg-surface-alt)] p-5 shadow-[var(--shadow-card)]"
+          className="rounded-[24px] border-2 border-[var(--brand-primary)] bg-[var(--bg-surface-alt)] p-5 shadow-[var(--shadow-card)]"
         >
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -521,7 +521,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
       {planMode === 'fixed_week' && (
         <section
           aria-label="Weekly schedule"
-          className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
+          className="rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
         >
           <div className="grid grid-cols-7 gap-1.5" role="tablist" aria-label="Days of week">
             {weekDates.map((d) => {
@@ -648,7 +648,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
             return (
               <article
                 key={routine.id}
-                className="larch-snow-cap rounded-[20px] border bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]"
+                className="rounded-[20px] border bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]"
                 style={{
                   borderColor: isUpNext ? 'var(--brand-primary)' : 'var(--border-subtle)',
                 }}

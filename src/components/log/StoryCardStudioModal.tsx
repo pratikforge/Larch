@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, Image as ImageIcon, Lock, Share2, ShieldCheck } from 'lucide-react';
+import { Download, Image as ImageIcon, Lock, Share2 } from 'lucide-react';
 import type {
   LocalProgressPhoto,
   OtaThemeDefinition,
@@ -39,16 +39,39 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const toastHideTimerRef = useRef<number | null>(null);
+  const toastClearTimerRef = useRef<number | null>(null);
 
   const [template, setTemplate] = useState<StoryTemplateId>('editorial');
   const [hideExactWeights, setHideExactWeights] = useState(true);
   const [customPhotoDataUrl, setCustomPhotoDataUrl] = useState<string | undefined>(
     localPhoto?.dataUrl,
   );
-  const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [toastText, setToastText] = useState<string | null>(null);
+  const [toastVisible, setToastVisible] = useState(false);
   const [exporting, setExporting] = useState(false);
 
   const activePhotoUrl = customPhotoDataUrl ?? localPhoto?.dataUrl;
+
+  const showTransientToast = (msg: string) => {
+    if (toastHideTimerRef.current !== null) window.clearTimeout(toastHideTimerRef.current);
+    if (toastClearTimerRef.current !== null) window.clearTimeout(toastClearTimerRef.current);
+    setToastText(msg);
+    setToastVisible(true);
+    toastHideTimerRef.current = window.setTimeout(() => {
+      setToastVisible(false);
+    }, 2400);
+    toastClearTimerRef.current = window.setTimeout(() => {
+      setToastText(null);
+    }, 2800);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastHideTimerRef.current !== null) window.clearTimeout(toastHideTimerRef.current);
+      if (toastClearTimerRef.current !== null) window.clearTimeout(toastClearTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -65,7 +88,7 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
       localPhotoDataUrl: activePhotoUrl,
     }).catch(() => {
       if (!cancelled) {
-        setExportStatus('Preview ready.');
+        showTransientToast('Preview ready.');
       }
     });
 
@@ -90,7 +113,6 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
   const handleDownload = async () => {
     if (exporting) return;
     setExporting(true);
-    setExportStatus(null);
     try {
       const blob = await exportStoryCardBlob({
         template,
@@ -104,23 +126,22 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `larch-checkpoint-${checkpoint.checkpointNumber}-${template}.png`;
+      link.download = `larch-session-${checkpoint.checkpointNumber}-${template}.png`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-      setExportStatus('Saved 1080x1920 PNG to your device.');
+      showTransientToast('Saved 9:16 PNG to your device.');
     } catch {
-      setExportStatus('Could not export PNG right now.');
+      showTransientToast('Could not export PNG right now.');
     } finally {
       setExporting(false);
     }
   };
 
-  const handleShare = async () => {
+  const handleShareInstagram = async () => {
     if (exporting) return;
     setExporting(true);
-    setExportStatus(null);
     try {
       const blob = await exportStoryCardBlob({
         template,
@@ -133,16 +154,27 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
       });
       const outcome = await shareStoryPng(
         blob,
-        `larch-checkpoint-${checkpoint.checkpointNumber}.png`,
-        `Checkpoint #${checkpoint.checkpointNumber} on Larch`,
+        `larch-session-${checkpoint.checkpointNumber}.png`,
+        `Session #${checkpoint.checkpointNumber} on Larch`,
       );
-      setExportStatus(
-        outcome === 'shared'
-          ? 'Shared your 9:16 Story Card.'
-          : 'Downloaded 1080x1920 PNG ready to post.',
-      );
+      if (outcome === 'shared') {
+        showTransientToast('Shared your 9:16 Story Card.');
+      } else {
+        showTransientToast('PNG saved. Opening Instagram Stories...');
+        if (typeof window !== 'undefined') {
+          const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+          if (isMobile) {
+            window.location.href = 'instagram://story-camera';
+            window.setTimeout(() => {
+              window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+            }, 650);
+          } else {
+            window.open('https://www.instagram.com/', '_blank', 'noopener,noreferrer');
+          }
+        }
+      }
     } catch {
-      setExportStatus('Could not share story card right now.');
+      showTransientToast('Could not share story card right now.');
     } finally {
       setExporting(false);
     }
@@ -150,12 +182,12 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
 
   return (
     <ModalShell
-      title="9:16 Story Card Studio"
-      subtitle="Rendered locally on your device · Never uploaded"
+      title="9:16 Story Card"
+      subtitle="Ready to post on Instagram Stories"
       onClose={onClose}
       variant="full"
     >
-      <div className="flex flex-col gap-4 pb-4">
+      <div className="relative flex flex-col gap-4 pb-4">
         {/* Live 9:16 Canvas Preview */}
         <div className="flex justify-center rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
           <canvas
@@ -165,7 +197,7 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
           />
         </div>
 
-        {/* Template Selector Pills */}
+        {/* Template Selector */}
         <div className="grid grid-cols-3 gap-2">
           {TEMPLATES.map((item) => {
             const active = template === item.id;
@@ -175,7 +207,7 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
                 type="button"
                 onClick={() => setTemplate(item.id)}
                 aria-pressed={active}
-                className={`min-h-[44px] rounded-2xl border px-2 text-[12px] font-bold transition-colors ${
+                className={`min-h-[42px] rounded-xl border px-2 text-[12px] font-bold transition-colors ${
                   active
                     ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
                     : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
@@ -187,15 +219,15 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
           })}
         </div>
 
-        {/* Privacy Toggle: Hide Exact Weights (ON by default) */}
+        {/* Privacy Toggle: Hide Exact Weights (Proper Toggle Switch Proportions) */}
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 py-3">
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5 text-[14px] font-bold text-[var(--ink-primary)]">
+            <div className="flex items-center gap-1.5 text-[13.5px] font-bold text-[var(--ink-primary)]">
               <Lock size={14} className="text-[var(--ink-muted)]" />
               <span>Hide exact weights</span>
             </div>
-            <p className="mt-0.5 text-[12px] font-medium text-[var(--ink-muted)]">
-              On by default. Shares your relative milestone without raw kg numbers.
+            <p className="mt-0.5 text-[11.5px] font-medium text-[var(--ink-muted)]">
+              Toggle off if you want to flex your PR numbers.
             </p>
           </div>
           <button
@@ -204,26 +236,24 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
             aria-checked={hideExactWeights}
             aria-label="Hide exact weights"
             onClick={() => setHideExactWeights((prev) => !prev)}
-            className="flex h-11 w-14 shrink-0 items-center rounded-lg p-1 transition-colors"
+            className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full p-0.5 transition-colors duration-200"
             style={{
               backgroundColor: hideExactWeights ? 'var(--brand-primary)' : 'var(--path-track)',
             }}
           >
             <span
-              className="h-7 w-7 rounded-md bg-white shadow-sm transition-transform"
+              className="block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200"
               style={{ transform: hideExactWeights ? 'translateX(20px)' : 'translateX(0px)' }}
             />
           </button>
         </div>
 
-        {/* Optional Local Photo Selector (never uploaded) */}
+        {/* Optional Local Photo Selector */}
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 py-3">
           <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-bold text-[var(--ink-primary)]">
-              Local Background Photo
-            </p>
-            <p className="text-[12px] font-medium text-[var(--ink-muted)]">
-              Stays on your device. Never uploaded to any server.
+            <p className="text-[13px] font-bold text-[var(--ink-primary)]">Background Photo</p>
+            <p className="text-[11.5px] font-medium text-[var(--ink-muted)]">
+              Private on your phone. Never uploaded.
             </p>
           </div>
           <input
@@ -236,25 +266,24 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[12px] font-bold text-[var(--ink-primary)]"
+            className="larch-flow-btn flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
           >
-            <ImageIcon size={15} />
-            <span>{activePhotoUrl ? 'Change Photo' : 'Choose Photo'}</span>
+            <ImageIcon size={14} />
+            <span>{activePhotoUrl ? 'Change' : 'Add Photo'}</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-2 text-[12px] font-semibold text-[var(--ink-muted)]">
-          <ShieldCheck size={15} className="shrink-0 text-[var(--brand-primary)]" />
-          <span>Rendered locally on your device · Private on-device PNG</span>
-        </div>
-
-        {exportStatus && (
-          <p
+        {/* Transient Fade-Out Notification Popup */}
+        {toastText && (
+          <div
+            role="status"
             aria-live="polite"
-            className="rounded-xl bg-[var(--state-success-bg)] px-3 py-2 text-center text-[13px] font-bold text-[var(--state-success-ink)]"
+            className={`pointer-events-none sticky bottom-16 z-20 mx-auto w-full rounded-xl border border-[var(--state-success-ink)]/25 bg-[var(--state-success-bg)] px-3.5 py-2.5 text-center text-[12.5px] font-bold text-[var(--state-success-ink)] shadow-md transition-all duration-300 ${
+              toastVisible ? 'translate-y-0 opacity-100' : 'translate-y-2 opacity-0'
+            }`}
           >
-            {exportStatus}
-          </p>
+            {toastText}
+          </div>
         )}
 
         {/* Export Footer */}
@@ -263,23 +292,23 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
             type="button"
             disabled={exporting}
             onClick={handleDownload}
-            className="larch-flow-btn flex min-h-[50px] items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
+            className="larch-flow-btn flex min-h-[48px] items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[13.5px] font-bold text-[var(--ink-primary)]"
           >
-            <Download size={17} />
+            <Download size={16} />
             <span>Download PNG</span>
           </button>
 
           <button
             type="button"
             disabled={exporting}
-            onClick={handleShare}
-            className="larch-flow-btn flex min-h-[50px] items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
+            onClick={handleShareInstagram}
+            className="larch-flow-btn flex min-h-[48px] items-center justify-center gap-2 rounded-xl text-[13.5px] font-bold"
             style={{
               backgroundColor: 'var(--brand-primary)',
               color: 'var(--brand-primary-ink)',
             }}
           >
-            <Share2 size={17} />
+            <Share2 size={16} />
             <span>Share Story</span>
           </button>
         </div>
