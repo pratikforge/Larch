@@ -26,6 +26,10 @@ export const OdometerNumber: React.FC<OdometerNumberProps> = ({
       setEntered(true);
       return;
     }
+    if (el.getBoundingClientRect().top < window.innerHeight + 120) {
+      setEntered(true);
+      return;
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
@@ -33,7 +37,7 @@ export const OdometerNumber: React.FC<OdometerNumberProps> = ({
           observer.disconnect();
         }
       },
-      { threshold: 0.2 },
+      { threshold: 0.01, rootMargin: '140px 0px' },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -90,8 +94,8 @@ export interface SteppedPhotoCardProps {
   tagLabel?: string;
   title: string;
   subtitle: string;
-  metaLeft: string;
-  metaRight: string;
+  metaLeft?: string;
+  metaRight?: string;
   delayMs?: number;
   onClick?: () => void;
 }
@@ -116,6 +120,10 @@ export const SteppedPhotoCard: React.FC<SteppedPhotoCardProps> = ({
       setRevealed(true);
       return;
     }
+    if (el.getBoundingClientRect().top < window.innerHeight + 120) {
+      setRevealed(true);
+      return;
+    }
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((e) => e.isIntersecting)) {
@@ -123,7 +131,7 @@ export const SteppedPhotoCard: React.FC<SteppedPhotoCardProps> = ({
           observer.disconnect();
         }
       },
-      { threshold: 0.15 },
+      { threshold: 0.01, rootMargin: '140px 0px' },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -160,10 +168,12 @@ export const SteppedPhotoCard: React.FC<SteppedPhotoCardProps> = ({
           {title}
         </h3>
         <p className="mt-0.5 text-[13.5px] font-medium text-[var(--ink-muted)]">{subtitle}</p>
-        <div className="num-tabular mt-2 flex items-center gap-2 text-[12.5px] font-bold text-[var(--ink-primary)]">
-          <span className="text-[var(--brand-primary)]">{metaLeft}</span>
-          <span className="text-[var(--ink-muted)]">{metaRight}</span>
-        </div>
+        {(metaLeft || metaRight) && (
+          <div className="num-tabular mt-1.5 flex items-center gap-2 text-[12.5px] font-bold text-[var(--ink-primary)]">
+            {metaLeft && <span className="text-[var(--brand-primary)]">{metaLeft}</span>}
+            {metaRight && <span className="text-[var(--ink-muted)]">{metaRight}</span>}
+          </div>
+        )}
       </div>
     </article>
   );

@@ -111,7 +111,14 @@ body {
   font-weight: 500;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
   text-rendering: optimizeLegibility;
+}
+
+button,
+a,
+[role="tab"] {
+  touch-action: manipulation;
 }
 
 h1,

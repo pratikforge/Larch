@@ -47,9 +47,10 @@ import { useColorMode } from './lib/colorMode';
 
 export interface AppProps {
   autoSeedDemo?: boolean;
+  forceFreshOnboarding?: boolean;
   embed?: boolean;
   initialTab?: TabId;
-  initialClubSubView?: 'feed' | 'profiles' | 'board';
+  initialClubSubView?: 'feed' | 'discover' | 'profile' | 'profiles' | 'board';
   initialStatsSubView?: 'overview' | 'muscles' | 'lifts' | 'vault';
 }
 
@@ -215,6 +216,7 @@ const OverlayFallback: React.FC = () => (
 
 export function App({
   autoSeedDemo = false,
+  forceFreshOnboarding = false,
   embed = false,
   initialTab = 'you',
   initialClubSubView = 'feed',
@@ -237,6 +239,10 @@ export function App({
   const [clubSource, setClubSource] = useState<'supabase' | 'local_fallback'>('local_fallback');
 
   const [activeTab, setActiveTab] = useState<TabId>(initialTab);
+  const [statsSubTabOverride, setStatsSubTabOverride] = useState<
+    'overview' | 'muscles' | 'lifts' | 'vault'
+  >(initialStatsSubView);
+  const [settingsEditProfile, setSettingsEditProfile] = useState(false);
   const [overlay, setOverlay] = useState<OverlayState>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [onboardingLang, setOnboardingLang] = useState<SupportedLanguageCode>('en-IN');
@@ -289,7 +295,14 @@ export function App({
       setManifest(loadedManifest);
 
       if (!userActedRef.current) {
-        if (!appState.profile && autoSeedDemo) {
+        if (forceFreshOnboarding && (!appState.profile || appState.profile.isDemoMode)) {
+          setProfile(null);
+          setCheckpoints([]);
+          setPhotos(appState.photos);
+          setRoutines([...STARTER_PLAN_BUNDLES[0].routines]);
+          setCustomExercises(appState.customExercises);
+          applyThemeTokens(loadedManifest.defaultThemeId, loadedManifest);
+        } else if (!appState.profile && autoSeedDemo) {
           const seeded = await seedDemoWorkspace();
           if (!active) return;
           setProfile(seeded.profile);
@@ -327,7 +340,7 @@ export function App({
         cheerAudioRef.current = null;
       }
     };
-  }, [autoSeedDemo, refreshClubData]);
+  }, [autoSeedDemo, forceFreshOnboarding, refreshClubData]);
 
   const activeThemeId: SeasonThemeId = profile?.activeThemeId ?? manifest.defaultThemeId;
   const atmosphereEnabled = profile?.seasonalAtmosphere !== false;
@@ -492,7 +505,7 @@ export function App({
       await clubRepo.publishPost(post);
       await refreshClubData();
       setActiveTab('club');
-      showToast('Posted to Club.');
+      showToast('Posted to Connect.');
     },
     [clubRepo, refreshClubData, showToast],
   );
@@ -690,6 +703,27 @@ export function App({
 
   const activeLanguage = normalizeLanguageCode(profile?.voiceLanguage ?? onboardingLang);
 
+  // Android hardware back-button handler: close overlay -> return to You tab -> minimize cleanly
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleNativeBack = () => {
+      const win = window as unknown as { __larchBackHandled?: boolean };
+      if (overlay !== null) {
+        setOverlay(null);
+        win.__larchBackHandled = true;
+        return;
+      }
+      if (activeTab !== 'you') {
+        setActiveTab('you');
+        win.__larchBackHandled = true;
+        return;
+      }
+      win.__larchBackHandled = false;
+    };
+    window.addEventListener('larch:android-back', handleNativeBack);
+    return () => window.removeEventListener('larch:android-back', handleNativeBack);
+  }, [overlay, activeTab]);
+
   const overlayPhoto = useMemo(() => {
     if (!overlayCheckpoint) return undefined;
     return photos.find(
@@ -783,10 +817,11 @@ export function App({
 
                   {activeTab === 'stats' && (
                     <StatsTab
+                      key={statsSubTabOverride}
                       profile={profile}
                       checkpoints={checkpoints}
                       photos={photos}
-                      initialSubTab={initialStatsSubView}
+                      initialSubTab={statsSubTabOverride}
                       onAddPhoto={handleAddVaultPhoto}
                       onDeletePhoto={handleDeleteVaultPhoto}
                       onSeedDemoPhotos={handleSeedDemoPhotos}
@@ -815,6 +850,19 @@ export function App({
                         await handleUpdateRoutines(adoptedRoutines);
                         showToast(`Adopted ${authorName}'s split into your Plan.`);
                       }}
+                      onOpenSettings={(editProfile) => {
+                        setSettingsEditProfile(Boolean(editProfile));
+                        setOverlay({ type: 'settings_theme' });
+                      }}
+                      onOpenStage2={() => setOverlay({ type: 'stage2_onboarding' })}
+                      onJumpToTab={(tab, statsView) => {
+                        if (statsView) setStatsSubTabOverride(statsView);
+                        setOverlay(null);
+                        setActiveTab(tab);
+                      }}
+                      onOpenCheckpointLogs={(checkpointId) =>
+                        setOverlay({ type: 'deep_logs', checkpointId })
+                      }
                     />
                   )}
                 </Suspense>
@@ -931,7 +979,11 @@ export function App({
                 <SettingsDrawer
                   profile={profile}
                   manifest={manifest}
-                  onClose={() => setOverlay(null)}
+                  initialEditProfile={settingsEditProfile}
+                  onClose={() => {
+                    setSettingsEditProfile(false);
+                    setOverlay(null);
+                  }}
                   onSelectTheme={handleSelectTheme}
                   onSelectLanguage={handleSelectLanguage}
                   onOpenVoicePartner={() => setOverlay({ type: 'voice_partner' })}

@@ -1,10 +1,37 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Check, Fingerprint, Sparkles } from 'lucide-react';
+import { ArrowLeft, Check, Fingerprint } from 'lucide-react';
 import type { SupportedLanguageCode } from '../../contracts/types';
-import { LANGUAGE_OPTIONS, getCopy, normalizeLanguageCode } from '../../lib/i18n';
+import { getCopy, normalizeLanguageCode } from '../../lib/i18n';
 import { triggerHaptic } from '../../lib/nativeBridge';
 import { LarchLogo } from '../common/LarchLogo';
 import { FlowButton, ScrambleText } from '../fcore';
+
+const ONBOARDING_CARDS = [
+  {
+    src: '/images/editorial/track-stillness.jpg',
+    alt: 'Calm focus between sets on track',
+    rotate: '-11deg',
+    translateX: '-44px',
+    translateY: '14px',
+    zIndex: 1,
+  },
+  {
+    src: '/images/editorial/sprint-momentum.jpg',
+    alt: 'Athlete in steady motion across dark lanes',
+    rotate: '0deg',
+    translateX: '0px',
+    translateY: '0px',
+    zIndex: 3,
+  },
+  {
+    src: '/images/editorial/barbell-chiaroscuro.jpg',
+    alt: 'Quiet strength over a steel barbell',
+    rotate: '11deg',
+    translateX: '44px',
+    translateY: '16px',
+    zIndex: 2,
+  },
+] as const;
 
 export interface Stage1OnboardingProps {
   onComplete: (name: string, rhythm: 2 | 3 | 4 | 5) => void;
@@ -48,18 +75,10 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
   onComplete,
   onLoadDemo,
   languageCode,
-  onSelectLanguage,
 }) => {
-  const [localLanguage, setLocalLanguage] = useState<SupportedLanguageCode>(() =>
-    normalizeLanguageCode(languageCode),
-  );
-  const activeLanguage = languageCode ? normalizeLanguageCode(languageCode) : localLanguage;
+  const activeLanguage = normalizeLanguageCode(languageCode);
   const copy = getCopy(activeLanguage);
-
-  const handleLanguagePick = (code: SupportedLanguageCode) => {
-    setLocalLanguage(code);
-    onSelectLanguage?.(code);
-  };
+  const [activeCardIdx, setActiveCardIdx] = useState(1);
 
   const [step, setStep] = useState<Step>(1);
   const [name, setName] = useState('');
@@ -237,132 +256,82 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
   const ringCircumference = 2 * Math.PI * ringRadius;
   const ringOffset = ringCircumference * (1 - holdProgress);
 
-  // SCREEN 1.1: Seasonal Light Welcome
+  // SCREEN 1.1: Fanned Playing-Card Editorial Welcome + Crisp Copy Below
   if (step === 1) {
     return (
-      <section className="relative flex flex-1 flex-col justify-between overflow-hidden bg-[var(--bg-canvas)] px-6 pt-8 pb-7">
-        {/* Subtle seasonal botanical line art */}
-        <svg
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-6 -right-8 h-64 w-64"
-          style={{ opacity: 0.16, color: 'var(--brand-primary)' }}
-          viewBox="0 0 220 220"
-          fill="none"
-        >
-          <path
-            d="M190 12C152 46 130 92 122 154"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-          />
-          <path
-            d="M150 62C126 58 106 68 92 84"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-          <path
-            d="M138 96C162 90 184 96 202 110"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-          <path
-            d="M130 124C104 122 84 132 68 148"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-          <circle cx="92" cy="84" r="3" fill="currentColor" />
-          <circle cx="202" cy="110" r="3" fill="currentColor" />
-          <circle cx="68" cy="148" r="3" fill="currentColor" />
-          <circle cx="174" cy="40" r="2.2" fill="currentColor" />
-          <circle cx="152" cy="156" r="2.2" fill="currentColor" />
-        </svg>
-
-        {/* Top Brand Anchor */}
-        <div className="relative z-10 flex items-center justify-between">
-          <LarchLogo size={32} showWordmark />
-          <span className="text-[11px] font-bold tracking-wider text-[var(--ink-muted)] uppercase">
-            Winter Edition
+      <section className="flex flex-1 flex-col justify-between overflow-hidden bg-[var(--bg-canvas)] px-6 pt-7 pb-7 text-[var(--ink-primary)]">
+        {/* Top Brand Anchor (clean, no duplicate language picker) */}
+        <div className="flex items-center justify-between">
+          <LarchLogo size={28} showWordmark />
+          <span className="font-mono text-[10.5px] font-bold tracking-[0.18em] text-[var(--brand-primary)] uppercase">
+            Start · Log · Share
           </span>
         </div>
 
-        {/* Language Strip (10 Indian languages + English) */}
-        <div className="relative z-10 mt-4">
-          <p className="mb-1.5 text-[11px] font-bold tracking-[0.02em] text-[var(--ink-muted)]">
-            {copy.languageLabel} · 10 Indian languages + English
-          </p>
+        {/* Fanned Playing-Card Photo Stack */}
+        <div className="my-auto flex flex-col items-center py-4">
           <div
-            role="group"
-            aria-label="Choose language"
-            className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1"
+            aria-label="Training moments"
+            className="relative flex h-[238px] w-full items-center justify-center"
           >
-            {LANGUAGE_OPTIONS.map((option) => {
-              const selected = activeLanguage === option.code;
+            {ONBOARDING_CARDS.map((card, idx) => {
+              const isFront = activeCardIdx === idx;
               return (
                 <button
-                  key={option.code}
+                  key={card.src}
                   type="button"
-                  aria-pressed={selected}
-                  onClick={() => handleLanguagePick(option.code)}
-                  className="larch-flow-btn flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border px-3.5 text-[13px] font-bold transition-colors"
+                  onClick={() => setActiveCardIdx(idx)}
+                  aria-label={card.alt}
+                  className="absolute h-[206px] w-[144px] overflow-hidden rounded-[20px] border-2 bg-[#141210] shadow-[0_18px_40px_rgba(0,0,0,0.28)] transition-all duration-300 ease-out cursor-pointer"
                   style={{
-                    backgroundColor: selected
-                      ? 'var(--brand-primary)'
-                      : 'var(--bg-surface-alt)',
-                    color: selected
-                      ? 'var(--brand-primary-ink)'
-                      : 'var(--ink-primary)',
-                    borderColor: selected ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                    borderColor: isFront ? 'var(--brand-primary)' : 'rgba(255,255,255,0.16)',
+                    zIndex: isFront ? 10 : card.zIndex,
+                    transform: isFront
+                      ? `translate(${card.translateX}, -6px) rotate(${card.rotate}) scale(1.04)`
+                      : `translate(${card.translateX}, ${card.translateY}) rotate(${card.rotate}) scale(0.96)`,
                   }}
                 >
-                  <span>{option.nativeLabel}</span>
+                  <img
+                    src={card.src}
+                    alt={card.alt}
+                    className="h-full w-full object-cover object-center"
+                  />
                 </button>
               );
             })}
           </div>
-        </div>
 
-        {/* Center Hero Message */}
-        <div className="relative z-10 my-auto flex flex-col items-start py-6">
-          <div
-            className="mb-5 flex h-16 w-16 items-center justify-center rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]"
-            style={{ boxShadow: 'var(--shadow-card)' }}
-          >
-            <LarchLogo size={38} showWordmark={false} />
+          {/* Crisp Copy Below Cards */}
+          <div className="mt-5 flex flex-col items-center text-center">
+            <ScrambleText
+              as="h1"
+              text={copy.welcomeHeadline}
+              className="font-condensed text-[42px] leading-[0.95] tracking-[-0.01em] text-[var(--ink-primary)]"
+            />
+            <p className="mt-2.5 max-w-[270px] text-[14.5px] leading-[1.5] font-medium text-[var(--ink-muted)]">
+              Start messy. Start now. {copy.welcomeSub}
+            </p>
           </div>
-
-          <ScrambleText
-            as="h1"
-            text={copy.welcomeHeadline}
-            className="font-display text-[32px] leading-[1.12] font-extrabold tracking-[-0.03em] text-[var(--ink-primary)]"
-          />
-          <p className="mt-3 max-w-[280px] text-[16px] leading-[1.45] font-medium text-[var(--ink-muted)]">
-            {copy.welcomeSub}
-          </p>
         </div>
 
         {/* Bottom CTAs */}
-        <div className="relative z-10 flex flex-col gap-3">
+        <div className="flex flex-col gap-2.5">
           <FlowButton
             variant="primary"
             fullWidth
             onClick={() => setStep(2)}
-            className="min-h-[56px] text-[16px]"
+            className="min-h-[54px] text-[15.5px]"
           >
             {copy.beginCta}
           </FlowButton>
 
-          <FlowButton
-            variant="outline"
-            size="sm"
-            fullWidth
+          <button
+            type="button"
             onClick={onLoadDemo}
-            className="min-h-[46px]"
+            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-5 text-[14px] font-bold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]"
           >
             {copy.previewDemoCta}
-          </FlowButton>
+          </button>
         </div>
       </section>
     );
@@ -530,19 +499,25 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
           </div>
         </div>
 
-        {/* Pledge Card */}
-        <div
-          className="relative z-10 mt-6 rounded-[20px] border p-5 transition-colors duration-200"
-          style={{
-            backgroundColor: isWaveDark ? 'rgba(255,255,255,0.08)' : 'var(--bg-surface)',
-            borderColor: isWaveDark ? 'rgba(255,255,255,0.16)' : 'var(--border-subtle)',
-          }}
-        >
+        {/* Crisp, Bold, Fill-Free Pledge Statement */}
+        <div className="relative z-10 mt-8 px-1">
+          <p
+            className="font-mono text-[11px] font-bold tracking-[0.18em] uppercase"
+            style={{ color: isWaveDark ? '#F59E0B' : 'var(--brand-primary)' }}
+          >
+            Your Promise
+          </p>
           <h1
-            className="font-display text-[19px] leading-[1.35] font-bold tracking-[-0.02em]"
+            className="font-condensed mt-2 text-[34px] leading-[1.02] tracking-[-0.01em] transition-colors duration-200"
             style={{ color: isWaveDark ? '#FFFFFF' : 'var(--ink-primary)' }}
           >
-            We show up {selectedRhythm} days a week. No noise, no timers, just honest work.
+            We show up {selectedRhythm} days a week.
+            <span
+              className="mt-1.5 block font-display text-[17px] leading-[1.35] font-bold tracking-[-0.01em]"
+              style={{ color: isWaveDark ? 'rgba(255,255,255,0.78)' : 'var(--ink-muted)' }}
+            >
+              No noise, no timers, just honest work.
+            </span>
           </h1>
         </div>
 
@@ -661,9 +636,9 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
       <div className="relative z-10 my-auto flex flex-col items-center text-center">
         <span
           className="mb-5 inline-flex h-14 w-14 items-center justify-center rounded-full"
-          style={{ backgroundColor: 'rgba(255,255,255,0.12)' }}
+          style={{ backgroundColor: 'rgba(255,255,255,0.14)' }}
         >
-          <Sparkles size={28} strokeWidth={2} color="#FFFFFF" />
+          <Check size={28} strokeWidth={2.4} color="#FFFFFF" />
         </span>
 
         <h1 className="font-display text-[34px] leading-[1.12] font-extrabold tracking-[-0.03em] text-white">

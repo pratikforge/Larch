@@ -8,8 +8,9 @@ export const SmoothCursor: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
     const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    const wideDesktop = window.matchMedia('(min-width: 1024px)').matches;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!finePointer || reducedMotion) return;
+    if (!finePointer || !wideDesktop || reducedMotion) return;
 
     const cursor = document.createElement('div');
     cursor.className = 'fc-smooth-cursor';

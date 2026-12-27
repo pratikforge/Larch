@@ -5,7 +5,6 @@ import {
   Globe,
   Loader2,
   Share2,
-  Sparkles,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -203,7 +202,7 @@ export const FinishCelebrationSheet: React.FC<FinishCelebrationSheetProps> = ({
               color: 'var(--brand-primary-ink)',
             }}
           >
-            <Sparkles size={18} />
+            <Share2 size={17} />
             <span>Create 9:16 Story</span>
           </button>
 
@@ -213,7 +212,7 @@ export const FinishCelebrationSheet: React.FC<FinishCelebrationSheetProps> = ({
             className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[14px] font-bold text-[var(--ink-primary)]"
           >
             <Share2 size={17} />
-            <span>Share to Club</span>
+            <span>Share to Connect</span>
           </button>
 
           {onOpenContentStudio && (

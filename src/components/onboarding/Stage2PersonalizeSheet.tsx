@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Calendar, Check, Flag, Mic } from 'lucide-react';
+import { Calendar, Check, Flag, Mic, User } from 'lucide-react';
 import type { EventPrepJourney, SupportedLanguageCode, UserProfile } from '../../contracts/types';
 import { LANGUAGE_OPTIONS, normalizeLanguageCode } from '../../lib/i18n';
 import { ModalShell } from '../common/ModalShell';
@@ -41,6 +41,11 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
   onClose,
   onSave,
 }) => {
+  const [draftHandle, setDraftHandle] = useState<string>(
+    profile.handle ?? `@${profile.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'lifter'}`,
+  );
+  const [draftCity, setDraftCity] = useState<string>(profile.city ?? '');
+  const [draftBio, setDraftBio] = useState<string>(profile.bio ?? '');
   const [selectedSplit, setSelectedSplit] = useState<string>(
     profile.preferredSplit ?? 'Upper / Lower',
   );
@@ -77,7 +82,17 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
             }
           : undefined;
 
+      const rawHandle = draftHandle.trim().replace(/\s+/g, '').slice(0, 24);
+      const cleanHandle = rawHandle
+        ? rawHandle.startsWith('@')
+          ? rawHandle
+          : `@${rawHandle}`
+        : undefined;
+
       onSave({
+        handle: cleanHandle,
+        city: draftCity.trim().slice(0, 40) || undefined,
+        bio: draftBio.trim().slice(0, 140) || undefined,
         preferredSplit: selectedSplit,
         voiceLanguage: selectedLang,
         activeEventPrep,
@@ -125,6 +140,9 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
     profile.activeEventPrep,
     selectedSplit,
     selectedLang,
+    draftHandle,
+    draftCity,
+    draftBio,
     onSave,
     onClose,
   ]);
@@ -203,12 +221,57 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
 
   return (
     <ModalShell
-      title="Let's know YOU better"
-      subtitle="Shape your split, voice partner, and event prep"
+      title="Complete Your Profile"
+      subtitle="Let's know YOU better · identity, split, voice, and event prep"
       onClose={onClose}
       variant="sheet"
     >
-      <div className="flex flex-col gap-6 pb-2">
+      <div className="flex flex-col gap-5 pb-2">
+        {/* Profile Identity Fields */}
+        <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4">
+          <div className="flex items-center gap-2">
+            <User size={15} className="text-[var(--brand-primary)]" />
+            <p className="text-[14px] font-bold text-[var(--ink-primary)]">
+              Your Connect Identity
+            </p>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <label className="flex flex-col gap-1">
+              <span className="text-[11.5px] font-bold text-[var(--ink-muted)]">Username</span>
+              <input
+                type="text"
+                value={draftHandle}
+                onChange={(e) => setDraftHandle(e.target.value.slice(0, 24))}
+                maxLength={24}
+                placeholder="@yourname"
+                className="h-11 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-[13.5px] font-semibold text-[var(--ink-primary)]"
+              />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="text-[11.5px] font-bold text-[var(--ink-muted)]">City / Gym</span>
+              <input
+                type="text"
+                value={draftCity}
+                onChange={(e) => setDraftCity(e.target.value.slice(0, 40))}
+                maxLength={40}
+                placeholder="e.g. Mumbai"
+                className="h-11 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-[13.5px] font-semibold text-[var(--ink-primary)]"
+              />
+            </label>
+          </div>
+          <label className="mt-2.5 flex flex-col gap-1">
+            <span className="text-[11.5px] font-bold text-[var(--ink-muted)]">Short Bio</span>
+            <input
+              type="text"
+              value={draftBio}
+              onChange={(e) => setDraftBio(e.target.value.slice(0, 140))}
+              maxLength={140}
+              placeholder="What are you training toward?"
+              className="h-11 rounded-[12px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-[13.5px] font-semibold text-[var(--ink-primary)]"
+            />
+          </label>
+        </div>
+
         {/* Preferred Split */}
         <div>
           <p className="text-[14px] font-bold text-[var(--ink-primary)]">
@@ -223,7 +286,7 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setSelectedSplit(split)}
-                  className="larch-flow-btn min-h-[44px] rounded-lg border px-4 text-[13px] font-bold"
+                  className="larch-flow-btn min-h-[42px] rounded-lg border px-3.5 text-[13px] font-bold"
                   style={{
                     backgroundColor: active
                       ? 'var(--brand-primary)'
@@ -241,39 +304,32 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
           </div>
         </div>
 
-        {/* Voice Partner Language */}
-        <div>
+        {/* Voice Partner Language (Clean Select Dropdown List) */}
+        <div className="flex items-center justify-between gap-3 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 py-3">
           <div className="flex items-center gap-2">
-            <Mic size={16} className="text-[var(--brand-primary)]" />
-            <p className="text-[14px] font-bold text-[var(--ink-primary)]">
+            <Mic size={16} className="shrink-0 text-[var(--brand-primary)]" />
+            <label
+              htmlFor="stage2-voice-lang"
+              className="text-[14px] font-bold text-[var(--ink-primary)]"
+            >
               Voice Partner Language
-            </p>
+            </label>
           </div>
-          <div className="mt-2.5 flex flex-wrap gap-2">
-            {LANGUAGE_OPTIONS.map((lang) => {
-              const active = selectedLang === lang.code;
-              return (
-                <button
-                  key={lang.code}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedLang(lang.code)}
-                  className="larch-flow-btn min-h-[44px] rounded-lg border px-3.5 text-[13px] font-bold"
-                  style={{
-                    backgroundColor: active
-                      ? 'var(--brand-primary-soft)'
-                      : 'var(--bg-surface-alt)',
-                    color: active ? 'var(--brand-primary)' : 'var(--ink-primary)',
-                    borderColor: active ? 'var(--brand-primary)' : 'var(--border-subtle)',
-                  }}
-                >
-                  {lang.code === 'en-IN'
-                    ? lang.englishLabel
-                    : `${lang.nativeLabel} (${lang.englishLabel})`}
-                </button>
-              );
-            })}
-          </div>
+          <select
+            id="stage2-voice-lang"
+            aria-label="Voice Partner Language"
+            value={selectedLang}
+            onChange={(e) => setSelectedLang(e.target.value as SupportedLanguageCode)}
+            className="min-h-[42px] max-w-[180px] cursor-pointer rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-[13px] font-bold text-[var(--ink-primary)] focus:border-[var(--brand-primary)] focus:outline-none"
+          >
+            {LANGUAGE_OPTIONS.map((lang) => (
+              <option key={lang.code} value={lang.code}>
+                {lang.code === 'en-IN'
+                  ? lang.englishLabel
+                  : `${lang.nativeLabel} · ${lang.englishLabel}`}
+              </option>
+            ))}
+          </select>
         </div>
 
         {/* Optional Event Prep Journey */}
@@ -387,7 +443,7 @@ export const Stage2PersonalizeSheet: React.FC<Stage2PersonalizeSheetProps> = ({
           onClick={() => setIsPersonalizing(true)}
           className="larch-flow-btn flex min-h-[52px] w-full items-center justify-center rounded-xl bg-[var(--brand-primary)] px-6 text-[16px] font-bold text-[var(--brand-primary-ink)]"
         >
-          Personalize My Path
+          Save Profile &amp; Path
         </button>
       </div>
     </ModalShell>

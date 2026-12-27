@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
+import { FlowButton } from '../fcore';
 import { OdometerNumber } from './KineticPrimitives';
 import { LiveDemoPhone } from './MobileDemoShowcase';
 
@@ -10,14 +11,23 @@ export interface LivePhoneDarkStageProps {
   onNavigate: (path: string) => void;
 }
 
-const PHONE_SPLITS = [
-  { label: 'Board', detail: 'Mutual Friends only' },
-  { label: 'Partner Tag', detail: 'Stamp @Friend on sessions' },
-  { label: 'Sharing', detail: '9:16 on-device PNG' },
-  { label: 'Privacy', detail: 'Zero global stranger ranks' },
+const PHONE_HIGHLIGHTS = [
+  { id: '01', text: 'Mutual friends leaderboard only' },
+  { id: '02', text: 'Tag the friend who lifted beside you' },
+  { id: '03', text: 'Post on your favourite platforms' },
+  { id: '04', text: 'Zero stranger rankings or noise' },
 ] as const;
 
 export const LivePhoneDarkStage: React.FC<LivePhoneDarkStageProps> = ({ onNavigate }) => {
+  const [activeHighlight, setActiveHighlight] = useState(0);
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setActiveHighlight((prev) => (prev + 1) % PHONE_HIGHLIGHTS.length);
+    }, 2600);
+    return () => window.clearInterval(id);
+  }, []);
+
   return (
     <section id="demo" className="scroll-mt-14 bg-[#000000] py-20 text-[#FAFAFA] sm:py-28">
       <div className="mx-auto w-[92%] max-w-[1260px]">
@@ -29,27 +39,20 @@ export const LivePhoneDarkStage: React.FC<LivePhoneDarkStageProps> = ({ onNaviga
               <br />
               SHOW UP
             </h2>
-            <p className="mt-5 max-w-xs text-[15px] leading-[1.65] text-white/70">
-              Your leaderboard belongs strictly to mutual friends who lift with you. Track monthly
-              checkpoints, tag training partners, and cheer real consistency with zero stranger
-              noise.
+            <p className="mt-4 max-w-xs text-[15.5px] leading-[1.6] text-white/75">
+              A private board strictly for friends who train with you. Cheer real consistency with
+              zero stranger noise.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <button
-                type="button"
+              <FlowButton
+                variant="primary"
                 onClick={() => onNavigate('/demo?tab=club&clubView=board')}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#F59E0B] px-5 text-[13.5px] font-bold text-[#000000] transition-colors hover:bg-[#FBBF24] cursor-pointer"
               >
-                <span>Open Friends Board</span>
-                <ArrowRight size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('/app')}
-                className="inline-flex min-h-[44px] items-center rounded-full border border-white/22 px-5 text-[13.5px] font-bold text-[#FAFAFA] transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B] cursor-pointer"
-              >
+                Open Friends Board
+              </FlowButton>
+              <FlowButton variant="on-dark" onClick={() => onNavigate('/app')}>
                 Start Fresh
-              </button>
+              </FlowButton>
             </div>
           </div>
 
@@ -62,84 +65,62 @@ export const LivePhoneDarkStage: React.FC<LivePhoneDarkStageProps> = ({ onNaviga
             />
           </div>
 
-          {/* Right: Giant Tabular Readout + 4 Hairline Split Rows */}
+          {/* Right: Kinetic Tabular Readout + Animated Cadence Highlights */}
           <div className="lg:col-span-4">
-            <div className="flex items-baseline gap-2">
-              <OdometerNumber
-                value="14"
-                className="font-condensed text-[96px] leading-none text-[#FAFAFA] sm:text-[124px]"
-              />
-              <span className="font-condensed text-[38px] text-[#F59E0B]">CP</span>
-            </div>
-
-            <dl className="mt-6">
-              {PHONE_SPLITS.map((row) => (
+            <div className="border-b border-white/14 pb-6">
+              <p className="font-mono text-[11px] font-bold tracking-[0.18em] text-[#F59E0B] uppercase">
+                Live Consistency Cadence
+              </p>
+              <div className="mt-2 flex items-baseline gap-3">
+                <OdometerNumber
+                  value="14"
+                  className="font-condensed text-[104px] leading-none text-[#FAFAFA] sm:text-[132px]"
+                />
+                <span className="font-condensed text-[36px] tracking-[0.02em] text-[#F59E0B]">
+                  SESSIONS
+                </span>
+              </div>
+              <div className="mt-4 h-[2px] w-full overflow-hidden bg-white/12">
                 <div
-                  key={row.label}
-                  className="flex items-center justify-between gap-4 py-3.5 text-[13.5px]"
-                  style={{ borderBottom: '1px solid rgba(255,255,255,0.14)' }}
-                >
-                  <dt className="font-mono text-white/55">{row.label}</dt>
-                  <dd className="text-right font-bold text-[#FAFAFA]">{row.detail}</dd>
-                </div>
-              ))}
-            </dl>
+                  className="h-full bg-[#F59E0B] transition-all duration-700 ease-out"
+                  style={{
+                    width: `${Math.round(((activeHighlight + 1) / PHONE_HIGHLIGHTS.length) * 100)}%`,
+                  }}
+                />
+              </div>
+            </div>
+
+            <ul className="mt-6 space-y-2.5">
+              {PHONE_HIGHLIGHTS.map((item, idx) => {
+                const isActive = idx === activeHighlight;
+                return (
+                  <li
+                    key={item.id}
+                    onMouseEnter={() => setActiveHighlight(idx)}
+                    className="group flex items-center gap-3.5 rounded-lg px-3 py-2.5 transition-all duration-400"
+                    style={{
+                      backgroundColor: isActive ? 'rgba(245, 158, 11, 0.11)' : 'transparent',
+                      transform: isActive ? 'translateX(6px)' : 'translateX(0px)',
+                    }}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="font-mono text-[16px] leading-none font-extrabold transition-colors duration-300"
+                      style={{ color: isActive ? '#F59E0B' : 'rgba(245, 158, 11, 0.45)' }}
+                    >
+                      -
+                    </span>
+                    <span
+                      className="text-[15.5px] font-bold transition-colors duration-300"
+                      style={{ color: isActive ? '#FFFFFF' : 'rgba(255, 255, 255, 0.58)' }}
+                    >
+                      {item.text}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
           </div>
-        </div>
-
-        {/* 5 Architectural Track Lines Leading Into Rolling Stack Telemetry (exact HEAT transition) */}
-        <div aria-hidden="true" className="mt-20 space-y-2.5 opacity-35">
-          {[100, 92, 84, 72, 60].map((w) => (
-            <div key={w} className="h-px bg-white/45" style={{ width: `${w}%` }} />
-          ))}
-        </div>
-
-        {/* Giant Rolling Architecture Counters (100% factual, zero fake reviews) */}
-        <div className="mt-16 text-center">
-          <div className="inline-flex items-baseline justify-center gap-3">
-            <span className="inline-block h-2.5 w-10 bg-[#F59E0B] align-middle sm:h-3 sm:w-14" />
-            <OdometerNumber
-              value="11"
-              className="font-condensed text-[92px] leading-none text-[#FAFAFA] sm:text-[148px]"
-            />
-          </div>
-          <p className="font-condensed mt-2 text-[28px] tracking-[0.03em] text-[#FAFAFA] sm:text-[42px]">
-            SARVAM AI PRODUCTS WORKING QUIETLY
-          </p>
-          <p className="mx-auto mt-3 max-w-lg text-[14.5px] leading-[1.6] text-white/65">
-            Voice transcription, Hinglish set parsing, 1-tap Club translation, split sheet OCR,
-            spoken milestone cheers, and adaptive Cowork planning with zero client-exposed API keys.
-          </p>
-
-          <dl
-            className="mx-auto mt-14 grid max-w-4xl grid-cols-2 gap-8 pt-10 sm:grid-cols-4"
-            style={{ borderTop: '1px solid rgba(255,255,255,0.12)' }}
-          >
-            <div>
-              <dd className="font-condensed text-[44px] leading-none text-[#FAFAFA] sm:text-[54px]">
-                <OdometerNumber value="10" />
-              </dd>
-              <dt className="mt-2 text-[12px] font-semibold text-white/55">Indian Languages</dt>
-            </div>
-            <div>
-              <dd className="font-condensed text-[44px] leading-none text-[#FAFAFA] sm:text-[54px]">
-                <OdometerNumber value="1326" />
-              </dd>
-              <dt className="mt-2 text-[12px] font-semibold text-white/55">Offline Exercises</dt>
-            </div>
-            <div>
-              <dd className="font-condensed text-[44px] leading-none text-[#F59E0B] sm:text-[54px]">
-                <OdometerNumber value="9:16" />
-              </dd>
-              <dt className="mt-2 text-[12px] font-semibold text-white/55">Local Story Cards</dt>
-            </div>
-            <div>
-              <dd className="font-condensed text-[44px] leading-none text-[#FAFAFA] sm:text-[54px]">
-                <OdometerNumber value="100%" />
-              </dd>
-              <dt className="mt-2 text-[12px] font-semibold text-white/55">Local-First Dexie</dt>
-            </div>
-          </dl>
         </div>
       </div>
     </section>
@@ -212,9 +193,8 @@ export const ClubProfilesAndWeekSection: React.FC<ClubProfilesAndWeekSectionProp
             <br />
             LIFTERS
           </h2>
-          <p className="max-w-sm text-[15px] leading-[1.6] text-[var(--ink-muted)]">
-            Every profile in Club shows real consistency and the workout split they chose to share.
-            Tap + to inspect exercises.
+          <p className="max-w-sm text-[16px] leading-[1.55] font-medium text-[var(--ink-muted)]">
+            Follow your favourites and their journey.
           </p>
         </div>
 
@@ -269,14 +249,11 @@ export const ClubProfilesAndWeekSection: React.FC<ClubProfilesAndWeekSectionProp
                           <li key={ex}>{ex}</li>
                         ))}
                       </ul>
-                      <button
-                        type="button"
-                        onClick={onOpenDemo}
-                        className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-md bg-[#F59E0B] py-2 text-[12px] font-bold text-[#000000] cursor-pointer"
-                      >
-                        <span>Adopt Split in Club</span>
-                        <ArrowRight size={13} />
-                      </button>
+                      <div className="mt-3">
+                        <FlowButton variant="primary" size="sm" fullWidth onClick={onOpenDemo}>
+                          Adopt Split in Connect
+                        </FlowButton>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -300,43 +277,43 @@ const BIB_INFO_TABS = {
   privacy: [
     {
       title: 'Private by default',
-      body: 'Exact kg stay inside your personal vault unless you explicitly opt to show a PR.',
+      body: 'Your weights stay private unless you choose to highlight a personal best.',
     },
     {
-      title: 'On-device photos',
-      body: 'Every progress photo stays in your browser IndexedDB. Never uploaded to any server.',
+      title: 'Photos stay on your phone',
+      body: 'Every progress photo stays strictly on your device and is never uploaded.',
     },
     {
-      title: 'Zero fake clout',
-      body: 'No global stranger rankings. Accountability lives among mutual friends who actually train with you.',
+      title: 'Zero stranger noise',
+      body: 'No global leaderboards. Just real accountability with friends who train.',
     },
   ],
   sharing: [
     {
-      title: '9:16 Story Cards',
-      body: 'HTML5 Canvas renders a sharp 1080x1920 PNG right on your phone for Instagram and X.',
+      title: 'Ready-to-post story cards',
+      body: 'Export crisp workout cards straight from your phone to Instagram, WhatsApp, or X.',
     },
     {
       title: 'Tag @Partner',
-      body: 'Stamp the friend who lifted beside you right onto your checkpoint and Club reflection.',
+      body: 'Stamp the friend who lifted beside you right onto your session and card.',
     },
     {
-      title: 'HYROX & Events',
-      body: 'Track countdowns and flaunt event-prep milestones across your checkpoints and cards.',
+      title: 'Event focus countdowns',
+      body: 'Count down to race day or a personal goal with custom prep routines.',
     },
   ],
   club: [
     {
-      title: 'Follow real lifters',
-      body: 'Browse real training profiles and honest consistency without noisy algorithmic feeds.',
+      title: 'Follow your favourites',
+      body: 'Follow friends and training partners without noisy algorithmic feeds.',
     },
     {
-      title: 'Inspect shared splits',
-      body: 'See day-by-day exercises a friend runs and tap Add Split to My Plan in one step.',
+      title: 'Copy shared splits',
+      body: 'Open any shared routine and add it to your own plan in one tap.',
     },
     {
       title: '10 Indian languages',
-      body: 'Translate reflections and hear warm milestone cheers across 10 Indian languages.',
+      body: 'Read updates and hear milestone cheers in your own language.',
     },
   ],
 } as const;
@@ -377,12 +354,12 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
         <div className="relative z-10 mx-auto w-[92%] max-w-[1260px]">
           <div className="ml-auto max-w-xl text-[#FAFAFA]">
             <p className="text-[12px] font-bold tracking-[0.12em] text-[#F59E0B] uppercase">
-              Feb 5, 2027 · Event Prep Journey
+              Custom Countdown · Focus Mode
             </p>
             <h2 className="font-condensed mt-2 text-[56px] leading-[0.92] sm:text-[74px]">
-              HYROX MUMBAI
+              EVENT-BASED
               <br />
-              PREP TRACK
+              FOCUS PREP
             </h2>
 
             {/* Live Countdown Strip */}
@@ -402,9 +379,8 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
               ))}
             </div>
 
-            <p className="mt-6 text-[15px] leading-[1.6] text-white/75">
-              Turn solo prep weeks into flauntable checkpoints. Track race stations, log sled sets
-              by voice, and stamp every milestone onto your 9:16 card.
+            <p className="mt-6 text-[16.5px] leading-[1.55] font-medium text-white/85">
+              Create your customised focus routines.
             </p>
 
             <div className="mt-7">
@@ -428,14 +404,11 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
               ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => onNavigate('/demo')}
-              className="mt-7 inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#FAFAFA] px-5 text-[13.5px] font-bold text-[#111111] transition-colors hover:bg-[#F59E0B] cursor-pointer"
-            >
-              <span>Try Event Prep in Demo</span>
-              <ArrowRight size={15} />
-            </button>
+            <div className="mt-7">
+              <FlowButton variant="light" onClick={() => onNavigate('/demo')}>
+                Try Event Prep in Demo
+              </FlowButton>
+            </div>
           </div>
         </div>
       </section>
@@ -484,13 +457,16 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
                   <li>1,326 exercises &amp; plate math</li>
                   <li>On-device private photo vault</li>
                 </ul>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/demo')}
-                  className="mt-6 flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#181510] text-[13px] font-bold text-[#FAF8F4] transition-opacity hover:opacity-90 cursor-pointer"
-                >
-                  Explore For You
-                </button>
+                <div className="mt-6">
+                  <FlowButton
+                    variant="dark-solid"
+                    size="sm"
+                    fullWidth
+                    onClick={() => onNavigate('/demo')}
+                  >
+                    Explore For You
+                  </FlowButton>
+                </div>
               </div>
             </div>
 
@@ -505,29 +481,32 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
                   value="9:16"
                   className="font-condensed text-[84px] leading-none text-[#181510]"
                 />
-                <p className="mt-1 text-[12px] font-bold text-[#9A6408]">on-device story PNG</p>
+                <p className="mt-1 text-[12px] font-bold text-[#9A6408]">ready to post anywhere</p>
               </div>
               <div className="pt-4" style={{ borderTop: '1px solid #E5DCCB' }}>
                 <div className="flex items-baseline justify-between">
                   <h3 className="font-condensed text-[30px] leading-none">SHARING</h3>
-                  <span className="text-[11px] font-bold text-[#9A6408]">On-Device Render</span>
+                  <span className="text-[11px] font-bold text-[#9A6408]">Story Cards</span>
                 </div>
                 <ul className="mt-3 space-y-1.5 text-[13.5px] font-semibold text-[#61584A]">
-                  <li>Rendered locally on your device</li>
+                  <li>Post on your favourite platforms</li>
                   <li>Tag friends training beside you</li>
                   <li>Mutual friends leaderboard only</li>
                 </ul>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/demo')}
-                  className="mt-6 flex min-h-[46px] w-full items-center justify-center rounded-lg bg-[#9A6408] text-[13.5px] font-bold text-white transition-colors hover:bg-[#7A4F06] cursor-pointer"
-                >
-                  Open Live Demo
-                </button>
+                <div className="mt-6">
+                  <FlowButton
+                    variant="primary"
+                    size="sm"
+                    fullWidth
+                    onClick={() => onNavigate('/demo')}
+                  >
+                    Open Live Demo
+                  </FlowButton>
+                </div>
               </div>
             </div>
 
-            {/* Bib 3: Club */}
+            {/* Bib 3: Connect */}
             <div className="flex flex-col rounded-xl bg-[#FAF8F4] p-6 text-[#181510] shadow-[0_24px_56px_rgba(0,0,0,0.28)] md:rotate-1">
               <div className="flex items-center justify-between text-[11px] font-bold text-[#61584A]">
                 <span className="font-condensed text-[15px] text-[#181510]">LARCH</span>
@@ -542,7 +521,7 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
               </div>
               <div className="pt-4" style={{ borderTop: '1px solid #E5DCCB' }}>
                 <div className="flex items-baseline justify-between">
-                  <h3 className="font-condensed text-[28px] leading-none">CLUB</h3>
+                  <h3 className="font-condensed text-[28px] leading-none">CONNECT</h3>
                   <span className="text-[11px] font-bold text-[#61584A]">Splits &amp; Profiles</span>
                 </div>
                 <ul className="mt-3 space-y-1.5 text-[13px] font-semibold text-[#61584A]">
@@ -550,13 +529,16 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
                   <li>Inspect &amp; adopt shared splits</li>
                   <li>1-tap Mayura reflection translate</li>
                 </ul>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/demo')}
-                  className="mt-6 flex min-h-[44px] w-full items-center justify-center rounded-lg bg-[#181510] text-[13px] font-bold text-[#FAF8F4] transition-opacity hover:opacity-90 cursor-pointer"
-                >
-                  Explore Club Splits
-                </button>
+                <div className="mt-6">
+                  <FlowButton
+                    variant="dark-solid"
+                    size="sm"
+                    fullWidth
+                    onClick={() => onNavigate('/demo?tab=club')}
+                  >
+                    Explore Connect
+                  </FlowButton>
+                </div>
               </div>
             </div>
           </div>
@@ -572,7 +554,7 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
                 [
                   { id: 'privacy', label: "What's Private" },
                   { id: 'sharing', label: 'How Sharing Works' },
-                  { id: 'club', label: 'Club & Splits' },
+                  { id: 'club', label: 'Connect & Splits' },
                 ] as const
               ).map((t) => {
                 const active = bibTab === t.id;
@@ -621,24 +603,24 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
    ============================================================================ */
 const FAQ_ROWS = [
   {
-    q: 'Why no calories, workout timers, or GPS gym pins?',
-    a: 'Real lifting includes waiting for a rack, spotting a friend, and training in home or society gyms. Larch tracks sets and permanent checkpoints without buzzer stress or invasive location tracking.',
+    q: 'Why no calories, workout timers, or GPS pins?',
+    a: 'Real lifting means waiting for a rack, spotting a friend, and training at your own pace. Larch tracks your sets and progress without buzzers or location tracking.',
   },
   {
-    q: 'Are my progress photos ever uploaded to a server?',
-    a: 'Never. Every progress photo stays strictly in your own device IndexedDB vault, and 9:16 Story Cards render locally via HTML5 Canvas without ever leaving your phone.',
+    q: 'Are my progress photos ever uploaded?',
+    a: 'Never. Every progress photo stays strictly on your own phone, and workout story cards are created right on your device.',
   },
   {
-    q: 'Can I follow friends and adopt their workout split?',
-    a: 'Yes. Open Club -> Profiles inside the app to follow friends, inspect their day-by-day shared workout split, and tap Add Split to My Plan to load it immediately.',
+    q: 'Can I follow friends and copy their workout split?',
+    a: 'Yes. Open Connect inside the app to follow friends, view their shared routine, and add it to your own plan in one tap.',
   },
   {
-    q: 'How do the 11 Sarvam AI products and 10 Indian languages work?',
-    a: 'Voice transcription, Hinglish set parsing, readiness triage, 1-tap Club translation, trainer sheet OCR, spoken cheers, and adaptive Cowork weekly plans all run via validated server-side routes with offline fallbacks.',
+    q: 'How do the 10 Indian languages work?',
+    a: 'Speak your sets naturally in Hindi, Tamil, Telugu, Kannada, Marathi, and 5 more Indian languages, translate friend notes in one tap, and hear cheers in your own language.',
   },
   {
-    q: 'Can I import my existing workout logs?',
-    a: 'Yes. Open Settings inside Larch to import standard workout CSV exports directly into local Dexie storage, or scan a paper split sheet with Document AI.',
+    q: 'Can I bring my old workout history?',
+    a: 'Yes. Open Settings inside Larch to import your workout CSV file locally, or scan a paper routine sheet straight into your plan.',
   },
 ] as const;
 
@@ -660,15 +642,17 @@ export const SplitFaqSection: React.FC<SplitFaqSectionProps> = ({ githubUrl }) =
             <p className="mt-4 max-w-xs text-[14.5px] leading-[1.6] text-[var(--ink-muted)]">
               Clean-room architecture with private on-device photos and zero algorithmic noise.
             </p>
-            <a
-              href={githubUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="mt-6 inline-flex min-h-[42px] items-center gap-2 rounded-lg bg-[var(--ink-primary)] px-4 text-[13px] font-bold text-[var(--bg-canvas)] transition-opacity hover:opacity-85"
-            >
-              <span>Inspect on GitHub</span>
-              <ArrowUpRight size={14} />
-            </a>
+            <div className="mt-6">
+              <FlowButton
+                href={githubUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                variant="ink"
+                size="sm"
+              >
+                Inspect on GitHub
+              </FlowButton>
+            </div>
           </div>
 
           <div className="lg:col-span-8">

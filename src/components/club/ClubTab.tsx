@@ -1,40 +1,46 @@
 import React, { useMemo, useState } from 'react';
 import {
   Award,
+  BarChart3,
+  CalendarRange,
   Check,
-  CheckCircle2,
   ChevronRight,
   Copy,
   Dumbbell,
-  Flag,
-  Globe,
   HandHeart,
   Languages,
   Loader2,
+  MapPin,
   MessageCircle,
+  Pencil,
+  Search,
   Send,
+  Settings,
+  Share2,
   ShieldCheck,
+  TrendingUp,
   UserCheck,
   UserPlus,
-  Users,
   X,
 } from 'lucide-react';
 import type {
   ClubMemberProfile,
   ClubPost,
-  ClubVisibility,
   MutualFriend,
   SupportedLanguageCode,
   UserProfile,
   WorkoutCheckpoint,
   WorkoutRoutine,
 } from '../../contracts/types';
-import { LANGUAGE_OPTIONS, normalizeLanguageCode } from '../../lib/i18n';
+import { normalizeLanguageCode } from '../../lib/i18n';
 import { translateText } from '../../lib/sarvamClient';
 import { SEED_CLUB_PROFILES } from '../../lib/seedData';
+import { computeTotalVolume } from '../../lib/workoutLogic';
 import { ModalShell } from '../common/ModalShell';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
 import { ClubProfileModal } from './ClubProfileModal';
+
+export type ConnectSubView = 'feed' | 'discover' | 'profile' | 'board';
 
 export interface ClubTabProps {
   profile: UserProfile;
@@ -42,14 +48,27 @@ export interface ClubTabProps {
   posts: ClubPost[];
   friends: MutualFriend[];
   clubSource: 'supabase' | 'local_fallback';
-  initialSubView?: 'feed' | 'profiles' | 'board';
+  initialSubView?: 'feed' | 'discover' | 'profile' | 'profiles' | 'board';
   onToggleRespect: (postId: string) => Promise<void>;
   onAddComment: (postId: string, text: string) => Promise<void>;
   onAcceptFriend: (id: string) => Promise<void>;
   onDeclineFriend: (id: string) => Promise<void>;
   onAddFriendByCode: (code: string, name?: string) => Promise<void>;
   onAdoptSplit?: (routines: WorkoutRoutine[], authorName: string) => Promise<void>;
+  onOpenSettings?: (editProfile?: boolean) => void;
+  onOpenStage2?: () => void;
+  onJumpToTab?: (tab: 'you' | 'plan' | 'log' | 'stats', statsView?: 'overview' | 'muscles' | 'lifts' | 'vault') => void;
+  onOpenCheckpointLogs?: (checkpointId: string) => void;
 }
+
+const DISCOVER_PHOTOS: Record<string, string> = {
+  'Meera Nair': '/images/editorial/runner-twilight.jpg',
+  'Rohan Deshmukh': '/images/editorial/stairs-spotlight.jpg',
+  'Priya Subramanian': '/images/editorial/track-stillness.jpg',
+  'Kabir Malhotra': '/images/editorial/barbell-chiaroscuro.jpg',
+  'Ananya Verma': '/images/editorial/partners-track.jpg',
+  'Dev Kulkarni': '/images/editorial/sprint-momentum.jpg',
+};
 
 function formatRelativeTime(timestampMs: number): string {
   const diffSec = Math.max(1, Math.floor((Date.now() - timestampMs) / 1000));
@@ -69,12 +88,32 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
+function computeProfileCompletion(profile: UserProfile): number {
+  let score = 0;
+  if (profile.name.trim()) score += 20;
+  if (profile.handle?.trim()) score += 15;
+  if (profile.city?.trim()) score += 15;
+  if (profile.bio?.trim()) score += 15;
+  if (profile.preferredSplit?.trim()) score += 15;
+  if (profile.stage2Completed) score += 10;
+  if (profile.avatarUrl) score += 10;
+  return Math.min(100, score);
+}
+
+function resolveInitialView(
+  raw?: 'feed' | 'discover' | 'profile' | 'profiles' | 'board',
+): ConnectSubView {
+  if (raw === 'profiles' || raw === 'discover') return 'discover';
+  if (raw === 'profile') return 'profile';
+  if (raw === 'board') return 'board';
+  return 'feed';
+}
+
 export const ClubTab: React.FC<ClubTabProps> = ({
   profile,
   checkpoints,
   posts,
   friends,
-  clubSource,
   initialSubView = 'feed',
   onToggleRespect,
   onAddComment,
@@ -82,10 +121,16 @@ export const ClubTab: React.FC<ClubTabProps> = ({
   onDeclineFriend,
   onAddFriendByCode,
   onAdoptSplit,
+  onOpenSettings,
+  onOpenStage2,
+  onJumpToTab,
+  onOpenCheckpointLogs,
 }) => {
-  const [subView, setSubView] = useState<'feed' | 'profiles' | 'board'>(initialSubView);
-  const [profileFilter, setProfileFilter] = useState<'all' | 'following'>('all');
+  const [subView, setSubView] = useState<ConnectSubView>(() =>
+    resolveInitialView(initialSubView),
+  );
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
+  const [dismissedSuggestions, setDismissedSuggestions] = useState<Record<string, boolean>>({});
   const [followingIds, setFollowingIds] = useState<Record<string, boolean>>(() => {
     const initial: Record<string, boolean> = {};
     for (const member of SEED_CLUB_PROFILES) {
@@ -102,56 +147,37 @@ export const ClubTab: React.FC<ClubTabProps> = ({
     }
     return initial;
   });
-  const [visibilityFilter, setVisibilityFilter] = useState<ClubVisibility>('friends');
+
+  const [discoverQuery, setDiscoverQuery] = useState('');
   const [boardPeriod, setBoardPeriod] = useState<'month' | 'all'>('month');
+  const [profileMetric, setProfileMetric] = useState<'sessions' | 'sets' | 'volume'>('sessions');
   const [expandedCommentsPostId, setExpandedCommentsPostId] = useState<string | null>(null);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [poppingPostId, setPoppingPostId] = useState<string | null>(null);
+  const [mapPreviewPostIds, setMapPreviewPostIds] = useState<Record<string, boolean>>({});
   const [inviteOpen, setInviteOpen] = useState(false);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [sharedProfileNotice, setSharedProfileNotice] = useState(false);
   const [friendCodeInput, setFriendCodeInput] = useState('');
   const [friendNameInput, setFriendNameInput] = useState('');
   const [inviteFeedback, setInviteFeedback] = useState<string | null>(null);
 
-  // 1-Tap Translate (Mayura / Sarvam Translate)
-  const indianLanguageOptions = useMemo(
-    () =>
-      LANGUAGE_OPTIONS.map((opt) => {
-        const item = opt as {
-          code: SupportedLanguageCode;
-          label?: string;
-          nativeLabel?: string;
-          name?: string;
-          nativeName?: string;
-        };
-        return {
-          code: item.code,
-          label: item.nativeLabel || item.label || item.nativeName || item.name || item.code,
-        };
-      }).filter((item) => item.code !== 'en-IN'),
-    [],
-  );
-
-  const initialTranslateLang = useMemo<SupportedLanguageCode>(() => {
+  // Translation uses the user's Settings language (defaults to Hindi when app language is English)
+  const translateTargetLang = useMemo<SupportedLanguageCode>(() => {
     const normalized = normalizeLanguageCode(profile.voiceLanguage);
     return normalized === 'en-IN' ? 'hi-IN' : normalized;
   }, [profile.voiceLanguage]);
 
-  const [translateTargetLang, setTranslateTargetLang] =
-    useState<SupportedLanguageCode>(initialTranslateLang);
   const [translatedPosts, setTranslatedPosts] = useState<
-    Record<string, { humanNote: string; relativeMilestone: string; latencyMs: number }>
+    Record<string, { humanNote: string; relativeMilestone: string }>
   >({});
   const [showingTranslated, setShowingTranslated] = useState<Record<string, boolean>>({});
   const [translatingPostId, setTranslatingPostId] = useState<string | null>(null);
 
-  const visiblePosts = useMemo(() => {
-    if (visibilityFilter === 'public') {
-      return posts.filter((p) => p.visibility === 'public' || p.visibility === 'friends');
-    }
-    return posts.filter((p) => p.visibility === 'friends');
-  }, [posts, visibilityFilter]);
-
+  const followingCount = useMemo(
+    () => Object.values(followingIds).filter(Boolean).length,
+    [followingIds],
+  );
   const acceptedFriends = useMemo(
     () => friends.filter((f) => f.status === 'accepted'),
     [friends],
@@ -160,6 +186,42 @@ export const ClubTab: React.FC<ClubTabProps> = ({
     () => friends.filter((f) => f.status === 'pending_incoming'),
     [friends],
   );
+
+  const suggestedAthletes = useMemo(
+    () =>
+      SEED_CLUB_PROFILES.filter((m) => !dismissedSuggestions[m.id]).slice(0, 6),
+    [dismissedSuggestions],
+  );
+
+  const feedPosts = useMemo(
+    () => posts.filter((p) => p.visibility === 'friends'),
+    [posts],
+  );
+
+  const discoverPosts = useMemo(() => {
+    const q = discoverQuery.trim().toLowerCase();
+    const base = posts.filter((p) => p.visibility === 'public' || p.visibility === 'friends');
+    if (!q) return base;
+    return base.filter(
+      (p) =>
+        p.authorName.toLowerCase().includes(q) ||
+        p.title.toLowerCase().includes(q) ||
+        p.humanNote.toLowerCase().includes(q),
+    );
+  }, [posts, discoverQuery]);
+
+  const discoveredProfiles = useMemo(() => {
+    const q = discoverQuery.trim().toLowerCase();
+    if (!q) return SEED_CLUB_PROFILES;
+    return SEED_CLUB_PROFILES.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        m.handle.toLowerCase().includes(q) ||
+        m.city.toLowerCase().includes(q) ||
+        (m.sharedSplitTitle?.toLowerCase().includes(q) ?? false) ||
+        m.bio.toLowerCase().includes(q),
+    );
+  }, [discoverQuery]);
 
   const boardRows = useMemo(() => {
     const now = new Date();
@@ -196,6 +258,44 @@ export const ClubTab: React.FC<ClubTabProps> = ({
     return [selfRow, ...friendRows].sort((a, b) => b.score - a.score);
   }, [acceptedFriends, boardPeriod, checkpoints, profile]);
 
+  const profileCompletionPct = useMemo(() => computeProfileCompletion(profile), [profile]);
+  const displayHandle =
+    profile.handle ?? `@${profile.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'lifter'}`;
+
+  const profileChartBars = useMemo(() => {
+    const recent = [...checkpoints]
+      .sort((a, b) => a.checkpointNumber - b.checkpointNumber)
+      .slice(-7);
+    const items = recent.map((cp) => {
+      const sets = cp.exercises.reduce((acc, ex) => acc + ex.sets.length, 0);
+      const vol = computeTotalVolume(cp.exercises);
+      const value =
+        profileMetric === 'sessions'
+          ? 1
+          : profileMetric === 'sets'
+            ? sets
+            : Math.round(vol / 100);
+      return {
+        id: cp.id,
+        label: `#${cp.checkpointNumber}`,
+        value: Math.max(1, value),
+        rawLabel:
+          profileMetric === 'sessions'
+            ? '1'
+            : profileMetric === 'sets'
+              ? `${sets}`
+              : `${(vol / 1000).toFixed(1)}t`,
+      };
+    });
+    const maxVal = Math.max(1, ...items.map((i) => i.value));
+    return items.map((i) => ({ ...i, pct: Math.max(16, Math.round((i.value / maxVal) * 100)) }));
+  }, [checkpoints, profileMetric]);
+
+  const recentOwnWorkouts = useMemo(
+    () => [...checkpoints].sort((a, b) => b.checkpointNumber - a.checkpointNumber).slice(0, 5),
+    [checkpoints],
+  );
+
   const handleToggleFollow = (memberId: string) => {
     setFollowingIds((prev) => {
       const next = { ...prev, [memberId]: !prev[memberId] };
@@ -212,13 +312,6 @@ export const ClubTab: React.FC<ClubTabProps> = ({
     const normalized = name.trim().toLowerCase();
     return SEED_CLUB_PROFILES.find((m) => m.name.toLowerCase() === normalized);
   };
-
-  const visibleProfiles = useMemo(() => {
-    if (profileFilter === 'following') {
-      return SEED_CLUB_PROFILES.filter((m) => Boolean(followingIds[m.id]));
-    }
-    return SEED_CLUB_PROFILES;
-  }, [followingIds, profileFilter]);
 
   const selectedMember = useMemo(
     () => SEED_CLUB_PROFILES.find((m) => m.id === selectedMemberId) ?? null,
@@ -249,12 +342,26 @@ export const ClubTab: React.FC<ClubTabProps> = ({
   const handleCopyCode = async () => {
     try {
       await navigator.clipboard?.writeText(profile.inviteCode);
-      setCopiedCode(true);
-      window.setTimeout(() => setCopiedCode(false), 1800);
     } catch {
-      setCopiedCode(true);
-      window.setTimeout(() => setCopiedCode(false), 1800);
+      // Ignore clipboard failures
     }
+    setCopiedCode(true);
+    window.setTimeout(() => setCopiedCode(false), 1800);
+  };
+
+  const handleShareProfile = async () => {
+    const shareText = `Follow ${profile.name} (${displayHandle}) on Larch · Code ${profile.inviteCode}`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: `${profile.name} on Larch`, text: shareText });
+      } else {
+        await navigator.clipboard?.writeText(shareText);
+      }
+    } catch {
+      // Ignore share cancellation
+    }
+    setSharedProfileNotice(true);
+    window.setTimeout(() => setSharedProfileNotice(false), 1800);
   };
 
   const handleAddFriendSubmit = async (event: React.FormEvent) => {
@@ -294,7 +401,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
           input: post.relativeMilestone,
           sourceLanguageCode: 'auto',
           targetLanguageCode: translateTargetLang,
-              mode: 'modern-colloquial',
+          mode: 'modern-colloquial',
         }),
       ]);
 
@@ -303,7 +410,6 @@ export const ClubTab: React.FC<ClubTabProps> = ({
         [cacheKey]: {
           humanNote: noteRes?.translatedText ?? post.humanNote,
           relativeMilestone: milestoneRes.translatedText,
-          latencyMs: Math.max(noteRes?.latencyMs ?? 0, milestoneRes.latencyMs),
         },
       }));
       setShowingTranslated((prev) => ({ ...prev, [post.id]: true }));
@@ -312,551 +418,849 @@ export const ClubTab: React.FC<ClubTabProps> = ({
     }
   };
 
-  return (
-    <div className="flex flex-col gap-4 px-5 pt-4 pb-6">
-      {/* Header & Segmented Sub-Navigation */}
-      <header className="flex flex-col gap-3">
+  const renderPostCard = (post: ClubPost, isDiscoverCard: boolean) => {
+    const isCommentsOpen = expandedCommentsPostId === post.id;
+    const translateCacheKey = `${post.id}:${translateTargetLang}`;
+    const translatedEntry = translatedPosts[translateCacheKey];
+    const isTranslatedView = Boolean(showingTranslated[post.id] && translatedEntry);
+    const isTranslating = translatingPostId === post.id;
+    const displayedNote = isTranslatedView ? translatedEntry.humanNote : post.humanNote;
+    const matchedMember = findMemberByName(post.authorName);
+    const isFollowingAuthor = matchedMember ? Boolean(followingIds[matchedMember.id]) : false;
+    const discoverPhoto = isDiscoverCard ? DISCOVER_PHOTOS[post.authorName] : undefined;
+    const showingMapOverlay = Boolean(mapPreviewPostIds[post.id]);
+    const topComment = post.comments[0];
+
+    return (
+      <article
+        key={post.id}
+        className="flex flex-col gap-3 rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
+        style={{ boxShadow: 'var(--shadow-card)' }}
+      >
+        {/* Author Header */}
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <h1 className="font-display text-[26px] leading-tight font-bold tracking-[-0.025em] text-[var(--ink-primary)]">
-              Club
-            </h1>
-            <p className="text-[13px] font-semibold text-[var(--ink-muted)]">
-              {clubSource === 'supabase' ? 'Synced live with your circle' : 'Real friends, honest checkpoints'}
-            </p>
-          </div>
           <button
             type="button"
             onClick={() => {
-              setInviteFeedback(null);
-              setInviteOpen(true);
+              if (matchedMember) setSelectedMemberId(matchedMember.id);
             }}
-            aria-label="Invite a Training Partner"
-            className="larch-flow-btn flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)]"
+            disabled={!matchedMember}
+            className="flex min-w-0 items-center gap-2.5 text-left disabled:cursor-default cursor-pointer"
           >
-            <UserPlus size={19} />
+            {matchedMember?.avatarUrl ? (
+              <img
+                src={matchedMember.avatarUrl}
+                alt={post.authorName}
+                className="h-10 w-10 shrink-0 rounded-full object-cover object-top"
+              />
+            ) : (
+              <div
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display text-[13px] font-bold"
+                style={{
+                  backgroundColor: 'var(--brand-primary-soft)',
+                  color: 'var(--brand-primary)',
+                }}
+              >
+                {post.authorInitials}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="truncate font-display text-[14.5px] font-bold text-[var(--ink-primary)] hover:text-[var(--brand-primary)]">
+                {post.authorName}
+              </p>
+              <p className="flex items-center gap-1 truncate text-[11.5px] font-semibold text-[var(--ink-muted)]">
+                <span>{formatRelativeTime(post.createdAt)}</span>
+                {matchedMember?.city && (
+                  <>
+                    <span>·</span>
+                    <MapPin size={10} className="shrink-0" />
+                    <span className="truncate">{matchedMember.city}</span>
+                  </>
+                )}
+              </p>
+            </div>
+          </button>
+
+          {isDiscoverCard && matchedMember ? (
+            <button
+              type="button"
+              onClick={() => handleToggleFollow(matchedMember.id)}
+              aria-pressed={isFollowingAuthor}
+              className="shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold transition-colors cursor-pointer"
+              style={{
+                backgroundColor: isFollowingAuthor
+                  ? 'var(--brand-primary-soft)'
+                  : 'transparent',
+                color: 'var(--brand-primary)',
+              }}
+            >
+              {isFollowingAuthor ? 'Following' : '+ Follow'}
+            </button>
+          ) : matchedMember?.sharedSplitTitle ? (
+            <button
+              type="button"
+              onClick={() => setSelectedMemberId(matchedMember.id)}
+              className="shrink-0 text-[12px] font-bold text-[var(--brand-primary)] hover:underline cursor-pointer"
+            >
+              Split
+            </button>
+          ) : null}
+        </div>
+
+        {/* Workout Title + Caption */}
+        <div>
+          <h3 className="font-display text-[16.5px] leading-snug font-extrabold text-[var(--ink-primary)]">
+            {post.title}
+          </h3>
+          {displayedNote && (
+            <p className="mt-1 line-clamp-2 text-[13.5px] leading-relaxed font-medium text-[var(--ink-muted)]">
+              {displayedNote}
+            </p>
+          )}
+        </div>
+
+        {/* 3-Column Metrics Strip (Hevy-inspired structure, zero forced duration timers) */}
+        <div
+          className="grid grid-cols-3 gap-2 py-2"
+          style={{
+            borderTop: '1px solid var(--border-subtle)',
+            borderBottom: '1px solid var(--border-subtle)',
+          }}
+        >
+          <div>
+            <p className="text-[10.5px] font-bold text-[var(--ink-muted)]">Checkpoint</p>
+            <p className="num-tabular font-display mt-0.5 text-[14px] font-extrabold text-[var(--ink-primary)]">
+              #{post.checkpointNumber}
+            </p>
+          </div>
+          <div>
+            <p className="text-[10.5px] font-bold text-[var(--ink-muted)]">
+              {post.partnerTag ? 'Partner' : 'Rhythm'}
+            </p>
+            <p className="truncate font-display mt-0.5 text-[14px] font-extrabold text-[var(--ink-primary)]">
+              {post.partnerTag ?? `${matchedMember?.weeklyRhythm ?? 4}d / wk`}
+            </p>
+          </div>
+          <div>
+            <p className="text-[10.5px] font-bold text-[var(--ink-muted)]">Highlight</p>
+            <p className="truncate font-display mt-0.5 text-[13.5px] font-extrabold text-[var(--brand-primary)]">
+              {post.shownPrNumber ? (
+                <span className="inline-flex items-center gap-1">
+                  <Award size={12} />
+                  PR
+                </span>
+              ) : post.eventPrepStamp ? (
+                post.eventPrepStamp.split('·')[0].trim()
+              ) : (
+                'Steady'
+              )}
+            </p>
+          </div>
+        </div>
+
+        {/* Visual Centerpiece: Discover Editorial Photo (with Map toggle) OR Clean Muscle Map Card */}
+        {discoverPhoto && !showingMapOverlay ? (
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[16px] bg-[#11100D]">
+            <img
+              src={discoverPhoto}
+              alt={`${post.authorName} ${post.title}`}
+              loading="lazy"
+              className="h-full w-full object-cover object-center"
+            />
+            <button
+              type="button"
+              onClick={() =>
+                setMapPreviewPostIds((prev) => ({ ...prev, [post.id]: true }))
+              }
+              className="absolute right-2.5 bottom-2.5 rounded-lg border border-white/20 bg-[#0A0907]/75 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-md cursor-pointer"
+            >
+              Muscle Map
+            </button>
+          </div>
+        ) : (
+          <div className="relative flex items-center justify-between gap-3 rounded-[16px] bg-[var(--bg-surface)] px-3.5 py-3">
+            <MuscleHeatmap intensity={post.muscleIntensity} compact />
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold tracking-[0.06em] text-[var(--brand-primary)] uppercase">
+                Muscles Worked
+              </p>
+              <p className="mt-0.5 text-[12.5px] font-semibold text-[var(--ink-primary)]">
+                {post.shownPrNumber
+                  ? post.shownPrNumber
+                  : post.eventPrepStamp || `Checkpoint #${post.checkpointNumber}`}
+              </p>
+            </div>
+            {discoverPhoto && (
+              <button
+                type="button"
+                onClick={() =>
+                  setMapPreviewPostIds((prev) => ({ ...prev, [post.id]: false }))
+                }
+                className="shrink-0 text-[11px] font-bold text-[var(--brand-primary)] underline cursor-pointer"
+              >
+                Photo
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Action Row (Respect | Comment | Translate) */}
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          <div className="flex items-center gap-3.5">
+            <button
+              type="button"
+              onClick={() => void handleRespectClick(post.id)}
+              aria-pressed={post.respectedByMe}
+              className={`inline-flex min-h-[36px] items-center gap-1.5 text-[13px] font-bold transition-colors cursor-pointer ${
+                poppingPostId === post.id ? 'larch-respect-pop' : ''
+              }`}
+              style={{
+                color: post.respectedByMe ? 'var(--brand-primary)' : 'var(--ink-primary)',
+              }}
+            >
+              <HandHeart size={18} strokeWidth={post.respectedByMe ? 2.4 : 1.9} />
+              <span className="num-tabular">{post.respectCount}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setExpandedCommentsPostId((prev) => (prev === post.id ? null : post.id))
+              }
+              aria-expanded={isCommentsOpen}
+              className="inline-flex min-h-[36px] items-center gap-1.5 text-[13px] font-bold text-[var(--ink-primary)] cursor-pointer"
+            >
+              <MessageCircle size={18} strokeWidth={1.9} />
+              <span className="num-tabular">{post.comments.length}</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            disabled={isTranslating}
+            onClick={() => void handleToggleTranslatePost(post)}
+            aria-label={isTranslatedView ? 'Show original' : 'Translate'}
+            className="inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-[12px] font-bold text-[var(--brand-primary)] hover:bg-[var(--brand-primary-soft)] cursor-pointer"
+          >
+            {isTranslating ? (
+              <Loader2 size={13} className="animate-spin" />
+            ) : (
+              <Languages size={14} />
+            )}
+            <span>{isTranslatedView ? 'Original' : 'Translate'}</span>
           </button>
         </div>
 
-        {/* Segmented switch: Feed | Profiles | Board */}
-        <div className="grid grid-cols-3 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1">
+        {/* Inline Top Comment Preview + Quick Comment Input */}
+        {!isCommentsOpen && topComment && (
           <button
             type="button"
-            onClick={() => setSubView('feed')}
-            aria-pressed={subView === 'feed'}
-            className="min-h-[44px] rounded-lg text-[13px] font-bold transition-colors"
-            style={{
-              backgroundColor: subView === 'feed' ? 'var(--bg-surface-alt)' : 'transparent',
-              color: subView === 'feed' ? 'var(--ink-primary)' : 'var(--ink-muted)',
-              boxShadow: subView === 'feed' ? 'var(--shadow-card)' : 'none',
-            }}
+            onClick={() => setExpandedCommentsPostId(post.id)}
+            className="text-left text-[12.5px] leading-snug text-[var(--ink-muted)]"
           >
-            Feed
+            <span className="font-bold text-[var(--ink-primary)]">{topComment.author} </span>
+            <span>{topComment.text}</span>
           </button>
-          <button
-            type="button"
-            onClick={() => setSubView('profiles')}
-            aria-pressed={subView === 'profiles'}
-            className="min-h-[44px] rounded-lg text-[13px] font-bold transition-colors"
-            style={{
-              backgroundColor: subView === 'profiles' ? 'var(--bg-surface-alt)' : 'transparent',
-              color: subView === 'profiles' ? 'var(--ink-primary)' : 'var(--ink-muted)',
-              boxShadow: subView === 'profiles' ? 'var(--shadow-card)' : 'none',
-            }}
-          >
-            Profiles
-          </button>
-          <button
-            type="button"
-            onClick={() => setSubView('board')}
-            aria-pressed={subView === 'board'}
-            aria-label={
-              pendingFriends.length > 0
-                ? `Friends Board (${pendingFriends.length} pending)`
-                : 'Friends Board'
-            }
-            className="min-h-[44px] rounded-lg text-[13px] font-bold transition-colors"
-            style={{
-              backgroundColor: subView === 'board' ? 'var(--bg-surface-alt)' : 'transparent',
-              color: subView === 'board' ? 'var(--ink-primary)' : 'var(--ink-muted)',
-              boxShadow: subView === 'board' ? 'var(--shadow-card)' : 'none',
-            }}
-          >
-            Board
-            {pendingFriends.length > 0 && (
-              <span className="num-tabular ml-1 text-[11px] font-extrabold text-[var(--brand-accent)]">
-                {pendingFriends.length}
-              </span>
+        )}
+
+        {isCommentsOpen && (
+          <div className="flex flex-col gap-2 rounded-2xl bg-[var(--bg-surface)] p-3">
+            {post.comments.length === 0 ? (
+              <p className="text-[12px] font-semibold text-[var(--ink-muted)]">
+                No cheers yet. Leave a note for {post.authorName}.
+              </p>
+            ) : (
+              <ul className="flex flex-col gap-1.5">
+                {post.comments.map((comment) => (
+                  <li key={comment.id} className="text-[12.5px] leading-snug">
+                    <span className="font-bold text-[var(--ink-primary)]">
+                      {comment.author}{' '}
+                    </span>
+                    <span className="font-medium text-[var(--ink-muted)]">{comment.text}</span>
+                  </li>
+                ))}
+              </ul>
             )}
-          </button>
+
+            <form
+              onSubmit={(e) => void handleCommentSubmit(post.id, e)}
+              className="mt-1 flex items-center gap-2"
+            >
+              <input
+                type="text"
+                value={commentDrafts[post.id] ?? ''}
+                onChange={(e) =>
+                  setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value }))
+                }
+                maxLength={120}
+                placeholder="Add a comment..."
+                aria-label={`Add a comment for ${post.authorName}`}
+                className="min-h-[40px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-[12.5px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+              />
+              <button
+                type="submit"
+                aria-label="Send comment"
+                className="larch-flow-btn flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                style={{
+                  backgroundColor: 'var(--brand-primary)',
+                  color: 'var(--brand-primary-ink)',
+                }}
+              >
+                <Send size={15} />
+              </button>
+            </form>
+          </div>
+        )}
+      </article>
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-4 px-4 pt-4 pb-8">
+      {/* Clean Connect Header */}
+      <header className="flex flex-col gap-3">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h1 className="font-display text-[25px] leading-tight font-extrabold tracking-[-0.025em] text-[var(--ink-primary)]">
+              Connect
+            </h1>
+            <p className="text-[12px] font-semibold text-[var(--ink-muted)]">
+              Real friends, shared splits, your profile
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setSubView('discover')}
+              aria-label="Search lifters"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)]"
+            >
+              <Search size={17} />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setInviteFeedback(null);
+                setInviteOpen(true);
+              }}
+              aria-label="Invite a Training Partner"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)]"
+            >
+              <UserPlus size={17} />
+            </button>
+          </div>
+        </div>
+
+        {/* 4-Way Segmented Bar: Feed | Discover | Profile | Board */}
+        <div
+          role="tablist"
+          aria-label="Connect sections"
+          className="grid grid-cols-4 gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
+        >
+          {(
+            [
+              { id: 'feed', label: 'Feed' },
+              { id: 'discover', label: 'Discover' },
+              { id: 'profile', label: 'Profile' },
+              { id: 'board', label: 'Board' },
+            ] as const
+          ).map((item) => {
+            const active = subView === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setSubView(item.id)}
+                className="min-h-[40px] rounded-lg px-1 text-[12.5px] font-bold transition-colors"
+                style={{
+                  backgroundColor: active ? 'var(--bg-surface-alt)' : 'transparent',
+                  color: active ? 'var(--brand-primary)' : 'var(--ink-muted)',
+                  boxShadow: active ? 'var(--shadow-card)' : 'none',
+                }}
+              >
+                {item.label}
+                {item.id === 'board' && pendingFriends.length > 0 && (
+                  <span className="num-tabular ml-1 text-[10.5px] font-extrabold text-[var(--brand-accent)]">
+                    {pendingFriends.length}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </header>
 
-      {subView === 'feed' ? (
-        <section aria-label="Journey Feed" className="flex flex-col gap-3.5">
-          {/* Filter controls + compact Translate language selector */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setVisibilityFilter('friends')}
-                aria-pressed={visibilityFilter === 'friends'}
-                className="flex min-h-[44px] items-center gap-1.5 rounded-xl border px-4 text-[13px] font-bold transition-colors"
-                style={{
-                  backgroundColor:
-                    visibilityFilter === 'friends'
-                      ? 'var(--brand-primary-soft)'
-                      : 'var(--bg-surface-alt)',
-                  borderColor:
-                    visibilityFilter === 'friends'
-                      ? 'var(--brand-primary)'
-                      : 'var(--border-subtle)',
-                  color:
-                    visibilityFilter === 'friends' ? 'var(--brand-primary)' : 'var(--ink-muted)',
-                }}
-              >
-                <Users size={15} />
-                <span>Mutual Friends</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setVisibilityFilter('public')}
-                aria-pressed={visibilityFilter === 'public'}
-                className="flex min-h-[44px] items-center gap-1.5 rounded-xl border px-4 text-[13px] font-bold transition-colors"
-                style={{
-                  backgroundColor:
-                    visibilityFilter === 'public'
-                      ? 'var(--brand-primary-soft)'
-                      : 'var(--bg-surface-alt)',
-                  borderColor:
-                    visibilityFilter === 'public'
-                      ? 'var(--brand-primary)'
-                      : 'var(--border-subtle)',
-                  color:
-                    visibilityFilter === 'public' ? 'var(--brand-primary)' : 'var(--ink-muted)',
-                }}
-              >
-                <Globe size={15} />
-                <span>Public</span>
-              </button>
-            </div>
-
-            <label className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-[12px] font-bold text-[var(--ink-primary)]">
-              <Languages size={14} className="shrink-0 text-[var(--brand-primary)]" />
-              <select
-                aria-label="Feed translation language"
-                value={translateTargetLang}
-                onChange={(e) => {
-                  setTranslateTargetLang(e.target.value as SupportedLanguageCode);
-                  setShowingTranslated({});
-                }}
-                className="bg-transparent text-[12px] font-bold text-[var(--ink-primary)] focus:outline-none"
-              >
-                {indianLanguageOptions.map((opt) => (
-                  <option key={opt.code} value={opt.code}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          {visiblePosts.length === 0 ? (
-            <div className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-5 text-center">
-              <p className="font-display text-[16px] font-bold text-[var(--ink-primary)]">
-                Invite a gym buddy to see checkpoints here
-              </p>
-              <p className="mt-1 text-[13px] font-medium text-[var(--ink-muted)]">
-                Share your invite code or browse public checkpoints from fellow lifters.
-              </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
+      {/* VIEW 1: FEED (Suggested Athletes Carousel + Following Feed) */}
+      {subView === 'feed' && (
+        <section aria-label="Connect Feed" className="flex flex-col gap-4">
+          {suggestedAthletes.length > 0 && (
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-display text-[15px] font-extrabold text-[var(--ink-primary)]">
+                  Suggested Athletes
+                </h2>
                 <button
                   type="button"
-                  onClick={() => setInviteOpen(true)}
-                  className="larch-flow-btn min-h-[44px] rounded-xl px-4 text-[13px] font-bold"
-                  style={{
-                    backgroundColor: 'var(--brand-primary)',
-                    color: 'var(--brand-primary-ink)',
+                  onClick={() => {
+                    setInviteFeedback(null);
+                    setInviteOpen(true);
                   }}
+                  className="text-[12px] font-bold text-[var(--brand-primary)] hover:underline cursor-pointer"
                 >
-                  Invite Friend
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setVisibilityFilter('public')}
-                  className="larch-flow-btn min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
-                >
-                  Browse Public Checkpoints
+                  + Invite a friend
                 </button>
               </div>
-            </div>
-          ) : (
-            visiblePosts.map((post) => {
-              const isCommentsOpen = expandedCommentsPostId === post.id;
-              const translateCacheKey = `${post.id}:${translateTargetLang}`;
-              const translatedEntry = translatedPosts[translateCacheKey];
-              const isTranslatedView = Boolean(showingTranslated[post.id] && translatedEntry);
-              const isTranslating = translatingPostId === post.id;
-              const displayedMilestone = isTranslatedView
-                ? translatedEntry.relativeMilestone
-                : post.relativeMilestone;
-              const displayedNote = isTranslatedView ? translatedEntry.humanNote : post.humanNote;
-              const otherCount = Math.max(0, post.respectCount - (post.respectedByMe ? 1 : 0));
-              const respectLabel = post.respectedByMe
-                ? otherCount > 0
-                  ? `You and ${otherCount} ${otherCount === 1 ? 'friend' : 'friends'} gave respect`
-                  : 'You gave respect'
-                : post.respectCount > 0
-                  ? `${post.respectCount} ${post.respectCount === 1 ? 'friend' : 'friends'} gave respect`
-                  : 'Be the first to give respect';
 
-              return (
-                <article
-                  key={post.id}
-                  className="flex flex-col gap-3 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
-                  style={{ boxShadow: 'var(--shadow-card)' }}
-                >
-                  {/* Card Header (Tap author to view profile & shared workout split) */}
-                  {(() => {
-                    const matchedMember = findMemberByName(post.authorName);
-                    return (
-                      <div className="flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (matchedMember) setSelectedMemberId(matchedMember.id);
-                          }}
-                          disabled={!matchedMember}
-                          className="flex min-w-0 items-center gap-2.5 text-left disabled:cursor-default cursor-pointer"
-                        >
+              <div className="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {suggestedAthletes.map((member) => {
+                  const isFollowing = Boolean(followingIds[member.id]);
+                  return (
+                    <div
+                      key={`suggest-${member.id}`}
+                      className="relative flex w-[148px] shrink-0 flex-col items-center rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 pt-4 pb-3 text-center"
+                      style={{ boxShadow: 'var(--shadow-card)' }}
+                    >
+                      <button
+                        type="button"
+                        aria-label={`Dismiss ${member.name}`}
+                        onClick={() =>
+                          setDismissedSuggestions((prev) => ({ ...prev, [member.id]: true }))
+                        }
+                        className="absolute top-2 right-2 flex h-6 w-6 items-center justify-center rounded-full text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                      >
+                        <X size={13} />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setSelectedMemberId(member.id)}
+                        className="flex flex-col items-center cursor-pointer"
+                      >
+                        {member.avatarUrl ? (
+                          <img
+                            src={member.avatarUrl}
+                            alt={member.name}
+                            className="h-16 w-16 rounded-full object-cover object-top"
+                          />
+                        ) : (
                           <div
-                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-display text-[13px] font-bold"
+                            className="flex h-16 w-16 items-center justify-center rounded-full font-display text-[18px] font-extrabold"
                             style={{
                               backgroundColor: 'var(--brand-primary-soft)',
                               color: 'var(--brand-primary)',
                             }}
                           >
-                            {post.authorInitials}
+                            {member.initials}
                           </div>
-                          <div className="min-w-0">
-                            <p className="truncate text-[15px] font-bold text-[var(--ink-primary)] hover:text-[var(--brand-primary)]">
-                              {post.authorName}
-                            </p>
-                            <p className="text-[12px] font-semibold text-[var(--ink-muted)]">
-                              {formatRelativeTime(post.createdAt)}
-                              {matchedMember?.sharedSplitTitle ? ' · View split' : ''}
-                            </p>
-                          </div>
-                        </button>
-
-                        <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-bold tracking-[0.04em] text-[var(--ink-muted)] uppercase">
-                          <CheckCircle2 size={12} />
-                          Self-logged
-                        </span>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Optional Context Labels */}
-                  {(post.partnerTag || post.eventPrepStamp) && (
-                    <div className="flex flex-wrap gap-3">
-                      {post.partnerTag && (
-                        <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--brand-primary)]">
-                          <Users size={12} />
-                          with {post.partnerTag}
-                        </span>
-                      )}
-                      {post.eventPrepStamp && (
-                        <span className="inline-flex items-center gap-1 text-[12px] font-bold text-[var(--brand-accent)]">
-                          <Flag size={12} />
-                          {post.eventPrepStamp}
-                        </span>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Core Proof Strip */}
-                  <div className="flex items-center gap-3 rounded-2xl bg-[var(--bg-surface)] p-3">
-                    <MuscleHeatmap intensity={post.muscleIntensity} compact />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-display text-[15px] leading-snug font-bold text-[var(--ink-primary)]">
-                        {post.title} · Checkpoint{' '}
-                        <span className="num-tabular">#{post.checkpointNumber}</span>
-                      </p>
-                      <p className="mt-0.5 text-[13px] font-semibold text-[var(--brand-primary)]">
-                        {displayedMilestone}
-                      </p>
-                      {post.shownPrNumber && (
-                        <span className="mt-1 inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--brand-accent)]">
-                          <Award size={12} />
-                          PR · {post.shownPrNumber}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* 1-line human note + 1-Tap Sarvam Translate */}
-                  {displayedNote && (
-                    <p className="text-[14px] leading-relaxed font-medium text-[var(--ink-primary)]">
-                      {displayedNote}
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-between gap-2">
-                    <button
-                      type="button"
-                      disabled={isTranslating}
-                      onClick={() => void handleToggleTranslatePost(post)}
-                      className="larch-flow-btn inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--brand-primary)]"
-                    >
-                      {isTranslating ? (
-                        <Loader2 size={13} className="animate-spin" />
-                      ) : (
-                        <Languages size={14} />
-                      )}
-                      <span>{isTranslatedView ? 'Show original' : 'Translate'}</span>
-                    </button>
-                    {isTranslatedView && translatedEntry && (
-                      <span className="num-tabular text-[11px] font-semibold text-[var(--ink-muted)]">
-                        Sarvam Translate · {translatedEntry.latencyMs}ms
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Respect Avatar Strip */}
-                  <div className="flex items-center gap-2">
-                    {post.respectFriends.length > 0 && (
-                      <div className="flex -space-x-1.5">
-                        {post.respectFriends.slice(0, 3).map((friendName) => (
-                          <span
-                            key={friendName}
-                            className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[var(--brand-primary-soft)] text-[10px] font-bold text-[var(--brand-primary)]"
-                          >
-                            {getInitials(friendName)}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                    <span className="text-[12px] font-semibold text-[var(--ink-muted)]">
-                      {respectLabel}
-                    </span>
-                  </div>
-
-                  {/* Interaction Footer */}
-                  <div className="flex items-center gap-2 border-t border-[var(--border-subtle)] pt-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handleRespectClick(post.id)}
-                      aria-pressed={post.respectedByMe}
-                      className={`larch-flow-btn flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border px-3 text-[13px] font-bold ${
-                        poppingPostId === post.id ? 'larch-respect-pop' : ''
-                      }`}
-                      style={{
-                        backgroundColor: post.respectedByMe
-                          ? 'var(--brand-primary-soft)'
-                          : 'var(--bg-surface)',
-                        borderColor: post.respectedByMe
-                          ? 'var(--brand-primary)'
-                          : 'var(--border-subtle)',
-                        color: post.respectedByMe ? 'var(--brand-primary)' : 'var(--ink-primary)',
-                      }}
-                    >
-                      <HandHeart size={16} />
-                      <span>Respect</span>
-                      <span className="num-tabular">{post.respectCount}</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setExpandedCommentsPostId((prev) => (prev === post.id ? null : post.id))
-                      }
-                      aria-expanded={isCommentsOpen}
-                      className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
-                    >
-                      <MessageCircle size={16} />
-                      <span className="num-tabular">{post.comments.length}</span>
-                    </button>
-                  </div>
-
-                  {/* Expandable inline cheers */}
-                  {isCommentsOpen && (
-                    <div className="flex flex-col gap-2 rounded-2xl bg-[var(--bg-surface)] p-3">
-                      {post.comments.length === 0 ? (
-                        <p className="text-[12px] font-semibold text-[var(--ink-muted)]">
-                          No cheers yet. Leave a quick note for {post.authorName}.
-                        </p>
-                      ) : (
-                        <ul className="flex flex-col gap-1.5">
-                          {post.comments.map((comment) => (
-                            <li key={comment.id} className="text-[13px] leading-snug">
-                              <span className="font-bold text-[var(--ink-primary)]">
-                                {comment.author}:{' '}
-                              </span>
-                              <span className="font-medium text-[var(--ink-muted)]">
-                                {comment.text}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-
-                      <form
-                        onSubmit={(e) => handleCommentSubmit(post.id, e)}
-                        className="mt-1 flex items-center gap-2"
-                      >
-                        <input
-                          type="text"
-                          value={commentDrafts[post.id] ?? ''}
-                          onChange={(e) =>
-                            setCommentDrafts((prev) => ({ ...prev, [post.id]: e.target.value }))
-                          }
-                          maxLength={120}
-                          placeholder="Add a quick cheer..."
-                          aria-label={`Add a quick cheer for ${post.authorName}`}
-                          className="min-h-[44px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
-                        />
-                        <button
-                          type="submit"
-                          aria-label="Send cheer"
-                          className="larch-flow-btn flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
-                          style={{
-                            backgroundColor: 'var(--brand-primary)',
-                            color: 'var(--brand-primary-ink)',
-                          }}
-                        >
-                          <Send size={16} />
-                        </button>
-                      </form>
-                    </div>
-                  )}
-                </article>
-              );
-            })
-          )}
-        </section>
-      ) : subView === 'profiles' ? (
-        <section aria-label="Club Profiles" className="flex flex-col gap-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setProfileFilter('all')}
-                aria-pressed={profileFilter === 'all'}
-                className="min-h-[40px] rounded-lg border px-3.5 text-[12.5px] font-bold transition-colors"
-                style={{
-                  backgroundColor:
-                    profileFilter === 'all' ? 'var(--brand-primary-soft)' : 'var(--bg-surface-alt)',
-                  borderColor:
-                    profileFilter === 'all' ? 'var(--brand-primary)' : 'var(--border-subtle)',
-                  color: profileFilter === 'all' ? 'var(--brand-primary)' : 'var(--ink-muted)',
-                }}
-              >
-                All Lifters
-              </button>
-              <button
-                type="button"
-                onClick={() => setProfileFilter('following')}
-                aria-pressed={profileFilter === 'following'}
-                className="min-h-[40px] rounded-lg border px-3.5 text-[12.5px] font-bold transition-colors"
-                style={{
-                  backgroundColor:
-                    profileFilter === 'following'
-                      ? 'var(--brand-primary-soft)'
-                      : 'var(--bg-surface-alt)',
-                  borderColor:
-                    profileFilter === 'following' ? 'var(--brand-primary)' : 'var(--border-subtle)',
-                  color:
-                    profileFilter === 'following' ? 'var(--brand-primary)' : 'var(--ink-muted)',
-                }}
-              >
-                Following
-              </button>
-            </div>
-            <span className="num-tabular text-[12px] font-bold text-[var(--ink-muted)]">
-              {visibleProfiles.length} profiles
-            </span>
-          </div>
-
-          <div className="flex flex-col gap-3">
-            {visibleProfiles.map((member) => {
-              const isFollowing = Boolean(followingIds[member.id]);
-              return (
-                <article
-                  key={member.id}
-                  className="flex flex-col gap-3 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
-                  style={{ boxShadow: 'var(--shadow-card)' }}
-                >
-                  <div className="flex items-center justify-between gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedMemberId(member.id)}
-                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left cursor-pointer"
-                    >
-                      <div
-                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full font-display text-[13.5px] font-extrabold"
-                        style={{
-                          backgroundColor: 'var(--brand-primary-soft)',
-                          color: 'var(--brand-primary)',
-                        }}
-                      >
-                        {member.initials}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="truncate font-display text-[15px] font-bold text-[var(--ink-primary)]">
+                        )}
+                        <p className="mt-2.5 max-w-[124px] truncate font-display text-[13.5px] font-bold text-[var(--ink-primary)]">
                           {member.name}
                         </p>
-                        <p className="truncate text-[12px] font-semibold text-[var(--ink-muted)]">
-                          {member.handle} · {member.totalCheckpoints} checkpoints · {member.weeklyRhythm}d/wk
+                        <p className="max-w-[124px] truncate text-[11px] font-semibold text-[var(--ink-muted)]">
+                          {member.city}
                         </p>
-                      </div>
-                    </button>
+                      </button>
 
-                    <button
-                      type="button"
-                      onClick={() => handleToggleFollow(member.id)}
-                      aria-pressed={isFollowing}
-                      className="min-h-[36px] shrink-0 rounded-lg border px-3 text-[12px] font-bold transition-colors cursor-pointer"
-                      style={{
-                        backgroundColor: isFollowing
-                          ? 'var(--brand-primary-soft)'
-                          : 'var(--brand-primary)',
-                        borderColor: 'var(--brand-primary)',
-                        color: isFollowing
-                          ? 'var(--brand-primary)'
-                          : 'var(--brand-primary-ink)',
-                      }}
-                    >
-                      {isFollowing ? 'Following' : 'Follow'}
-                    </button>
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFollow(member.id)}
+                        aria-pressed={isFollowing}
+                        className="mt-3 min-h-[34px] w-full rounded-lg text-[12px] font-bold transition-colors cursor-pointer"
+                        style={{
+                          backgroundColor: isFollowing
+                            ? 'var(--brand-primary-soft)'
+                            : 'var(--brand-primary)',
+                          color: isFollowing
+                            ? 'var(--brand-primary)'
+                            : 'var(--brand-primary-ink)',
+                        }}
+                      >
+                        {isFollowing ? 'Following' : 'Follow'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
-                  {member.sharedSplitTitle && (
+          {feedPosts.length === 0 ? (
+            <div className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-6 text-center">
+              <p className="font-display text-[16px] font-bold text-[var(--ink-primary)]">
+                Follow people to see their workouts in your feed.
+              </p>
+              <button
+                type="button"
+                onClick={() => setSubView('discover')}
+                className="larch-flow-btn mt-4 min-h-[44px] rounded-xl bg-[var(--brand-primary)] px-5 text-[13px] font-bold text-[var(--brand-primary-ink)]"
+              >
+                Discover Athletes
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3.5">
+              {feedPosts.map((post) => renderPostCard(post, false))}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* VIEW 2: DISCOVER (Search + Real Photo Athlete IDs + Visual Workout Cards) */}
+      {subView === 'discover' && (
+        <section aria-label="Discover Athletes" className="flex flex-col gap-3.5">
+          <label className="relative flex items-center">
+            <Search
+              size={15}
+              className="pointer-events-none absolute left-3.5 text-[var(--ink-muted)]"
+            />
+            <input
+              type="search"
+              value={discoverQuery}
+              onChange={(e) => setDiscoverQuery(e.target.value)}
+              placeholder="Search lifters, cities, or splits..."
+              aria-label="Discover lifters and splits"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] pr-3.5 pl-10 text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
+            />
+          </label>
+
+          {/* Horizontal Photo-Based Athlete IDs */}
+          {discoveredProfiles.length > 0 ? (
+            <div className="-mx-4 flex gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {discoveredProfiles.map((member) => {
+                const isFollowing = Boolean(followingIds[member.id]);
+                return (
+                  <div
+                    key={`discover-${member.id}`}
+                    className="flex w-[150px] shrink-0 flex-col overflow-hidden rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]"
+                    style={{ boxShadow: 'var(--shadow-card)' }}
+                  >
                     <button
                       type="button"
                       onClick={() => setSelectedMemberId(member.id)}
-                      className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface)] px-3.5 py-2.5 text-left transition-colors hover:bg-[var(--brand-primary-soft)] cursor-pointer"
+                      className="relative h-[118px] w-full overflow-hidden bg-[var(--bg-surface)] text-left cursor-pointer"
                     >
-                      <div className="min-w-0">
-                        <p className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-[0.06em] text-[var(--brand-primary)] uppercase">
-                          <Dumbbell size={11} />
-                          <span>Shared Split</span>
-                        </p>
-                        <p className="truncate text-[13.5px] font-bold text-[var(--ink-primary)]">
-                          {member.sharedSplitTitle}
-                        </p>
-                      </div>
-                      <ChevronRight size={16} className="shrink-0 text-[var(--ink-muted)]" />
+                      {member.avatarUrl ? (
+                        <img
+                          src={member.avatarUrl}
+                          alt={member.name}
+                          className="h-full w-full object-cover object-top"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center font-display text-[20px] font-extrabold text-[var(--brand-primary)]">
+                          {member.initials}
+                        </div>
+                      )}
+                      <div
+                        aria-hidden="true"
+                        className="absolute inset-x-0 bottom-0 h-12"
+                        style={{
+                          background:
+                            'linear-gradient(180deg, transparent 0%, rgba(10,9,7,0.82) 100%)',
+                        }}
+                      />
+                      <p className="absolute right-2.5 bottom-2 left-2.5 truncate font-display text-[13px] font-bold text-white">
+                        {member.name}
+                      </p>
                     </button>
-                  )}
-                </article>
+                    <div className="flex flex-1 flex-col justify-between gap-2 p-2.5">
+                      <div className="min-w-0">
+                        <p className="truncate text-[11px] font-semibold text-[var(--ink-muted)]">
+                          {member.city} · {member.weeklyRhythm}d/wk
+                        </p>
+                        {member.sharedSplitTitle && (
+                          <p className="mt-0.5 truncate text-[11.5px] font-bold text-[var(--ink-primary)]">
+                            {member.sharedSplitTitle}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleFollow(member.id)}
+                        aria-pressed={isFollowing}
+                        className="min-h-[34px] w-full rounded-lg text-[11.5px] font-bold transition-colors cursor-pointer"
+                        style={{
+                          backgroundColor: isFollowing
+                            ? 'var(--brand-primary-soft)'
+                            : 'var(--brand-primary)',
+                          color: isFollowing
+                            ? 'var(--brand-primary)'
+                            : 'var(--brand-primary-ink)',
+                        }}
+                      >
+                        {isFollowing ? 'Following' : 'Follow'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <p className="rounded-xl bg-[var(--bg-surface)] px-3.5 py-3 text-center text-[12.5px] font-semibold text-[var(--ink-muted)]">
+              No matching lifters found.
+            </p>
+          )}
+
+          {/* Visual Discover Workout Stream */}
+          <div className="flex flex-col gap-3.5">
+            {discoverPosts.map((post) => renderPostCard(post, true))}
+          </div>
+        </section>
+      )}
+
+      {/* VIEW 3: YOUR PROFILE (Inside Connect Tab!) */}
+      {subView === 'profile' && (
+        <section aria-label="Your Profile" className="flex flex-col gap-4">
+          {/* Top Handle + Edit / Share / Settings Row */}
+          <div className="flex items-center justify-between gap-2">
+            <p className="truncate font-display text-[19px] font-extrabold text-[var(--ink-primary)]">
+              {displayHandle}
+            </p>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                aria-label="Edit profile"
+                onClick={() => onOpenSettings?.(true)}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)]"
+              >
+                <Pencil size={15} />
+              </button>
+              <button
+                type="button"
+                aria-label="Share profile"
+                onClick={() => void handleShareProfile()}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)]"
+              >
+                {sharedProfileNotice ? <Check size={15} className="text-[var(--brand-primary)]" /> : <Share2 size={15} />}
+              </button>
+              <button
+                type="button"
+                aria-label="Open Settings"
+                onClick={() => onOpenSettings?.(false)}
+                className="flex h-9 w-9 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)]"
+              >
+                <Settings size={15} />
+              </button>
+            </div>
+          </div>
+
+          {/* Identity + Workouts / Followers / Following */}
+          <div className="flex items-center gap-4">
+            {profile.avatarUrl ? (
+              <img
+                src={profile.avatarUrl}
+                alt={profile.name}
+                className="h-16 w-16 shrink-0 rounded-full object-cover object-top"
+              />
+            ) : (
+              <div
+                className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full font-display text-[20px] font-extrabold"
+                style={{
+                  backgroundColor: 'var(--brand-primary)',
+                  color: 'var(--brand-primary-ink)',
+                }}
+              >
+                {getInitials(profile.name)}
+              </div>
+            )}
+
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
+                {profile.name}
+              </p>
+              <div className="mt-1.5 grid grid-cols-3 gap-2">
+                <div>
+                  <p className="text-[11px] font-semibold text-[var(--ink-muted)]">Workouts</p>
+                  <p className="num-tabular font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
+                    {checkpoints.length}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold text-[var(--ink-muted)]">Friends</p>
+                  <p className="num-tabular font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
+                    {acceptedFriends.length}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold text-[var(--ink-muted)]">Following</p>
+                  <p className="num-tabular font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
+                    {followingCount}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {profile.bio && (
+            <p className="text-[13px] leading-snug font-medium text-[var(--ink-muted)]">
+              {profile.bio}
+              {profile.city ? ` · ${profile.city}` : ''}
+            </p>
+          )}
+
+          {/* Profile Completion Banner */}
+          {profileCompletionPct < 100 && (
+            <button
+              type="button"
+              onClick={() => (onOpenStage2 ? onOpenStage2() : onOpenSettings?.(true))}
+              className="larch-flow-btn flex min-h-[48px] w-full items-center justify-between rounded-[14px] border border-[var(--brand-primary)]/40 bg-[var(--brand-primary-soft)] px-4 py-3 text-left"
+            >
+              <span className="num-tabular text-[13.5px] font-bold text-[var(--ink-primary)]">
+                Your profile is {profileCompletionPct}% finished
+              </span>
+              <ChevronRight size={17} className="shrink-0 text-[var(--brand-primary)]" />
+            </button>
+          )}
+
+          {/* Activity Chart Card + Metric Switcher */}
+          <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4">
+            {profileChartBars.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-6 text-center text-[var(--ink-muted)]">
+                <BarChart3 size={28} strokeWidth={1.7} />
+                <p className="mt-2 text-[13px] font-semibold">No workouts logged yet</p>
+              </div>
+            ) : (
+              <div className="flex h-[112px] items-end justify-between gap-2 pt-3">
+                {profileChartBars.map((bar) => (
+                  <div key={bar.id} className="flex flex-1 flex-col items-center gap-1.5">
+                    <span className="num-tabular text-[10px] font-bold text-[var(--ink-muted)]">
+                      {bar.rawLabel}
+                    </span>
+                    <div className="flex h-[68px] w-full items-end justify-center">
+                      <div
+                        className="w-full max-w-[26px] rounded-t-md bg-[var(--brand-primary)] transition-all duration-300"
+                        style={{ height: `${bar.pct}%` }}
+                      />
+                    </div>
+                    <span className="num-tabular text-[10px] font-bold text-[var(--ink-muted)]">
+                      {bar.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            {(
+              [
+                { id: 'sessions', label: 'Sessions' },
+                { id: 'sets', label: 'Sets' },
+                { id: 'volume', label: 'Volume' },
+              ] as const
+            ).map((m) => {
+              const active = profileMetric === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setProfileMetric(m.id)}
+                  aria-pressed={active}
+                  className="min-h-[36px] rounded-full border px-4 text-[12.5px] font-bold transition-colors cursor-pointer"
+                  style={{
+                    backgroundColor: active
+                      ? 'var(--brand-primary)'
+                      : 'var(--bg-surface-alt)',
+                    borderColor: active ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                    color: active ? 'var(--brand-primary-ink)' : 'var(--ink-primary)',
+                  }}
+                >
+                  {m.label}
+                </button>
               );
             })}
           </div>
+
+          {/* 2x2 Dashboard Shortcuts */}
+          <div>
+            <h2 className="font-display text-[15px] font-extrabold text-[var(--ink-primary)]">
+              Dashboard
+            </h2>
+            <div className="mt-2.5 grid grid-cols-2 gap-2.5">
+              {[
+                {
+                  label: 'Statistics',
+                  Icon: TrendingUp,
+                  onClick: () => onJumpToTab?.('stats', 'overview'),
+                },
+                {
+                  label: 'Exercises',
+                  Icon: Dumbbell,
+                  onClick: () => onJumpToTab?.('stats', 'lifts'),
+                },
+                {
+                  label: 'Body Map',
+                  Icon: BarChart3,
+                  onClick: () => onJumpToTab?.('stats', 'muscles'),
+                },
+                {
+                  label: 'Plan',
+                  Icon: CalendarRange,
+                  onClick: () => onJumpToTab?.('plan'),
+                },
+              ].map(({ label, Icon, onClick }) => (
+                <button
+                  key={label}
+                  type="button"
+                  onClick={onClick}
+                  className="larch-flow-btn flex min-h-[52px] items-center gap-2.5 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-left text-[13.5px] font-bold text-[var(--ink-primary)] hover:border-[var(--brand-primary)]"
+                >
+                  <Icon size={17} className="shrink-0 text-[var(--brand-primary)]" />
+                  <span>{label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Recent Workouts */}
+          <div>
+            <h2 className="font-display text-[15px] font-extrabold text-[var(--ink-primary)]">
+              Workouts
+            </h2>
+            {recentOwnWorkouts.length === 0 ? (
+              <div className="mt-2.5 flex flex-col items-center rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-7 text-center">
+                <Dumbbell size={26} className="text-[var(--ink-muted)]" />
+                <p className="mt-2 text-[13.5px] font-semibold text-[var(--ink-muted)]">
+                  No workouts yet
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onJumpToTab?.('log')}
+                  className="mt-3 text-[13px] font-bold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                >
+                  Start tracking here
+                </button>
+              </div>
+            ) : (
+              <div className="mt-2.5 flex flex-col gap-2">
+                {recentOwnWorkouts.map((cp) => (
+                  <button
+                    key={cp.id}
+                    type="button"
+                    onClick={() => onOpenCheckpointLogs?.(cp.id)}
+                    className="flex items-center justify-between gap-3 rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 py-3 text-left hover:border-[var(--brand-primary)]"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-display text-[14px] font-bold text-[var(--ink-primary)]">
+                        {cp.title}
+                      </p>
+                      <p className="num-tabular text-[11.5px] font-semibold text-[var(--ink-muted)]">
+                        #{cp.checkpointNumber} · {cp.dateISO} · {cp.exercises.length} exercises
+                      </p>
+                    </div>
+                    <ChevronRight size={16} className="shrink-0 text-[var(--ink-muted)]" />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </section>
-      ) : (
+      )}
+
+      {/* VIEW 4: MUTUAL FRIENDS BOARD */}
+      {subView === 'board' && (
         <section aria-label="Friends Board" className="flex flex-col gap-4">
-          {/* Calm honesty strip */}
           <div className="flex items-start gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-3">
             <ShieldCheck size={18} className="mt-0.5 shrink-0 text-[var(--brand-primary)]" />
             <p className="text-[13px] leading-snug font-semibold text-[var(--ink-primary)]">
@@ -864,13 +1268,12 @@ export const ClubTab: React.FC<ClubTabProps> = ({
             </p>
           </div>
 
-          {/* Period toggle */}
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => setBoardPeriod('month')}
               aria-pressed={boardPeriod === 'month'}
-              className="min-h-[44px] rounded-xl border px-4 text-[13px] font-bold transition-colors"
+              className="min-h-[40px] rounded-xl border px-4 text-[12.5px] font-bold transition-colors"
               style={{
                 backgroundColor:
                   boardPeriod === 'month' ? 'var(--brand-primary-soft)' : 'var(--bg-surface-alt)',
@@ -885,7 +1288,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
               type="button"
               onClick={() => setBoardPeriod('all')}
               aria-pressed={boardPeriod === 'all'}
-              className="min-h-[44px] rounded-xl border px-4 text-[13px] font-bold transition-colors"
+              className="min-h-[40px] rounded-xl border px-4 text-[12.5px] font-bold transition-colors"
               style={{
                 backgroundColor:
                   boardPeriod === 'all' ? 'var(--brand-primary-soft)' : 'var(--bg-surface-alt)',
@@ -898,12 +1301,11 @@ export const ClubTab: React.FC<ClubTabProps> = ({
             </button>
           </div>
 
-          {/* Ranked Mutual Friends List */}
           <div className="flex flex-col gap-2.5">
             {boardRows.map((row, index) => (
               <div
                 key={row.id}
-                className="flex min-h-[68px] items-center justify-between gap-3 rounded-[18px] bg-[var(--bg-surface-alt)] px-3.5 py-3"
+                className="flex min-h-[64px] items-center justify-between gap-3 rounded-[18px] bg-[var(--bg-surface-alt)] px-3.5 py-3"
                 style={{
                   border: row.isSelf
                     ? '2px solid var(--brand-primary)'
@@ -927,19 +1329,13 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                     {row.initials}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate text-[15px] font-bold text-[var(--ink-primary)]">
+                    <p className="truncate text-[14.5px] font-bold text-[var(--ink-primary)]">
                       {row.name}
                     </p>
-                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[12px] font-semibold text-[var(--ink-muted)]">
-                      <span className="num-tabular">
-                        {row.weeklyDone}/{row.weeklyTarget} wk
-                      </span>
-                      {row.eventPrepLabel && (
-                        <span className="text-[11px] font-bold text-[var(--brand-accent)]">
-                          · {row.eventPrepLabel}
-                        </span>
-                      )}
-                    </div>
+                    <p className="num-tabular mt-0.5 truncate text-[12px] font-semibold text-[var(--ink-muted)]">
+                      {row.weeklyDone}/{row.weeklyTarget} wk
+                      {row.eventPrepLabel ? ` · ${row.eventPrepLabel}` : ''}
+                    </p>
                   </div>
                 </div>
 
@@ -947,17 +1343,16 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                   <p className="num-tabular font-display text-[18px] font-extrabold text-[var(--ink-primary)]">
                     {row.score}
                   </p>
-                  <p className="text-[11px] font-semibold text-[var(--ink-muted)]">checkpoints</p>
+                  <p className="text-[11px] font-semibold text-[var(--ink-muted)]">sessions</p>
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Pending Mutual Requests */}
           {pendingFriends.length > 0 && (
             <div className="flex flex-col gap-2.5">
               <h2 className="font-display text-[15px] font-bold text-[var(--ink-primary)]">
-                Pending Mutual Requests
+                Pending Requests
               </h2>
               {pendingFriends.map((req) => (
                 <div
@@ -969,33 +1364,33 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                       {req.initials}
                     </div>
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-[15px] font-bold text-[var(--ink-primary)]">
+                      <p className="truncate text-[14.5px] font-bold text-[var(--ink-primary)]">
                         {req.name}
                       </p>
                       <p className="text-[12px] font-semibold text-[var(--ink-muted)]">
-                        Code {req.inviteCode} · {req.allCheckpoints} checkpoints
+                        Code {req.inviteCode} · {req.allCheckpoints} sessions
                       </p>
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
-                      onClick={() => onAcceptFriend(req.id)}
-                      className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold"
+                      onClick={() => void onAcceptFriend(req.id)}
+                      className="larch-flow-btn flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl text-[13px] font-bold"
                       style={{
                         backgroundColor: 'var(--brand-primary)',
                         color: 'var(--brand-primary-ink)',
                       }}
                     >
-                      <UserCheck size={16} />
+                      <UserCheck size={15} />
                       <span>Accept</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => onDeclineFriend(req.id)}
-                      className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[13px] font-bold text-[var(--ink-primary)]"
+                      onClick={() => void onDeclineFriend(req.id)}
+                      className="larch-flow-btn flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[13px] font-bold text-[var(--ink-primary)]"
                     >
-                      <X size={16} />
+                      <X size={15} />
                       <span>Decline</span>
                     </button>
                   </div>
@@ -1004,20 +1399,19 @@ export const ClubTab: React.FC<ClubTabProps> = ({
             </div>
           )}
 
-          {/* Bottom Invite CTA */}
           <button
             type="button"
             onClick={() => {
               setInviteFeedback(null);
               setInviteOpen(true);
             }}
-            className="larch-flow-btn flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl text-[15px] font-bold"
+            className="larch-flow-btn flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl text-[14.5px] font-bold"
             style={{
               backgroundColor: 'var(--brand-primary)',
               color: 'var(--brand-primary-ink)',
             }}
           >
-            <UserPlus size={18} />
+            <UserPlus size={17} />
             <span>Invite a Training Partner</span>
           </button>
         </section>
@@ -1054,7 +1448,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                 </span>
                 <button
                   type="button"
-                  onClick={handleCopyCode}
+                  onClick={() => void handleCopyCode()}
                   className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[13px] font-bold text-[var(--ink-primary)]"
                 >
                   {copiedCode ? <Check size={15} /> : <Copy size={15} />}
@@ -1063,7 +1457,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
               </div>
             </div>
 
-            <form onSubmit={handleAddFriendSubmit} className="flex flex-col gap-3">
+            <form onSubmit={(e) => void handleAddFriendSubmit(e)} className="flex flex-col gap-3">
               <span className="text-[12px] font-bold tracking-wide text-[var(--ink-muted)] uppercase">
                 Add Friend by Code
               </span>

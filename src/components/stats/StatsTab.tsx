@@ -1,6 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  Activity,
   ArrowRight,
   Calculator,
   Camera,
@@ -9,7 +8,7 @@ import {
   Loader2,
   Lock,
   Plus,
-  Sparkles,
+  Share2,
   Trash2,
   TrendingUp,
 } from 'lucide-react';
@@ -18,7 +17,6 @@ import {
   type BodyDiagramGender,
   type CoworkPlanResponse,
   type CoworkPlannedSession,
-  type JourneyWrapResponse,
   type LocalProgressPhoto,
   type MuscleGroup,
   type MuscleMapMode,
@@ -34,7 +32,7 @@ import {
   computeMuscleAnalytics,
   estimateEpley1RM,
 } from '../../lib/proLifter';
-import { fetchCoworkWeeklyPlan, fetchJourneyWrap } from '../../lib/sarvamClient';
+import { fetchCoworkWeeklyPlan } from '../../lib/sarvamClient';
 import { computeDaysOut, computeTotalVolume } from '../../lib/workoutLogic';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
 import { FlowButton } from '../fcore';
@@ -75,9 +73,9 @@ function formatVolumeLabel(kgTotal: number): string {
 }
 
 function getHeatmapCellColor(level: 0 | 1 | 2 | 3): string {
-  if (level === 0) return 'var(--bg-surface)';
-  if (level === 1) return 'color-mix(in srgb, var(--brand-primary) 28%, var(--bg-surface-alt))';
-  if (level === 2) return 'color-mix(in srgb, var(--brand-primary) 62%, var(--bg-surface-alt))';
+  if (level === 0) return 'color-mix(in srgb, var(--ink-muted) 16%, var(--bg-canvas))';
+  if (level === 1) return 'color-mix(in srgb, var(--brand-primary) 36%, var(--bg-surface))';
+  if (level === 2) return 'color-mix(in srgb, var(--brand-primary) 68%, var(--bg-surface))';
   return 'var(--brand-primary)';
 }
 
@@ -111,8 +109,6 @@ export const StatsTab: React.FC<StatsTabProps> = ({
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroup | 'all'>('all');
   const [hoveredDay, setHoveredDay] = useState<{ dateISO: string; label: string } | null>(null);
 
-  const [wrapData, setWrapData] = useState<JourneyWrapResponse | null>(null);
-  const [wrapLoading, setWrapLoading] = useState(false);
   const [coworkData, setCoworkData] = useState<CoworkPlanResponse | null>(null);
   const [coworkLoading, setCoworkLoading] = useState(false);
 
@@ -224,25 +220,6 @@ export const StatsTab: React.FC<StatsTabProps> = ({
   const afterPhoto = sortedPhotos[sortedPhotos.length - 1];
   const latestCheckpoint = checkpoints[checkpoints.length - 1];
 
-  const handleGenerateWrap = async () => {
-    setWrapLoading(true);
-    try {
-      const res = await fetchJourneyWrap({
-        userName: profile.name,
-        totalCheckpoints: checkpoints.length,
-        weeklyDone,
-        weeklyRhythm: profile.weeklyRhythm,
-        topMuscles,
-        eventPrepName: profile.activeEventPrep?.name,
-        daysOut: daysOut ?? undefined,
-        languageCode: activeLanguage,
-      });
-      setWrapData(res);
-    } finally {
-      setWrapLoading(false);
-    }
-  };
-
   const handleAskCowork = async () => {
     setCoworkLoading(true);
     try {
@@ -331,7 +308,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
         <div
           role="tablist"
           aria-label="Stats sections"
-          className="sticky top-2 z-20 flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-white/92 p-1 shadow-[var(--shadow-card)] backdrop-blur-md"
+          className="sticky top-2 z-20 flex items-center gap-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]/95 p-1 shadow-[var(--shadow-card)] backdrop-blur-md"
         >
           {(
             [
@@ -438,30 +415,28 @@ export const StatsTab: React.FC<StatsTabProps> = ({
               aria-label="16-week activity heatmap"
               className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
-                    16-Week Consistency Grid
-                  </h2>
-                  <p className="text-[12px] font-medium text-[var(--ink-muted)]">
-                    {hoveredDay
-                      ? `${hoveredDay.dateISO} · ${hoveredDay.label}`
-                      : 'Hover or tap any day to inspect your checkpoints.'}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 text-[11px] font-semibold text-[var(--ink-muted)]">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="truncate font-display text-[15.5px] font-extrabold text-[var(--ink-primary)]">
+                  16-Week Consistency Grid
+                </h2>
+                <div className="flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[var(--ink-muted)]">
                   <span>Rest</span>
                   {([0, 1, 2, 3] as const).map((lvl) => (
                     <span
                       key={lvl}
                       aria-hidden="true"
-                      className="h-3 w-3 rounded-[3px]"
+                      className="h-2.5 w-2.5 rounded-[3px] border border-[var(--border-subtle)]"
                       style={{ backgroundColor: getHeatmapCellColor(lvl) }}
                     />
                   ))}
                   <span>Full</span>
                 </div>
               </div>
+              <p className="mt-1 h-[18px] truncate text-[12px] font-medium text-[var(--ink-muted)]">
+                {hoveredDay
+                  ? `${hoveredDay.dateISO} · ${hoveredDay.label}`
+                  : 'Tap any day to inspect.'}
+              </p>
 
               <div className="mt-3.5 overflow-x-auto pb-1">
                 <div className="inline-grid grid-flow-col grid-rows-7 gap-1.5">
@@ -478,7 +453,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                         onMouseEnter={() => setHoveredDay({ dateISO: cell.dateISO, label })}
                         onFocus={() => setHoveredDay({ dateISO: cell.dateISO, label })}
                         onClick={() => setHoveredDay({ dateISO: cell.dateISO, label })}
-                        className="h-3.5 w-3.5 rounded-[4px] transition-transform hover:scale-110 focus-visible:scale-110"
+                        className="h-3.5 w-3.5 rounded-[4px] border border-[var(--border-subtle)] transition-transform hover:scale-110 focus-visible:scale-110"
                         style={{ backgroundColor: getHeatmapCellColor(cell.level) }}
                       />
                     );
@@ -544,80 +519,31 @@ export const StatsTab: React.FC<StatsTabProps> = ({
             </section>
           </div>
 
-          {/* Sarvam Token Factory Weekly Wrap + Sarvam Cowork Coach */}
-          <div className="grid grid-cols-1 gap-4">
-            <section className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-[11px] font-extrabold tracking-[0.06em] text-[var(--brand-primary)] uppercase">
-                    Sarvam Token Factory
-                  </span>
-                  <h2 className="mt-0.5 font-display text-[17px] font-extrabold text-[var(--ink-primary)]">
-                    Weekly Consistency Wrap
+          {/* Weekly Coach (Sleek Minimal Card, Weekly Wrap Removed) */}
+          <div className="grid grid-cols-1 gap-3.5">
+            <section className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <h2 className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
+                    Weekly Coach
                   </h2>
-                </div>
-                <FlowButton
-                  variant="primary"
-                  size="sm"
-                  disabled={wrapLoading}
-                  onClick={() => void handleGenerateWrap()}
-                  className="min-h-[44px] shrink-0"
-                >
-                  {wrapLoading ? (
-                    <Loader2 size={14} className="animate-spin" />
-                  ) : (
-                    <Sparkles size={14} />
-                  )}
-                  <span>{wrapLoading ? 'Writing...' : wrapData ? 'Refresh Wrap' : 'Generate Wrap'}</span>
-                </FlowButton>
-              </div>
-
-              {wrapData ? (
-                <div className="mt-3.5 rounded-[16px] bg-[var(--bg-canvas)] p-3.5">
-                  <p className="font-display text-[15px] font-extrabold text-[var(--ink-primary)]">
-                    {wrapData.headline}
-                  </p>
-                  <p className="mt-1.5 text-[13px] leading-relaxed font-medium text-[var(--ink-primary)]">
-                    {wrapData.summary}
-                  </p>
-                  <p className="mt-2 rounded-[10px] bg-[var(--brand-primary-soft)] px-3 py-2 text-[12px] font-bold text-[var(--brand-primary)]">
-                    {wrapData.pacingCue}
+                  <p className="mt-0.5 text-[12.5px] font-medium text-[var(--ink-muted)]">
+                    3 next sessions from your recent load.
                   </p>
                 </div>
-              ) : (
-                <p className="mt-3 text-[13px] leading-relaxed font-medium text-[var(--ink-muted)]">
-                  Get a calm reflection on your weekly consistency, muscle focus, and pacing without pressure.
-                </p>
-              )}
-            </section>
-
-            <section className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-[11px] font-extrabold tracking-[0.06em] text-[var(--brand-primary)] uppercase">
-                    Sarvam Cowork
-                  </span>
-                  <h2 className="mt-0.5 font-display text-[17px] font-extrabold text-[var(--ink-primary)]">
-                    Weekly Cowork Coach
-                  </h2>
-                </div>
-                <FlowButton
-                  variant="outline"
-                  size="sm"
+                <button
+                  type="button"
                   disabled={coworkLoading}
                   onClick={() => void handleAskCowork()}
-                  className="min-h-[44px] shrink-0"
+                  className="larch-flow-btn inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 text-[12.5px] font-bold text-[var(--ink-primary)] disabled:opacity-60"
                 >
-                  {coworkLoading ? (
-                    <Loader2 size={14} className="animate-spin" />
-                  ) : (
-                    <Activity size={14} />
-                  )}
-                  <span>{coworkLoading ? 'Planning...' : coworkData ? 'Refresh Coach' : 'Ask Cowork Coach'}</span>
-                </FlowButton>
+                  {coworkLoading ? <Loader2 size={13} className="animate-spin" /> : null}
+                  <span>{coworkLoading ? 'Planning...' : coworkData ? 'Refresh' : 'Plan Week'}</span>
+                  {!coworkLoading && <ArrowRight size={13} />}
+                </button>
               </div>
 
-              {coworkData ? (
+              {coworkData && (
                 <div className="mt-3.5 flex flex-col gap-2">
                   <p className="font-display text-[14px] font-bold text-[var(--ink-primary)]">
                     {coworkData.coachHeadline}
@@ -646,10 +572,6 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                     </div>
                   ))}
                 </div>
-              ) : (
-                <p className="mt-3 text-[13px] leading-relaxed font-medium text-[var(--ink-muted)]">
-                  Let Cowork plan your next 3 balanced workouts from your recent muscle load and load any session straight into Log.
-                </p>
               )}
             </section>
           </div>
@@ -1201,7 +1123,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                     onClick={() => onCreateStory(latestCheckpoint.id)}
                     className="min-h-[48px]"
                   >
-                    <Sparkles size={14} />
+                    <Share2 size={14} />
                     <span>Create 9:16 Journey Story</span>
                   </FlowButton>
                 )}

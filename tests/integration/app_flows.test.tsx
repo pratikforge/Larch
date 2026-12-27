@@ -11,9 +11,11 @@ describe('Tier 3: Larch Core UI Flows, Overlays & Privacy', () => {
     await resetLocalDatabase();
   });
 
-  it('renders seasonal welcome with zero auth wall and supports 1-click Demo Account preview', async () => {
+  it('renders playing-card welcome with zero auth wall and supports 1-click Demo Account preview', async () => {
     render(<App />);
     expect(await screen.findByText(/Show up for your own journey/i)).toBeInTheDocument();
+    // Language dropdown removed from onboarding screen (lives in Settings)
+    expect(screen.queryByRole('combobox', { name: /Choose language/i })).not.toBeInTheDocument();
     const demoBtn = screen.getByRole('button', { name: /Preview Demo Account/i });
     await act(async () => {
       fireEvent.click(demoBtn);
@@ -50,40 +52,75 @@ describe('Tier 3: Larch Core UI Flows, Overlays & Privacy', () => {
     expect(screen.getByText(/Stored only on your device/i)).toBeInTheDocument();
   });
 
-  it('shows Mutual Friends Leaderboard inside Tab 3 Club with zero global stranger ranking', async () => {
+  it('shows Feed, Discover with search, embedded Profile, and Mutual Friends Board inside Connect with zero Self-logged slop', async () => {
     render(<App />);
     const demoBtn = await screen.findByRole('button', { name: /Preview Demo Account/i });
     await act(async () => {
       fireEvent.click(demoBtn);
     });
     await act(async () => {
-      fireEvent.click(await screen.findByRole('tab', { name: /Club/i }));
+      fireEvent.click(await screen.findByRole('tab', { name: /Connect/i }));
     });
     await waitFor(() => {
-      expect(screen.getAllByText(/Self-logged/i).length).toBeGreaterThan(0);
+      expect(screen.queryByText(/Self-logged/i)).not.toBeInTheDocument();
+      expect(screen.queryByRole('combobox', { name: /Feed translation language/i })).not.toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Discover/i })).toBeInTheDocument();
+      expect(screen.getByRole('tab', { name: /Profile/i })).toBeInTheDocument();
     });
+
+    // Discover tab -> Search box present
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: /Friends Board/i }));
+      fireEvent.click(screen.getByRole('tab', { name: /Discover/i }));
+    });
+    expect(
+      await screen.findByRole('searchbox', { name: /Discover lifters and splits/i }),
+    ).toBeInTheDocument();
+
+    // Profile tab inside Connect -> Dashboard & Workouts visible
+    await act(async () => {
+      fireEvent.click(screen.getByRole('tab', { name: /Profile/i }));
+    });
+    expect(await screen.findByText(/Dashboard/i)).toBeInTheDocument();
+
+    // Board tab -> Mutual Friends honesty strip
+    await act(async () => {
+      fireEvent.click(screen.getByRole('tab', { name: /Board/i }));
     });
     expect(await screen.findByText(/Real friends keep it honest/i)).toBeInTheDocument();
   });
 
-  it('switches live UI into Indian languages across all 10 Indian languages plus English', async () => {
+  it('switches live UI into Indian languages via Settings dropdown and opens Edit Profile without Weekly Goal', async () => {
     const hiCopy = getCopy('hi-IN');
     render(<App />);
-    const hindiBtn = await screen.findByRole('button', { name: /हिन्दी/i });
-    await act(async () => {
-      fireEvent.click(hindiBtn);
-    });
-    expect(await screen.findByText(hiCopy.welcomeHeadline)).toBeInTheDocument();
-
-    const demoBtn = screen.getByRole('button', { name: hiCopy.previewDemoCta });
+    const demoBtn = await screen.findByRole('button', { name: /Preview Demo Account/i });
     await act(async () => {
       fireEvent.click(demoBtn);
     });
+
+    // You header no longer duplicates App language dropdown
+    expect(screen.queryByRole('combobox', { name: /App language/i })).not.toBeInTheDocument();
+
+    // Open Settings -> confirm clean grouped UI, 11-language dropdown, no OTA subtitle, no Weekly Goal in Edit Profile
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Settings$/i }));
+    });
+    expect(await screen.findByRole('heading', { name: /^Settings$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/OTA themes\.json/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Powered by 11 Sarvam/i)).not.toBeInTheDocument();
+
     const langSelect = (await screen.findByRole('combobox', {
       name: /App language/i,
     })) as HTMLSelectElement;
     expect(langSelect.options.length).toBe(11);
+    await act(async () => {
+      fireEvent.change(langSelect, { target: { value: 'hi-IN' } });
+    });
+    expect(await screen.findByText(hiCopy.voicePartnerBtn)).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Profile/i }));
+    });
+    expect(await screen.findByRole('heading', { name: /^Edit Profile$/i })).toBeInTheDocument();
+    expect(screen.queryByText(/Weekly Goal/i)).not.toBeInTheDocument();
   });
 });

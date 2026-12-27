@@ -8,7 +8,6 @@ import {
   Plus,
   Repeat2,
   Search,
-  Sparkles,
 } from 'lucide-react';
 import {
   ALL_MUSCLE_GROUPS,
@@ -398,7 +397,6 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
               <p className="font-display text-[14px] font-bold text-[var(--ink-primary)]">
                 Create Custom Exercise
               </p>
-              <Sparkles size={14} className="text-[var(--brand-primary)]" />
             </div>
             <input
               type="text"

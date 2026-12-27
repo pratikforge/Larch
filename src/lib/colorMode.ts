@@ -63,6 +63,19 @@ export function applyColorMode(mode: ColorMode): void {
     // Ignore storage restrictions
   }
 
+  const nativeBars = (
+    window as unknown as {
+      LarchNativeSystemBars?: { setDarkMode?: (isDark: boolean) => void };
+    }
+  ).LarchNativeSystemBars;
+  if (nativeBars && typeof nativeBars.setDarkMode === 'function') {
+    try {
+      nativeBars.setDarkMode(mode === 'dark');
+    } catch {
+      // Ignore bridge error outside Android shell
+    }
+  }
+
   window.dispatchEvent(new CustomEvent<ColorMode>(CUSTOM_EVENT, { detail: mode }));
 }
 
@@ -72,9 +85,7 @@ export function useColorMode(): [ColorMode, (next: ColorMode) => void, () => voi
   useEffect(() => {
     const initial = readColorMode();
     setModeState(initial);
-    if (initial === 'dark') {
-      applyColorMode('dark');
-    }
+    applyColorMode(initial);
 
     const onCustom = (ev: Event) => {
       const next = (ev as CustomEvent<ColorMode>).detail;

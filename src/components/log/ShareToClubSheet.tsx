@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Award, CheckCircle2, Globe, Lock, Send, UserPlus, Users } from 'lucide-react';
+import { Award, Globe, Lock, Send, UserPlus, Users } from 'lucide-react';
 import type { ClubPost, ClubVisibility, UserProfile, WorkoutCheckpoint } from '../../contracts/types';
 import { ModalShell } from '../common/ModalShell';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
@@ -67,7 +67,7 @@ export const ShareToClubSheet: React.FC<ShareToClubSheetProps> = ({
 
   return (
     <ModalShell
-      title="Share to Club"
+      title="Share to Connect"
       subtitle={`Checkpoint #${checkpoint.checkpointNumber} · ${checkpoint.title}`}
       onClose={onClose}
       variant="sheet"
@@ -119,10 +119,6 @@ export const ShareToClubSheet: React.FC<ShareToClubSheetProps> = ({
         <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] font-bold text-[var(--ink-primary)]">{profile.name}</span>
-            <span className="inline-flex items-center gap-1 text-[11px] font-bold tracking-wide text-[var(--ink-muted)] uppercase">
-              <CheckCircle2 size={12} />
-              Self-logged
-            </span>
           </div>
 
           <div className="mt-2.5 flex items-center gap-3">
@@ -217,7 +213,7 @@ export const ShareToClubSheet: React.FC<ShareToClubSheetProps> = ({
           }}
         >
           <Send size={17} />
-          <span>{submitting ? 'Posting...' : 'Post to Club'}</span>
+          <span>{submitting ? 'Posting...' : 'Post to Connect'}</span>
         </button>
       </form>
     </ModalShell>

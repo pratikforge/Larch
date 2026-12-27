@@ -1,6 +1,12 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { LarchLogo } from '../common/LarchLogo';
+import { FlowButton } from '../fcore';
+
+if (typeof window !== 'undefined') {
+  gsap.registerPlugin(ScrollTrigger);
+}
 
 export interface LiveDemoPhoneProps {
   src: string;
@@ -34,7 +40,7 @@ export const LiveDemoPhone: React.FC<LiveDemoPhoneProps> = ({
           observer.disconnect();
         }
       },
-      { rootMargin: '260px 0px' },
+      { rootMargin: '520px 0px' },
     );
     observer.observe(el);
     return () => observer.disconnect();
@@ -82,13 +88,9 @@ export const LiveDemoPhone: React.FC<LiveDemoPhoneProps> = ({
             ) : (
               <div className="flex h-full w-full flex-col items-center justify-center gap-4 px-6 text-center">
                 <LarchLogo size={44} showWordmark={false} />
-                <button
-                  type="button"
-                  onClick={() => setMounted(true)}
-                  className="rounded-full bg-[var(--brand-primary)] px-4 py-2 text-[12.5px] font-bold text-[var(--brand-primary-ink)] cursor-pointer"
-                >
+                <FlowButton variant="primary" size="sm" onClick={() => setMounted(true)}>
                   Load Live Demo
-                </button>
+                </FlowButton>
               </div>
             )}
           </div>
@@ -103,11 +105,13 @@ export interface MobileDemoSectionProps {
   eyebrow: string;
   headlineLines: [string, string];
   body: string;
-  specs: ReadonlyArray<{ label: string; value: string }>;
+  callout?: string;
+  highlights?: ReadonlyArray<string>;
   phoneSrc: string;
   phoneTitle: string;
   phoneSide?: 'left' | 'right';
   surface?: 'canvas' | 'subtle';
+  scrollAnimate?: boolean;
   tabs?: ReadonlyArray<{ id: string; label: string; src: string }>;
   ctaLabel: string;
   onLaunchDemo: () => void;
@@ -118,22 +122,73 @@ export const MobileDemoSection: React.FC<MobileDemoSectionProps> = ({
   eyebrow,
   headlineLines,
   body,
-  specs,
+  callout,
+  highlights = [],
   phoneSrc,
   phoneTitle,
   phoneSide = 'right',
   surface = 'canvas',
+  scrollAnimate = false,
   tabs,
   ctaLabel,
   onLaunchDemo,
 }) => {
   const [activeTabId, setActiveTabId] = useState(tabs?.[0]?.id ?? '');
   const resolvedSrc = tabs?.find((t) => t.id === activeTabId)?.src ?? phoneSrc;
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const copyColRef = useRef<HTMLDivElement | null>(null);
+  const phoneColRef = useRef<HTMLDivElement | null>(null);
+
+  useLayoutEffect(() => {
+    if (!scrollAnimate) return;
+    if (typeof window === 'undefined' || navigator.userAgent.includes('jsdom')) return;
+    const reduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced || !sectionRef.current || !copyColRef.current || !phoneColRef.current) return;
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        copyColRef.current,
+        { y: 56, opacity: 0.2 },
+        {
+          y: 0,
+          opacity: 1,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 92%',
+            end: 'top 32%',
+            scrub: 0.65,
+          },
+        },
+      );
+      gsap.fromTo(
+        phoneColRef.current,
+        { y: 84, scale: 0.93, rotate: 2 },
+        {
+          y: 0,
+          scale: 1,
+          rotate: 0,
+          ease: 'power2.out',
+          scrollTrigger: {
+            trigger: sectionRef.current,
+            start: 'top 95%',
+            end: 'top 25%',
+            scrub: 0.75,
+          },
+        },
+      );
+    }, sectionRef);
+
+    return () => ctx.revert();
+  }, [scrollAnimate]);
 
   return (
     <section
+      ref={sectionRef}
       id={id}
-      className={`scroll-mt-16 py-20 sm:py-28 ${
+      className={`scroll-mt-16 overflow-x-clip py-20 sm:py-28 ${
         surface === 'subtle' ? 'bg-[var(--bg-surface)]' : 'bg-[var(--bg-canvas)]'
       }`}
       style={
@@ -149,7 +204,8 @@ export const MobileDemoSection: React.FC<MobileDemoSectionProps> = ({
         <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-14">
           {/* Editorial Copy Column */}
           <div
-            className={`lg:col-span-6 ${
+            ref={copyColRef}
+            className={`lg:col-span-6 will-change-transform ${
               phoneSide === 'left' ? 'lg:order-2' : 'lg:order-1'
             }`}
           >
@@ -161,9 +217,17 @@ export const MobileDemoSection: React.FC<MobileDemoSectionProps> = ({
               <br />
               {headlineLines[1]}
             </h2>
-            <p className="mt-5 max-w-md text-[15.5px] leading-[1.65] text-[var(--ink-muted)]">
+            <p className="mt-4 max-w-md text-[16px] leading-[1.55] font-medium text-[var(--ink-muted)]">
               {body}
             </p>
+
+            {callout && (
+              <p
+                className="font-display mt-7 max-w-md border-l-2 border-[var(--brand-primary)] pl-4 text-[21px] leading-[1.28] font-extrabold tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[24px]"
+              >
+                {callout}
+              </p>
+            )}
 
             {tabs && tabs.length > 1 && (
               <div
@@ -193,36 +257,36 @@ export const MobileDemoSection: React.FC<MobileDemoSectionProps> = ({
               </div>
             )}
 
-            <dl className="mt-8 max-w-md">
-              {specs.map((row) => (
-                <div
-                  key={row.label}
-                  className="flex items-center justify-between gap-4 py-3.5 text-[13.5px]"
-                  style={{ borderBottom: '1px solid var(--border-subtle)' }}
-                >
-                  <dt className="font-mono text-[12px] font-semibold text-[var(--ink-muted)]">
-                    {row.label}
-                  </dt>
-                  <dd className="text-right font-bold text-[var(--ink-primary)]">{row.value}</dd>
-                </div>
-              ))}
-            </dl>
+            {highlights.length > 0 && (
+              <ul className="mt-6 max-w-md space-y-2.5">
+                {highlights.map((point) => (
+                  <li
+                    key={point}
+                    className="flex items-center gap-3 text-[15px] font-bold text-[var(--ink-primary)]"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="shrink-0 font-mono text-[15px] leading-none font-extrabold text-[var(--brand-primary)]"
+                    >
+                      -
+                    </span>
+                    <span>{point}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
 
             <div className="mt-8">
-              <button
-                type="button"
-                onClick={onLaunchDemo}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--ink-primary)] px-6 text-[13.5px] font-bold text-[var(--bg-canvas)] transition-colors hover:bg-[var(--brand-primary)] hover:text-[var(--brand-primary-ink)] cursor-pointer"
-              >
-                <span>{ctaLabel}</span>
-                <ArrowRight size={15} />
-              </button>
+              <FlowButton variant="ink" onClick={onLaunchDemo}>
+                {ctaLabel}
+              </FlowButton>
             </div>
           </div>
 
           {/* Live 19.5:9 Mobile Phone Column */}
           <div
-            className={`lg:col-span-6 ${
+            ref={phoneColRef}
+            className={`lg:col-span-6 will-change-transform ${
               phoneSide === 'left' ? 'lg:order-1' : 'lg:order-2'
             }`}
           >

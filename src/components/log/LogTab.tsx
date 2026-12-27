@@ -19,12 +19,10 @@ import {
   Plus,
   Repeat2,
   Search,
-  Sparkles,
   Square,
   Trash2,
   Undo2,
   UserPlus,
-  Wand2,
 } from 'lucide-react';
 import {
   ALL_MUSCLE_GROUPS,
@@ -1560,7 +1558,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                 onClick={() => handleSampleVoiceClip(clip)}
                 className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
               >
-                <Sparkles size={13} className="text-[var(--brand-primary)]" />
+                <Mic size={13} className="text-[var(--brand-primary)]" />
                 <span>Sample: {clip.label}</span>
               </button>
             ))}
@@ -2254,7 +2252,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                 {dictateLoading ? (
                   <Loader2 size={14} className="animate-spin" />
                 ) : (
-                  <Wand2 size={14} />
+                  <Check size={14} />
                 )}
                 <span>{copy.cleanWithDictateBtn}</span>
               </button>
@@ -2264,7 +2262,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                 onClick={() => void handleDictateNote(true)}
                 className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-muted)]"
               >
-                <Sparkles size={13} className="text-[var(--brand-primary)]" />
+                <Mic size={13} className="text-[var(--brand-primary)]" />
                 <span>Try Spoken Reflection</span>
               </button>
             </div>

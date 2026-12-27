@@ -5,7 +5,6 @@ import {
   Loader2,
   Mic,
   ShieldCheck,
-  Sparkles,
   Square,
   Upload,
   Volume2,
@@ -538,7 +537,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
               {cloneLoading ? (
                 <Loader2 size={16} className="animate-spin" />
               ) : (
-                <Sparkles size={16} />
+                <Volume2 size={16} />
               )}
               <span>
                 {cloneLoading ? 'Synthesizing Cheer...' : 'Synthesize Custom-Voice Cheer'}

@@ -314,7 +314,7 @@ function drawHonestFooter(
   ctx.font = `600 24px ${BODY_FONT}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(`Self-logged on ${BRAND_NAME}`, SAFE_X, y);
+  ctx.fillText(`Logged on ${BRAND_NAME}`, SAFE_X, y);
 
   ctx.fillStyle = primaryHex;
   ctx.font = `700 24px ${BODY_FONT}`;
@@ -465,7 +465,7 @@ export async function renderStoryCardToCanvas(
     ctx.font = `600 22px ${BODY_FONT}`;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'bottom';
-    ctx.fillText(`Self-logged on ${BRAND_NAME} · ${opts.profile.name}`, SAFE_X + 40, cardY + cardH - 30);
+    ctx.fillText(`Logged on ${BRAND_NAME} · ${opts.profile.name}`, SAFE_X + 40, cardY + cardH - 30);
     return;
   }
 
