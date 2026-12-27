@@ -498,7 +498,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
               type="button"
               onClick={() => openRoutineEditor(upNextRoutine)}
               aria-label={`Edit ${upNextRoutine.name}`}
-              className="larch-flow-btn flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-primary)]"
+              className="larch-flow-btn flex h-[46px] w-[46px] shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-primary)]"
             >
               <Pencil size={15} />
             </button>
@@ -589,14 +589,14 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                     type="button"
                     aria-label={`Edit ${WEEKDAYS[selectedWeekday]} split`}
                     onClick={() => openRoutineEditor(selectedDayRoutines[0])}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)]"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)]"
                   >
                     <Pencil size={14} />
                   </button>
                   <button
                     type="button"
                     onClick={() => onStartRoutine(selectedDayRoutines[0])}
-                    className="larch-flow-btn flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-3.5 text-[13px] font-bold text-[var(--brand-primary-ink)]"
+                    className="larch-flow-btn flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
                   >
                     <Play size={13} fill="currentColor" />
                     <span>Start</span>
@@ -611,7 +611,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                 <button
                   type="button"
                   onClick={() => setPlanBuilderOpen(true)}
-                  className="shrink-0 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1.5 text-[12px] font-bold text-[var(--brand-primary)]"
+                  className="shrink-0 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 py-1.5 text-[12px] font-bold text-[var(--brand-primary)]"
                 >
                   Assign Split
                 </button>
@@ -677,7 +677,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                         type="button"
                         onClick={() => openRoutineEditor(routine)}
                         aria-label={`Edit ${routine.name}`}
-                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-muted)] transition-colors hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--ink-muted)] transition-colors hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]"
                       >
                         <Pencil size={13} />
                       </button>
@@ -719,7 +719,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                   <button
                     type="button"
                     onClick={() => openRoutineEditor(routine)}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 text-[12.5px] font-bold text-[var(--ink-primary)] hover:border-[var(--brand-primary)]"
+                    className="larch-flow-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 text-[12.5px] font-bold text-[var(--ink-primary)] hover:border-[var(--brand-primary)]"
                   >
                     <Pencil size={13} />
                     <span>Edit Day</span>

@@ -1838,7 +1838,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                       <button
                         type="button"
                         onClick={() => applyProgressionBump(exercise.id, nudgeBump)}
-                        className="num-tabular shrink-0 rounded-lg bg-[var(--brand-primary)] px-2.5 py-1 text-[11px] font-bold text-[var(--brand-primary-ink)]"
+                        className="num-tabular shrink-0 rounded-full bg-[var(--brand-primary)] px-3 py-1 text-[11px] font-bold text-[var(--brand-primary-ink)]"
                       >
                         Apply +{nudgeBump} kg
                       </button>
@@ -1869,7 +1869,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                       primaryMuscle: exercise.muscleGroups[0] ?? 'chest',
                     })
                   }
-                  className="flex min-h-[34px] items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-bold text-[var(--ink-primary)]"
+                  className="larch-flow-btn flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[11px] font-bold text-[var(--ink-primary)]"
                 >
                   <Repeat2 size={12} />
                   <span>Swap</span>
@@ -1891,7 +1891,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                         initialMode: barbell ? 'barbell' : 'dumbbell',
                       });
                     }}
-                    className="flex min-h-[34px] items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-bold text-[var(--ink-primary)]"
+                    className="larch-flow-btn flex min-h-[34px] items-center gap-1 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[11px] font-bold text-[var(--ink-primary)]"
                   >
                     <Disc size={12} />
                     <span>Plates / DB</span>
@@ -1902,7 +1902,7 @@ export const LogTab: React.FC<LogTabProps> = ({
                   <button
                     type="button"
                     onClick={() => toggleLinkSuperset(exIndex)}
-                    className="flex min-h-[34px] items-center gap-1 rounded-lg border px-2.5 text-[11px] font-bold"
+                    className="larch-flow-btn flex min-h-[34px] items-center gap-1 rounded-full border px-3 text-[11px] font-bold"
                     style={{
                       backgroundColor:
                         exercise.supersetGroup &&

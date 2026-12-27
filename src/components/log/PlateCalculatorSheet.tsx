@@ -418,7 +418,7 @@ export const PlateCalculatorSheet: React.FC<PlateCalculatorSheetProps> = ({
           <button
             type="button"
             onClick={handleApply}
-            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
+            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full text-[14px] font-bold"
             style={{
               backgroundColor: 'var(--brand-primary)',
               color: 'var(--brand-primary-ink)',
