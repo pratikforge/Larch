@@ -16,7 +16,7 @@ import type {
   WorkoutCheckpoint,
 } from '../../contracts/types';
 import { getCopy, normalizeLanguageCode } from '../../lib/i18n';
-import { computeDaysOut, computeSCurveNodes } from '../../lib/workoutLogic';
+import { computeSCurveNodes } from '../../lib/workoutLogic';
 import { LarchLogo } from '../common/LarchLogo';
 
 export interface YouPathTabProps {
@@ -223,9 +223,6 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
   }, [photos]);
 
   const weeklyDone = useMemo(() => getWeeklyDone(checkpoints), [checkpoints]);
-  const daysOut = profile.activeEventPrep
-    ? computeDaysOut(profile.activeEventPrep.targetDateISO)
-    : null;
 
   const visibleCheckpoints = sortedCheckpoints.slice(0, visibleLimit);
   const hasEarlier = sortedCheckpoints.length > visibleLimit;
@@ -259,10 +256,14 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
             <h1 className="font-display text-[18px] leading-snug font-bold tracking-[-0.02em] text-[var(--ink-primary)]">
               {copy.hiPrefix}, {profile.name}
             </h1>
-            <p className="num-tabular text-[11.5px] leading-snug font-semibold text-[var(--ink-muted)]">
+            <button
+              type="button"
+              onClick={onOpenJourney}
+              className="num-tabular text-left text-[11.5px] leading-snug font-semibold text-[var(--ink-muted)] transition-colors hover:text-[var(--brand-primary)]"
+            >
               {weeklyDone}/{profile.weeklyRhythm} {copy.thisWeekLabel} · {checkpoints.length}{' '}
               {copy.checkpointsLabel}
-            </p>
+            </button>
           </div>
         </div>
 
@@ -322,30 +323,6 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
             <ChevronRight size={15} strokeWidth={2.4} />
           </button>
         </div>
-      )}
-
-      {/* Active Event Prep Subtle Banner */}
-      {profile.activeEventPrep && daysOut !== null && (
-        <button
-          type="button"
-          onClick={onOpenJourney}
-          className="larch-flow-btn mt-3.5 flex min-h-[52px] w-full items-center justify-between gap-3 rounded-[16px] border px-4 py-2.5 text-left"
-          style={{
-            backgroundColor: 'var(--brand-accent-soft)',
-            borderColor: 'color-mix(in srgb, var(--brand-accent) 28%, transparent)',
-          }}
-        >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <Flag size={16} strokeWidth={2.3} style={{ color: 'var(--brand-accent)' }} />
-            <span className="truncate text-[13px] font-bold text-[var(--ink-primary)]">
-              {profile.activeEventPrep.name} ·{' '}
-              <span className="num-tabular" style={{ color: 'var(--brand-accent)' }}>
-                {daysOut} days out
-              </span>
-            </span>
-          </div>
-          <ChevronRight size={16} className="shrink-0 text-[var(--ink-muted)]" />
-        </button>
       )}
 
       {/* Scrollable S-Curve Checkpoint Map */}

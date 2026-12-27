@@ -5,6 +5,7 @@ import {
   ArrowUp,
   CalendarDays,
   Check,
+  Flag,
   Loader2,
   Pencil,
   Play,
@@ -122,9 +123,29 @@ export const PlanTab: React.FC<PlanTabProps> = ({
   onLoadCoworkSession,
 }) => {
   const planMode: PlanMode = profile.planMode ?? 'rotation';
+  const [planSection, setPlanSection] = useState<'rotation' | 'fixed_week' | 'specials'>(
+    planMode,
+  );
   const gender = profile.bodyDiagramGender ?? 'male';
   const activeLanguage = normalizeLanguageCode(profile.voiceLanguage);
   const weekDates = useMemo(() => getCurrentWeekDates(), []);
+
+  const [specialEventName, setSpecialEventName] = useState(
+    profile.activeEventPrep?.name ?? 'HYROX Mumbai Prep',
+  );
+  const [specialEventDate, setSpecialEventDate] = useState(
+    profile.activeEventPrep?.targetDateISO ?? '2027-02-05',
+  );
+  const [savingSpecial, setSavingSpecial] = useState(false);
+
+  const regularStarterBundles = useMemo(
+    () => STARTER_PLAN_BUNDLES.filter((b) => !b.id.toLowerCase().includes('hyrox')),
+    [],
+  );
+  const specialBundles = useMemo(
+    () => STARTER_PLAN_BUNDLES.filter((b) => b.id.toLowerCase().includes('hyrox')),
+    [],
+  );
 
   const [selectedWeekday, setSelectedWeekday] = useState<number>(() => {
     const jsDay = new Date().getDay();
@@ -390,52 +411,205 @@ export const PlanTab: React.FC<PlanTabProps> = ({
           </button>
         </div>
 
-        {/* Fixed Week vs Rotation Segmented Toggle */}
+        {/* Rotation vs Fixed Week vs Specials 3-Way Toggle */}
         <div
           role="radiogroup"
           aria-label="Schedule mode"
-          className="grid grid-cols-2 gap-1.5 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
+          className="grid grid-cols-3 gap-1 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-1"
         >
           <button
             type="button"
             role="radio"
-            aria-checked={planMode === 'rotation'}
-            onClick={() => void handleModeChange('rotation')}
-            className="flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] px-2 text-[12px] font-bold transition-colors"
+            aria-checked={planSection === 'rotation'}
+            onClick={() => {
+              setPlanSection('rotation');
+              void handleModeChange('rotation');
+            }}
+            className="flex min-h-[42px] items-center justify-center gap-1 whitespace-nowrap rounded-[14px] px-1.5 text-[11.5px] font-bold transition-colors"
             style={{
               backgroundColor:
-                planMode === 'rotation' ? 'var(--bg-surface-alt)' : 'transparent',
+                planSection === 'rotation' ? 'var(--bg-surface-alt)' : 'transparent',
               color:
-                planMode === 'rotation' ? 'var(--brand-primary)' : 'var(--ink-muted)',
-              boxShadow: planMode === 'rotation' ? 'var(--shadow-card)' : 'none',
+                planSection === 'rotation' ? 'var(--brand-primary)' : 'var(--ink-muted)',
+              boxShadow: planSection === 'rotation' ? 'var(--shadow-card)' : 'none',
             }}
           >
-            <RefreshCw size={13} strokeWidth={2.4} className="shrink-0" />
-            <span>Rotation (A → B → C)</span>
+            <RefreshCw size={12} strokeWidth={2.4} className="shrink-0" />
+            <span>Rotation</span>
           </button>
 
           <button
             type="button"
             role="radio"
-            aria-checked={planMode === 'fixed_week'}
-            onClick={() => void handleModeChange('fixed_week')}
-            className="flex min-h-[44px] items-center justify-center gap-1.5 whitespace-nowrap rounded-[14px] px-2 text-[12px] font-bold transition-colors"
+            aria-checked={planSection === 'fixed_week'}
+            onClick={() => {
+              setPlanSection('fixed_week');
+              void handleModeChange('fixed_week');
+            }}
+            className="flex min-h-[42px] items-center justify-center gap-1 whitespace-nowrap rounded-[14px] px-1.5 text-[11.5px] font-bold transition-colors"
             style={{
               backgroundColor:
-                planMode === 'fixed_week' ? 'var(--bg-surface-alt)' : 'transparent',
+                planSection === 'fixed_week' ? 'var(--bg-surface-alt)' : 'transparent',
               color:
-                planMode === 'fixed_week' ? 'var(--brand-primary)' : 'var(--ink-muted)',
-              boxShadow: planMode === 'fixed_week' ? 'var(--shadow-card)' : 'none',
+                planSection === 'fixed_week' ? 'var(--brand-primary)' : 'var(--ink-muted)',
+              boxShadow: planSection === 'fixed_week' ? 'var(--shadow-card)' : 'none',
             }}
           >
-            <CalendarDays size={13} strokeWidth={2.4} className="shrink-0" />
+            <CalendarDays size={12} strokeWidth={2.4} className="shrink-0" />
             <span>Fixed Week</span>
+          </button>
+
+          <button
+            type="button"
+            role="radio"
+            aria-checked={planSection === 'specials'}
+            onClick={() => setPlanSection('specials')}
+            className="flex min-h-[42px] items-center justify-center gap-1 whitespace-nowrap rounded-[14px] px-1.5 text-[11.5px] font-bold transition-colors"
+            style={{
+              backgroundColor:
+                planSection === 'specials' ? 'var(--bg-surface-alt)' : 'transparent',
+              color:
+                planSection === 'specials' ? 'var(--brand-accent)' : 'var(--ink-muted)',
+              boxShadow: planSection === 'specials' ? 'var(--shadow-card)' : 'none',
+            }}
+          >
+            <Flag size={12} strokeWidth={2.4} className="shrink-0" />
+            <span>Specials</span>
           </button>
         </div>
       </header>
 
+      {/* Specials Mode: Event-Focused Prep (HYROX, Marathons, Meets) */}
+      {planSection === 'specials' && (
+        <section aria-label="Specials event prep" className="flex flex-col gap-4">
+          <div className="rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Flag size={16} style={{ color: 'var(--brand-accent)' }} />
+                <h2 className="font-display text-[17px] font-extrabold text-[var(--ink-primary)]">
+                  Event-Based Focus Prep
+                </h2>
+              </div>
+              {daysOut !== null && (
+                <span className="num-tabular text-[12px] font-extrabold text-[var(--brand-accent)]">
+                  {daysOut}d out
+                </span>
+              )}
+            </div>
+
+            <div className="mt-3 grid grid-cols-1 gap-2.5">
+              <input
+                type="text"
+                value={specialEventName}
+                onChange={(e) => setSpecialEventName(e.target.value)}
+                maxLength={44}
+                placeholder="e.g. HYROX Mumbai, Half Marathon, Meet"
+                aria-label="Event prep title"
+                className="min-h-[42px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-[13.5px] font-bold text-[var(--ink-primary)]"
+              />
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  value={specialEventDate}
+                  onChange={(e) => setSpecialEventDate(e.target.value)}
+                  aria-label="Event target date"
+                  className="num-tabular min-h-[42px] flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3 text-[13px] font-bold text-[var(--ink-primary)]"
+                />
+                <button
+                  type="button"
+                  disabled={savingSpecial || !specialEventName.trim()}
+                  onClick={async () => {
+                    setSavingSpecial(true);
+                    try {
+                      await onUpdateProfilePrefs({
+                        activeEventPrep: {
+                          id: profile.activeEventPrep?.id ?? `event-${Date.now()}`,
+                          name: specialEventName.trim(),
+                          targetDateISO: specialEventDate,
+                          targetSessions: profile.activeEventPrep?.targetSessions ?? 16,
+                          completedSessions: profile.activeEventPrep?.completedSessions ?? 0,
+                        },
+                      });
+                    } finally {
+                      setSavingSpecial(false);
+                    }
+                  }}
+                  className="larch-flow-btn min-h-[42px] shrink-0 rounded-full bg-[var(--brand-accent)] px-4 text-[12.5px] font-bold text-white disabled:opacity-60"
+                >
+                  {savingSpecial ? 'Saving...' : 'Save Goal'}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-3">
+            <h3 className="font-display text-[15px] font-extrabold text-[var(--ink-primary)]">
+              Special Training Blocks
+            </h3>
+            {specialBundles.map((bundle) => {
+              const isSelected = activeBundleId === bundle.id;
+              const isBusy = swappingBundleId === bundle.id;
+              return (
+                <div
+                  key={bundle.id}
+                  className="flex flex-col gap-3 rounded-[20px] border bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]"
+                  style={{
+                    borderColor: isSelected ? 'var(--brand-accent)' : 'var(--border-subtle)',
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
+                        {bundle.name}
+                      </p>
+                      <p className="mt-0.5 text-[12.5px] font-medium text-[var(--ink-muted)]">
+                        {bundle.subtitle}
+                      </p>
+                    </div>
+                    <span className="num-tabular shrink-0 text-[11.5px] font-bold text-[var(--brand-accent)]">
+                      {bundle.daysPerWeek}d/wk
+                    </span>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    {bundle.routines.map((r) => (
+                      <div
+                        key={r.id}
+                        className="flex items-center justify-between gap-2 rounded-xl bg-[var(--bg-surface)] px-3 py-2 text-[12px]"
+                      >
+                        <span className="truncate font-bold text-[var(--ink-primary)]">
+                          {r.name}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onStartRoutine(r)}
+                          className="larch-flow-btn inline-flex min-h-[30px] shrink-0 items-center gap-1 rounded-full bg-[var(--brand-primary)] px-3 text-[11px] font-bold text-[var(--brand-primary-ink)]"
+                        >
+                          <Play size={10} fill="currentColor" />
+                          <span>Start</span>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => void handleSelectBundle(bundle.id)}
+                    className="larch-flow-btn flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full border border-[var(--brand-accent)] bg-[var(--brand-accent-soft)] text-[12.5px] font-bold text-[var(--brand-accent)]"
+                  >
+                    {isSelected ? <Check size={14} /> : <Flag size={13} />}
+                    <span>{isSelected ? 'Active Special Plan' : 'Load into My Plan'}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
       {/* Rotation Mode: Up Next Spotlight */}
-      {planMode === 'rotation' && upNextRoutine && (
+      {planSection === 'rotation' && upNextRoutine && (
         <section
           aria-label="Up next session"
           className="rounded-[24px] border-2 border-[var(--brand-primary)] bg-[var(--bg-surface-alt)] p-5 shadow-[var(--shadow-card)]"
@@ -518,7 +692,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
       )}
 
       {/* Fixed Week Mode: Mon-Sun Calendar Strip with Dates */}
-      {planMode === 'fixed_week' && (
+      {planSection === 'fixed_week' && (
         <section
           aria-label="Weekly schedule"
           className="rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
@@ -622,6 +796,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
       )}
 
       {/* Routines List with Per-Day Edit Icon + A x B Sets/Reps */}
+      {planSection !== 'specials' && (
       <section aria-label="Planned routines" className="flex flex-col gap-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
@@ -739,8 +914,10 @@ export const PlanTab: React.FC<PlanTabProps> = ({
           })}
         </div>
       </section>
+      )}
 
       {/* Starter Plans Picker (Collapsible to keep Plan clean on mobile) */}
+      {planSection !== 'specials' && (
       <section aria-label="Starter plans" className="flex flex-col gap-2.5">
         <button
           type="button"
@@ -753,7 +930,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
               Browse Starter Splits
             </h2>
             <p className="text-[12px] font-medium text-[var(--ink-muted)]">
-              {STARTER_PLAN_BUNDLES.length} ready templates · Swap anytime
+              {regularStarterBundles.length} ready templates · Swap anytime
             </p>
           </div>
           <span className="shrink-0 text-[12px] font-bold text-[var(--brand-primary)]">
@@ -763,7 +940,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
 
         {starterPlansOpen && (
           <div className="grid grid-cols-1 gap-2.5">
-            {STARTER_PLAN_BUNDLES.map((bundle) => {
+            {regularStarterBundles.map((bundle) => {
               const isSelected = activeBundleId === bundle.id;
               const isBusy = swappingBundleId === bundle.id;
               return (
@@ -805,6 +982,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
           </div>
         )}
       </section>
+      )}
 
       {/* Weekly Coach (Cleanly Spaced, Structured Exercise Rows) */}
       <section
