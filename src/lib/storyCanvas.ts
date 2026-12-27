@@ -73,10 +73,10 @@ function parseViewBox(vb: string): [number, number, number, number] {
 }
 
 function getOverlayMuscleFill(level: 0 | 1 | 2 | 3): string {
-  if (level === 0) return 'rgba(255, 255, 255, 0.14)';
-  if (level === 1) return 'rgba(251, 191, 36, 0.56)';
-  if (level === 2) return 'rgba(245, 158, 11, 0.84)';
-  return '#FBBF24';
+  if (level === 0) return 'rgba(255, 255, 255, 0.24)';
+  if (level === 1) return 'rgba(251, 191, 36, 0.72)';
+  if (level === 2) return 'rgba(245, 158, 11, 0.94)';
+  return '#FCD34D';
 }
 
 function drawAnatomicalOverlaySide(
@@ -106,16 +106,16 @@ function drawAnatomicalOverlaySide(
     const level = isMuscle ? (intensity[region.group as MuscleGroup] ?? 0) : 0;
     const isHot = isMuscle && level > 0;
 
-    ctx.fillStyle = isMuscle ? getOverlayMuscleFill(level) : 'rgba(255, 255, 255, 0.10)';
-    ctx.strokeStyle = isHot ? 'rgba(255, 250, 235, 0.94)' : 'rgba(255, 255, 255, 0.54)';
-    ctx.lineWidth = isHot ? 6.5 : 4.2;
+    ctx.fillStyle = isMuscle ? getOverlayMuscleFill(level) : 'rgba(18, 16, 13, 0.56)';
+    ctx.strokeStyle = isHot ? 'rgba(255, 252, 240, 0.98)' : 'rgba(255, 255, 255, 0.76)';
+    ctx.lineWidth = isHot ? 7.5 : 5.0;
 
     if (isHot) {
-      ctx.shadowColor = 'rgba(245, 158, 11, 0.65)';
-      ctx.shadowBlur = 16;
+      ctx.shadowColor = 'rgba(251, 191, 36, 0.82)';
+      ctx.shadowBlur = 22;
     } else {
-      ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-      ctx.shadowBlur = 6;
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.78)';
+      ctx.shadowBlur = 10;
     }
 
     for (const d of region.paths) {
@@ -142,6 +142,27 @@ function drawFloatingAnatomyPair(
 ): void {
   const bodyData = getBodyPaths(gender);
 
+  // Soft dark radial vignette behind silhouettes so anatomical lines stay razor-sharp on any photo
+  ctx.save();
+  const auraCenterY = topY + figureHeight * 0.5;
+  const auraRadius = Math.max(sideGap * 2.15, figureHeight * 0.68);
+  const aura = ctx.createRadialGradient(
+    centerX,
+    auraCenterY,
+    24,
+    centerX,
+    auraCenterY,
+    auraRadius,
+  );
+  aura.addColorStop(0, 'rgba(6, 5, 4, 0.64)');
+  aura.addColorStop(0.65, 'rgba(6, 5, 4, 0.34)');
+  aura.addColorStop(1, 'rgba(6, 5, 4, 0)');
+  ctx.fillStyle = aura;
+  ctx.beginPath();
+  ctx.arc(centerX, auraCenterY, auraRadius, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
   drawAnatomicalOverlaySide(
     ctx,
     bodyData.front,
@@ -164,12 +185,12 @@ function drawFloatingAnatomyPair(
 
   if (showLabels) {
     ctx.save();
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
     ctx.font = `700 18px ${BODY_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
-    ctx.shadowBlur = 10;
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.85)';
+    ctx.shadowBlur = 12;
     const labelY = topY + figureHeight + 14;
     ctx.fillText('FRONT', centerX - sideGap, labelY);
     ctx.fillText('BACK', centerX + sideGap, labelY);
@@ -221,21 +242,27 @@ function drawStatBlock(
   label: string,
   value: string,
   accentColor?: string,
+  maxWidth = 248,
 ): void {
   ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
   ctx.shadowBlur = 14;
   ctx.shadowOffsetY = 2;
 
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
   ctx.font = `600 22px ${BODY_FONT}`;
   ctx.fillText(label, x, y);
 
   ctx.fillStyle = accentColor ?? '#FFFFFF';
-  ctx.font = `800 44px ${DISPLAY_FONT}`;
-  ctx.fillText(value, x, y + 30);
+  let fontSize = 42;
+  ctx.font = `800 ${fontSize}px ${DISPLAY_FONT}`;
+  while (fontSize > 28 && ctx.measureText(value).width > maxWidth) {
+    fontSize -= 2;
+    ctx.font = `800 ${fontSize}px ${DISPLAY_FONT}`;
+  }
+  ctx.fillText(truncateText(ctx, value, maxWidth), x, y + 32);
   ctx.restore();
 }
 
@@ -303,20 +330,24 @@ export async function renderStoryCardToCanvas(
   if (loadedPhoto) {
     drawCoverImage(ctx, loadedPhoto, CANVAS_W, CANVAS_H);
 
-    // Subtle Strava-style top & bottom editorial scrims (center photo stays open & crisp)
-    const topScrim = ctx.createLinearGradient(0, 0, 0, 980);
-    topScrim.addColorStop(0, 'rgba(8, 7, 5, 0.72)');
-    topScrim.addColorStop(0.55, 'rgba(8, 7, 5, 0.42)');
-    topScrim.addColorStop(1, 'rgba(8, 7, 5, 0.04)');
-    ctx.fillStyle = topScrim;
-    ctx.fillRect(0, 0, CANVAS_W, 980);
+    // Uniform black editorial tint so white typography & glowing anatomy stay crisp on any photo
+    ctx.fillStyle = 'rgba(6, 5, 4, 0.44)';
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-    const bottomScrim = ctx.createLinearGradient(0, 1280, 0, CANVAS_H);
-    bottomScrim.addColorStop(0, 'rgba(8, 7, 5, 0)');
-    bottomScrim.addColorStop(0.6, 'rgba(8, 7, 5, 0.52)');
-    bottomScrim.addColorStop(1, 'rgba(8, 7, 5, 0.84)');
+    // Deepened top & bottom editorial scrims for effortless contrast
+    const topScrim = ctx.createLinearGradient(0, 0, 0, 1020);
+    topScrim.addColorStop(0, 'rgba(6, 5, 4, 0.78)');
+    topScrim.addColorStop(0.55, 'rgba(6, 5, 4, 0.44)');
+    topScrim.addColorStop(1, 'rgba(6, 5, 4, 0)');
+    ctx.fillStyle = topScrim;
+    ctx.fillRect(0, 0, CANVAS_W, 1020);
+
+    const bottomScrim = ctx.createLinearGradient(0, 1220, 0, CANVAS_H);
+    bottomScrim.addColorStop(0, 'rgba(6, 5, 4, 0)');
+    bottomScrim.addColorStop(0.55, 'rgba(6, 5, 4, 0.56)');
+    bottomScrim.addColorStop(1, 'rgba(6, 5, 4, 0.88)');
     ctx.fillStyle = bottomScrim;
-    ctx.fillRect(0, 1280, CANVAS_W, CANVAS_H - 1280);
+    ctx.fillRect(0, 1220, CANVAS_W, CANVAS_H - 1220);
   } else {
     // Deep Obsidian Studio Gradient
     const grad = ctx.createLinearGradient(0, 0, CANVAS_W, CANVAS_H);
@@ -371,27 +402,51 @@ export async function renderStoryCardToCanvas(
   ctx.fillText(truncateText(ctx, opts.checkpoint.title, 540), SAFE_X, 308);
   ctx.restore();
 
-  // 2x2 Strava-inspired transparent metric grid (left side)
+  // 2x2 Strava-inspired transparent metric grid (left side, zero overlap)
   const col1X = SAFE_X;
-  const col2X = SAFE_X + 258;
-  drawStatBlock(ctx, col1X, 418, 'Sets Done', `${completedSets} sets`);
-  drawStatBlock(ctx, col2X, 418, 'Exercises', `${opts.checkpoint.exercises.length} lifts`);
+  const col2X = SAFE_X + 276;
+  drawStatBlock(ctx, col1X, 418, 'Sets Done', `${completedSets} sets`, undefined, 250);
+  drawStatBlock(
+    ctx,
+    col2X,
+    418,
+    'Exercises',
+    `${opts.checkpoint.exercises.length} lifts`,
+    undefined,
+    220,
+  );
 
-  drawStatBlock(ctx, col1X, 536, 'Focus', focusValue);
+  drawStatBlock(ctx, col1X, 538, 'Focus', focusValue, undefined, 250);
   if (!opts.hideExactWeights && totalVolumeKg > 0) {
-    drawStatBlock(ctx, col2X, 536, 'Volume', `${totalVolumeKg.toLocaleString()} kg`, '#FBBF24');
+    drawStatBlock(
+      ctx,
+      col2X,
+      538,
+      'Volume',
+      `${totalVolumeKg.toLocaleString()} kg`,
+      '#FBBF24',
+      220,
+    );
   } else {
-    drawStatBlock(ctx, col2X, 536, 'Sessions', `${opts.totalCheckpoints} total`, '#FBBF24');
+    drawStatBlock(
+      ctx,
+      col2X,
+      538,
+      'Sessions',
+      `${opts.totalCheckpoints} total`,
+      '#FBBF24',
+      220,
+    );
   }
 
-  // Right side: Transparent Glowing Anatomical Front + Back Map
+  // Right side: High-Contrast Glowing Anatomical Front + Back Map
   drawFloatingAnatomyPair(
     ctx,
     opts.checkpoint.muscleIntensity,
-    CANVAS_W - SAFE_X - 188,
-    308,
-    376,
-    102,
+    CANVAS_W - SAFE_X - 180,
+    302,
+    388,
+    98,
     gender,
     true,
   );

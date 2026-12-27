@@ -1,22 +1,26 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowRight,
   ArrowUp,
   CalendarDays,
   Check,
+  ChevronDown,
   Flag,
   Loader2,
   Pencil,
   Play,
   Plus,
   RefreshCw,
+  Search,
   SkipForward,
   SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import {
   ALL_MUSCLE_GROUPS,
+  type CatalogExercise,
   type CoworkPlanResponse,
   type CoworkPlannedSession,
   type MuscleGroup,
@@ -28,7 +32,11 @@ import {
   type WorkoutRoutine,
 } from '../../contracts/types';
 import { normalizeLanguageCode } from '../../lib/i18n';
-import { STARTER_PLAN_BUNDLES } from '../../lib/proLifter';
+import {
+  STARTER_PLAN_BUNDLES,
+  loadExerciseCatalog,
+  searchExerciseCatalog,
+} from '../../lib/proLifter';
 import { fetchCoworkWeeklyPlan } from '../../lib/sarvamClient';
 import { computeDaysOut, createEmptyMuscleMap } from '../../lib/workoutLogic';
 import { ModalShell } from '../common/ModalShell';
@@ -39,31 +47,31 @@ export interface PlanTabProps {
   profile: UserProfile;
   routines: WorkoutRoutine[];
   checkpoints: WorkoutCheckpoint[];
+  customExercises?: CatalogExercise[];
+  onSaveCustomExercise?: (exercise: CatalogExercise) => Promise<void>;
   onUpdateRoutines: (routines: WorkoutRoutine[]) => Promise<void>;
   onUpdateProfilePrefs: (updates: Partial<UserProfile>) => Promise<void>;
   onStartRoutine: (routine: WorkoutRoutine) => void;
   onLoadCoworkSession: (session: CoworkPlannedSession) => void;
+  onBack?: () => void;
+  backLabel?: string;
 }
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
 const ROTATION_LETTERS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const;
 
-const QUICK_EXERCISE_PRESETS: ReadonlyArray<{
-  name: string;
-  muscleGroups: MuscleGroup[];
-  targetSets: number;
-  targetReps: string;
-}> = [
-  { name: 'Barbell Bench Press', muscleGroups: ['chest', 'triceps'], targetSets: 3, targetReps: '6-8' },
-  { name: 'Incline Dumbbell Press', muscleGroups: ['chest', 'shoulders'], targetSets: 3, targetReps: '8-10' },
-  { name: 'Lat Pulldown', muscleGroups: ['back', 'biceps'], targetSets: 3, targetReps: '8-10' },
-  { name: 'Seated Cable Row', muscleGroups: ['back'], targetSets: 3, targetReps: '10-12' },
-  { name: 'Back Squat', muscleGroups: ['quads', 'glutes'], targetSets: 3, targetReps: '6-8' },
-  { name: 'Romanian Deadlift', muscleGroups: ['hamstrings', 'glutes'], targetSets: 3, targetReps: '8-10' },
-  { name: 'Dumbbell Shoulder Press', muscleGroups: ['shoulders', 'triceps'], targetSets: 3, targetReps: '8-10' },
-  { name: 'Cable Lateral Raise', muscleGroups: ['shoulders'], targetSets: 3, targetReps: '12-15' },
-  { name: 'Plank Hold', muscleGroups: ['core'], targetSets: 3, targetReps: '45s' },
-];
+const MUSCLE_PRETTY: Record<MuscleGroup, string> = {
+  chest: 'Chest',
+  back: 'Back',
+  shoulders: 'Shoulders',
+  biceps: 'Biceps',
+  triceps: 'Triceps',
+  quads: 'Quads',
+  hamstrings: 'Hamstrings',
+  glutes: 'Glutes',
+  calves: 'Calves',
+  core: 'Core',
+};
 
 function getCurrentWeekDates(): Array<{ dayIdx: number; label: string; dateNum: number; isToday: boolean }> {
   const now = new Date();
@@ -117,10 +125,14 @@ export const PlanTab: React.FC<PlanTabProps> = ({
   profile,
   routines,
   checkpoints,
+  customExercises = [],
+  onSaveCustomExercise,
   onUpdateRoutines,
   onUpdateProfilePrefs,
   onStartRoutine,
   onLoadCoworkSession,
+  onBack,
+  backLabel = 'Profile',
 }) => {
   const planMode: PlanMode = profile.planMode ?? 'rotation';
   const [planSection, setPlanSection] = useState<'rotation' | 'fixed_week' | 'specials'>(
@@ -137,6 +149,20 @@ export const PlanTab: React.FC<PlanTabProps> = ({
     profile.activeEventPrep?.targetDateISO ?? '2027-02-05',
   );
   const [savingSpecial, setSavingSpecial] = useState(false);
+  const [specialSavedMsg, setSpecialSavedMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (profile.activeEventPrep?.name) {
+      setSpecialEventName(profile.activeEventPrep.name);
+    }
+    if (profile.activeEventPrep?.targetDateISO) {
+      setSpecialEventDate(profile.activeEventPrep.targetDateISO);
+    }
+  }, [profile.activeEventPrep?.name, profile.activeEventPrep?.targetDateISO]);
+
+  // Searchable exercise catalog for Routine Editor (zero hardcoded chips)
+  const [catalog, setCatalog] = useState<CatalogExercise[]>([]);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
 
   const regularStarterBundles = useMemo(
     () => STARTER_PLAN_BUNDLES.filter((b) => !b.id.toLowerCase().includes('hyrox')),
@@ -158,11 +184,51 @@ export const PlanTab: React.FC<PlanTabProps> = ({
 
   // Customization modals
   const [editingRoutine, setEditingRoutine] = useState<WorkoutRoutine | null>(null);
-  const [newExerciseName, setNewExerciseName] = useState('');
+  const [exerciseSearchQuery, setExerciseSearchQuery] = useState('');
   const [newExerciseSets, setNewExerciseSets] = useState('3');
   const [newExerciseReps, setNewExerciseReps] = useState('8-10');
   const [newExerciseMuscle, setNewExerciseMuscle] = useState<MuscleGroup>('chest');
+  const [lastAddedExerciseName, setLastAddedExerciseName] = useState<string | null>(null);
   const [planBuilderOpen, setPlanBuilderOpen] = useState(false);
+
+  useEffect(() => {
+    if (!editingRoutine || catalogLoaded) return;
+    let active = true;
+    void loadExerciseCatalog()
+      .then((items) => {
+        if (!active) return;
+        setCatalog(items);
+        setCatalogLoaded(true);
+      })
+      .catch(() => {
+        if (active) setCatalogLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [editingRoutine, catalogLoaded]);
+
+  const combinedCatalog = useMemo(() => {
+    const map = new Map<string, CatalogExercise>();
+    for (const item of customExercises) {
+      map.set(item.n.toLowerCase(), item);
+    }
+    for (const item of catalog) {
+      const key = item.n.toLowerCase();
+      if (!map.has(key)) map.set(key, item);
+    }
+    return Array.from(map.values());
+  }, [catalog, customExercises]);
+
+  const searchedCatalogExercises = useMemo(() => {
+    const q = exerciseSearchQuery.trim();
+    if (!q) {
+      return combinedCatalog.slice(0, 14);
+    }
+    return searchExerciseCatalog(combinedCatalog, {
+      query: q,
+    }).slice(0, 18);
+  }, [combinedCatalog, exerciseSearchQuery]);
 
   const sortedRoutines = useMemo(
     () => [...routines].sort((a, b) => a.rotationOrder - b.rotationOrder),
@@ -207,9 +273,32 @@ export const PlanTab: React.FC<PlanTabProps> = ({
     return ranked.length > 0 ? ranked : ['chest', 'back', 'quads'];
   }, [checkpoints]);
 
-  const daysOut = profile.activeEventPrep
-    ? computeDaysOut(profile.activeEventPrep.targetDateISO)
-    : undefined;
+  const activeEventDateISO = specialEventDate || profile.activeEventPrep?.targetDateISO;
+  const daysOut = activeEventDateISO ? computeDaysOut(activeEventDateISO) : undefined;
+
+  const handleSaveSpecialGoal = async () => {
+    const cleanName = specialEventName.trim();
+    if (!cleanName || savingSpecial) return;
+    const cleanDate =
+      /^\d{4}-\d{2}-\d{2}$/.test(specialEventDate) ? specialEventDate : '2027-02-05';
+    setSavingSpecial(true);
+    setSpecialSavedMsg(null);
+    try {
+      await onUpdateProfilePrefs({
+        activeEventPrep: {
+          id: profile.activeEventPrep?.id ?? `event-${Date.now()}`,
+          name: cleanName,
+          targetDateISO: cleanDate,
+          targetSessions: profile.activeEventPrep?.targetSessions ?? 16,
+          completedSessions: profile.activeEventPrep?.completedSessions ?? 0,
+        },
+      });
+      setSpecialSavedMsg('Saved');
+      window.setTimeout(() => setSpecialSavedMsg(null), 2400);
+    } finally {
+      setSavingSpecial(false);
+    }
+  };
 
   const handleModeChange = async (nextMode: PlanMode) => {
     if (nextMode === planMode) return;
@@ -264,19 +353,110 @@ export const PlanTab: React.FC<PlanTabProps> = ({
         muscleGroups: [...ex.muscleGroups],
       })),
     });
-    setNewExerciseName('');
+    setExerciseSearchQuery('');
     setNewExerciseSets('3');
     setNewExerciseReps('8-10');
+    setLastAddedExerciseName(null);
+  };
+
+  const handleAddCatalogExerciseToDraft = (exercise: CatalogExercise) => {
+    if (!editingRoutine) return;
+    const parsedSets = Math.max(1, Math.min(10, Number.parseInt(newExerciseSets, 10) || 3));
+    const cleanReps = newExerciseReps.trim() || '8-10';
+    const muscles: MuscleGroup[] =
+      exercise.m.length > 0 ? [...exercise.m] : [newExerciseMuscle];
+    const nextSpec: RoutineExerciseSpec = {
+      name: exercise.n,
+      muscleGroups: muscles,
+      targetSets: parsedSets,
+      targetReps: cleanReps,
+    };
+    setEditingRoutine((prev) =>
+      prev ? { ...prev, exercises: [...prev.exercises, nextSpec] } : prev,
+    );
+    setExerciseSearchQuery('');
+    setLastAddedExerciseName(exercise.n);
+    window.setTimeout(() => {
+      setLastAddedExerciseName((prev) => (prev === exercise.n ? null : prev));
+    }, 1800);
+  };
+
+  const handleAddCustomExerciseToDraft = async (overrideName?: string) => {
+    if (!editingRoutine) return;
+    const clean = (overrideName ?? exerciseSearchQuery).trim();
+    if (!clean) return;
+    const parsedSets = Math.max(1, Math.min(10, Number.parseInt(newExerciseSets, 10) || 3));
+    const cleanReps = newExerciseReps.trim() || '8-10';
+    const nextSpec: RoutineExerciseSpec = {
+      name: clean,
+      muscleGroups: [newExerciseMuscle],
+      targetSets: parsedSets,
+      targetReps: cleanReps,
+    };
+    setEditingRoutine((prev) =>
+      prev ? { ...prev, exercises: [...prev.exercises, nextSpec] } : prev,
+    );
+    setExerciseSearchQuery('');
+    setLastAddedExerciseName(clean);
+    window.setTimeout(() => {
+      setLastAddedExerciseName((prev) => (prev === clean ? null : prev));
+    }, 1800);
+
+    if (onSaveCustomExercise) {
+      const customItem: CatalogExercise = {
+        id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        n: clean,
+        m: [newExerciseMuscle],
+        e: 'Custom',
+        t: 'weighted',
+        isCustom: true,
+      };
+      await onSaveCustomExercise(customItem);
+    }
   };
 
   const handleSaveEditedRoutine = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingRoutine) return;
     const cleanName = editingRoutine.name.trim() || 'Workout Day';
+    const nextExercises = editingRoutine.exercises.map((ex) => ({
+      ...ex,
+      name: ex.name.trim() || 'Exercise',
+      muscleGroups: [...ex.muscleGroups],
+    }));
+
+    // If user typed a brand-new exercise name in search with 0 catalog matches and pressed Save directly, append it so nothing is lost
+    const pendingQuery = exerciseSearchQuery.trim();
+    if (
+      pendingQuery.length >= 2 &&
+      searchedCatalogExercises.length === 0 &&
+      !nextExercises.some((ex) => ex.name.toLowerCase() === pendingQuery.toLowerCase())
+    ) {
+      const parsedSets = Math.max(1, Math.min(10, Number.parseInt(newExerciseSets, 10) || 3));
+      const cleanReps = newExerciseReps.trim() || '8-10';
+      nextExercises.push({
+        name: pendingQuery,
+        muscleGroups: [newExerciseMuscle],
+        targetSets: parsedSets,
+        targetReps: cleanReps,
+      });
+      if (onSaveCustomExercise) {
+        await onSaveCustomExercise({
+          id: `custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          n: pendingQuery,
+          m: [newExerciseMuscle],
+          e: 'Custom',
+          t: 'weighted',
+          isCustom: true,
+        });
+      }
+    }
+
     const cleanRoutine: WorkoutRoutine = {
       ...editingRoutine,
       name: cleanName,
       focusTag: editingRoutine.focusTag?.trim() || undefined,
+      exercises: nextExercises,
     };
     const exists = sortedRoutines.some((r) => r.id === cleanRoutine.id);
     const nextList = exists
@@ -285,35 +465,8 @@ export const PlanTab: React.FC<PlanTabProps> = ({
     await onUpdateRoutines(
       nextList.map((r, i) => ({ ...r, rotationOrder: i + 1 })),
     );
+    setExerciseSearchQuery('');
     setEditingRoutine(null);
-  };
-
-  const handleAddExerciseToDraft = (preset?: RoutineExerciseSpec) => {
-    if (!editingRoutine) return;
-    if (preset) {
-      setEditingRoutine({
-        ...editingRoutine,
-        exercises: [...editingRoutine.exercises, { ...preset, muscleGroups: [...preset.muscleGroups] }],
-      });
-      return;
-    }
-    const clean = newExerciseName.trim();
-    if (!clean) return;
-    const parsedSets = Math.max(1, Math.min(10, Number.parseInt(newExerciseSets, 10) || 3));
-    const cleanReps = newExerciseReps.trim() || '8-10';
-    setEditingRoutine({
-      ...editingRoutine,
-      exercises: [
-        ...editingRoutine.exercises,
-        {
-          name: clean,
-          muscleGroups: [newExerciseMuscle],
-          targetSets: parsedSets,
-          targetReps: cleanReps,
-        },
-      ],
-    });
-    setNewExerciseName('');
   };
 
   const handleAddRotationStep = async () => {
@@ -330,6 +483,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
       ],
     };
     await onUpdateRoutines([...sortedRoutines, created]);
+    setPlanBuilderOpen(false);
     openRoutineEditor(created);
   };
 
@@ -390,6 +544,17 @@ export const PlanTab: React.FC<PlanTabProps> = ({
 
   return (
     <div className="flex flex-col gap-5 px-4 pt-6 pb-8">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label={`Back to ${backLabel}`}
+          className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1.5 text-[12.5px] font-bold text-[var(--ink-primary)] hover:border-[var(--brand-primary)]"
+        >
+          <ArrowLeft size={14} strokeWidth={2.4} />
+          <span>Back to {backLabel}</span>
+        </button>
+      )}
       {/* Header + Mode Segmented Toggle */}
       <header className="flex flex-col gap-3">
         <div className="flex items-start justify-between gap-3">
@@ -490,7 +655,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                   Event-Based Focus Prep
                 </h2>
               </div>
-              {daysOut !== null && (
+              {typeof daysOut === 'number' && !Number.isNaN(daysOut) && (
                 <span className="num-tabular text-[12px] font-extrabold text-[var(--brand-accent)]">
                   {daysOut}d out
                 </span>
@@ -518,27 +683,24 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                 <button
                   type="button"
                   disabled={savingSpecial || !specialEventName.trim()}
-                  onClick={async () => {
-                    setSavingSpecial(true);
-                    try {
-                      await onUpdateProfilePrefs({
-                        activeEventPrep: {
-                          id: profile.activeEventPrep?.id ?? `event-${Date.now()}`,
-                          name: specialEventName.trim(),
-                          targetDateISO: specialEventDate,
-                          targetSessions: profile.activeEventPrep?.targetSessions ?? 16,
-                          completedSessions: profile.activeEventPrep?.completedSessions ?? 0,
-                        },
-                      });
-                    } finally {
-                      setSavingSpecial(false);
-                    }
-                  }}
-                  className="larch-flow-btn min-h-[42px] shrink-0 rounded-full bg-[var(--brand-accent)] px-4 text-[12.5px] font-bold text-white disabled:opacity-60"
+                  onClick={() => void handleSaveSpecialGoal()}
+                  className="larch-flow-btn inline-flex min-h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--brand-accent)] px-4 text-[12.5px] font-bold text-white disabled:opacity-60"
                 >
-                  {savingSpecial ? 'Saving...' : 'Save Goal'}
+                  {specialSavedMsg ? <Check size={14} strokeWidth={2.6} /> : null}
+                  <span>
+                    {savingSpecial ? 'Saving...' : specialSavedMsg ? 'Saved' : 'Save Goal'}
+                  </span>
                 </button>
               </div>
+              {specialSavedMsg && (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  className="text-[12px] font-bold text-[var(--state-success-ink)]"
+                >
+                  Saved {specialEventName.trim()} ({typeof daysOut === 'number' ? `${daysOut}d out` : specialEventDate}).
+                </p>
+              )}
             </div>
           </div>
 
@@ -984,7 +1146,8 @@ export const PlanTab: React.FC<PlanTabProps> = ({
       </section>
       )}
 
-      {/* Weekly Coach (Cleanly Spaced, Structured Exercise Rows) */}
+      {/* Weekly Coach (Scoped exclusively to Specials so it never repeats across Rotation & Fixed Week) */}
+      {planSection === 'specials' && (
       <section
         aria-label="Weekly Coach"
         className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 py-4"
@@ -1067,6 +1230,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
           </div>
         )}
       </section>
+      )}
 
       {/* Central Plan Customizer Modal (Rotation OR Fixed Week) */}
       {planBuilderOpen && (
@@ -1170,20 +1334,26 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                       </p>
                     </div>
 
-                    <select
-                      aria-label={`Assign workout for ${d.label}`}
-                      value={assigned?.id ?? 'rest'}
-                      onChange={(e) => void handleAssignWeekdaySplit(d.dayIdx, e.target.value)}
-                      className="min-h-[40px] min-w-0 flex-1 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-2.5 text-[12.5px] font-bold text-[var(--ink-primary)]"
-                    >
-                      <option value="rest">Rest / Recovery</option>
-                      {sortedRoutines.map((r) => (
-                        <option key={r.id} value={r.id}>
-                          {r.name}
-                        </option>
-                      ))}
-                      <option value="__new__">+ New custom split...</option>
-                    </select>
+                    <div className="relative min-w-0 flex-1">
+                      <select
+                        aria-label={`Assign workout for ${d.label}`}
+                        value={assigned?.id ?? 'rest'}
+                        onChange={(e) => void handleAssignWeekdaySplit(d.dayIdx, e.target.value)}
+                        className="h-10 w-full appearance-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-0 pr-8 pl-3 text-[12.5px] leading-10 font-bold text-[var(--ink-primary)]"
+                      >
+                        <option value="rest">Rest / Recovery</option>
+                        {sortedRoutines.map((r) => (
+                          <option key={r.id} value={r.id}>
+                            {r.name}
+                          </option>
+                        ))}
+                        <option value="__new__">+ New custom split...</option>
+                      </select>
+                      <ChevronDown
+                        size={14}
+                        className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[var(--ink-muted)]"
+                      />
+                    </div>
 
                     {assigned && (
                       <button
@@ -1248,9 +1418,21 @@ export const PlanTab: React.FC<PlanTabProps> = ({
 
             {/* Existing Exercises with Inline Sets x Reps Controls */}
             <div className="flex flex-col gap-2">
-              <p className="text-[12px] font-bold tracking-[0.06em] text-[var(--ink-muted)] uppercase">
-                Exercises ({editingRoutine.exercises.length})
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[12px] font-bold tracking-[0.06em] text-[var(--ink-muted)] uppercase">
+                  Exercises ({editingRoutine.exercises.length})
+                </p>
+                {lastAddedExerciseName && (
+                  <span
+                    role="status"
+                    aria-live="polite"
+                    className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--state-success-ink)]"
+                  >
+                    <Check size={12} strokeWidth={2.8} />
+                    <span>Added {lastAddedExerciseName}</span>
+                  </span>
+                )}
+              </div>
               {editingRoutine.exercises.map((ex, idx) => (
                 <div
                   key={`edit-ex-${idx}`}
@@ -1310,30 +1492,11 @@ export const PlanTab: React.FC<PlanTabProps> = ({
               ))}
             </div>
 
-            {/* Quick Add Custom Exercise */}
+            {/* Searchable Exercise Picker (Zero Hardcoded Option Chips; Empty Search -> Add Your Own) */}
             <div className="rounded-[16px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
-              <p className="text-[11.5px] font-bold text-[var(--ink-muted)]">Add Exercise</p>
-              <div className="mt-2 flex flex-col gap-2">
-                <input
-                  type="text"
-                  value={newExerciseName}
-                  onChange={(e) => setNewExerciseName(e.target.value)}
-                  placeholder="Exercise name (e.g. Pull-Up)"
-                  className="h-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 text-[13px] font-semibold text-[var(--ink-primary)]"
-                />
-                <div className="flex items-center gap-2">
-                  <select
-                    aria-label="Primary muscle group"
-                    value={newExerciseMuscle}
-                    onChange={(e) => setNewExerciseMuscle(e.target.value as MuscleGroup)}
-                    className="h-10 flex-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2 text-[12px] font-bold capitalize text-[var(--ink-primary)]"
-                  >
-                    {ALL_MUSCLE_GROUPS.map((m) => (
-                      <option key={m} value={m}>
-                        {m}
-                      </option>
-                    ))}
-                  </select>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11.5px] font-bold text-[var(--ink-muted)]">Add Exercise</p>
+                <div className="flex items-center gap-1.5">
                   <input
                     type="number"
                     min={1}
@@ -1341,44 +1504,126 @@ export const PlanTab: React.FC<PlanTabProps> = ({
                     value={newExerciseSets}
                     onChange={(e) => setNewExerciseSets(e.target.value)}
                     aria-label="New exercise sets"
-                    className="num-tabular h-10 w-12 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-center text-[12.5px] font-bold text-[var(--ink-primary)]"
+                    className="num-tabular h-7 w-10 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-center text-[11.5px] font-bold text-[var(--ink-primary)]"
                   />
-                  <span className="text-[11px] font-bold text-[var(--ink-muted)]">x</span>
+                  <span className="text-[10.5px] font-bold text-[var(--ink-muted)]">x</span>
                   <input
                     type="text"
                     value={newExerciseReps}
                     onChange={(e) => setNewExerciseReps(e.target.value)}
                     aria-label="New exercise reps"
-                    className="num-tabular h-10 w-16 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-center text-[12.5px] font-bold text-[var(--ink-primary)]"
+                    className="num-tabular h-7 w-14 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-center text-[11.5px] font-bold text-[var(--ink-primary)]"
                   />
-                  <button
-                    type="button"
-                    onClick={() => handleAddExerciseToDraft()}
-                    className="flex h-10 shrink-0 items-center justify-center rounded-lg bg-[var(--brand-primary)] px-3 text-[12px] font-bold text-[var(--brand-primary-ink)]"
-                  >
-                    <Plus size={14} />
-                  </button>
-                </div>
-
-                {/* Quick Presets */}
-                <div className="flex flex-wrap gap-1.5 pt-1">
-                  {QUICK_EXERCISE_PRESETS.slice(0, 5).map((preset) => (
-                    <button
-                      key={preset.name}
-                      type="button"
-                      onClick={() => handleAddExerciseToDraft(preset)}
-                      className="rounded-md border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2 py-1 text-[11px] font-semibold text-[var(--ink-primary)] hover:border-[var(--brand-primary)]"
-                    >
-                      + {preset.name}
-                    </button>
-                  ))}
                 </div>
               </div>
+
+              <label className="relative mt-2 flex items-center">
+                <Search
+                  size={14}
+                  className="pointer-events-none absolute left-3 text-[var(--ink-muted)]"
+                />
+                <input
+                  type="search"
+                  value={exerciseSearchQuery}
+                  onChange={(e) => setExerciseSearchQuery(e.target.value)}
+                  placeholder="Search exercises or type your own..."
+                  aria-label="Search exercises to add"
+                  className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] pr-3 pl-9 text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
+                />
+              </label>
+
+              {searchedCatalogExercises.length > 0 ? (
+                <ul
+                  aria-label="Exercise search results"
+                  className="mt-2.5 flex max-h-[196px] flex-col divide-y divide-[var(--border-subtle)] overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]"
+                >
+                  {searchedCatalogExercises.map((item) => {
+                    const alreadyInPlan = editingRoutine.exercises.some(
+                      (ex) => ex.name.toLowerCase() === item.n.toLowerCase(),
+                    );
+                    const primaryMuscle = item.m[0] ? MUSCLE_PRETTY[item.m[0]] : 'General';
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => handleAddCatalogExerciseToDraft(item)}
+                          className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-surface)]"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[13px] font-bold text-[var(--ink-primary)]">
+                              {item.n}
+                            </p>
+                            <p className="truncate text-[11px] font-semibold text-[var(--ink-muted)]">
+                              {primaryMuscle} · {item.e}
+                            </p>
+                          </div>
+                          <span
+                            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg px-2.5 text-[11px] font-bold"
+                            style={{
+                              backgroundColor: alreadyInPlan
+                                ? 'var(--brand-primary-soft)'
+                                : 'var(--brand-primary)',
+                              color: alreadyInPlan
+                                ? 'var(--brand-primary)'
+                                : 'var(--brand-primary-ink)',
+                            }}
+                          >
+                            <Plus size={12} />
+                            <span>{alreadyInPlan ? 'Add again' : 'Add'}</span>
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="mt-2.5 flex flex-col gap-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3">
+                  <div>
+                    <p className="text-[12.5px] font-extrabold text-[var(--ink-primary)]">
+                      Add &ldquo;{exerciseSearchQuery.trim() || 'your own exercise'}&rdquo;
+                    </p>
+                    <p className="mt-0.5 text-[11.5px] font-medium text-[var(--ink-muted)]">
+                      Not in the list yet. Pick its primary muscle and add it to your block.
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="relative flex-1">
+                      <select
+                        aria-label="Primary muscle group"
+                        value={newExerciseMuscle}
+                        onChange={(e) => setNewExerciseMuscle(e.target.value as MuscleGroup)}
+                        className="h-10 w-full appearance-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)] py-0 pr-8 pl-3 text-[12.5px] leading-10 font-bold text-[var(--ink-primary)]"
+                      >
+                        {ALL_MUSCLE_GROUPS.map((m) => (
+                          <option key={m} value={m}>
+                            {MUSCLE_PRETTY[m]}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown
+                        size={14}
+                        className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[var(--ink-muted)]"
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={!exerciseSearchQuery.trim()}
+                      onClick={() => void handleAddCustomExerciseToDraft()}
+                      className="larch-flow-btn inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[12px] font-bold text-[var(--brand-primary-ink)] disabled:opacity-50"
+                    >
+                      <Plus size={14} />
+                      <span>Add Your Own</span>
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             <button
               type="submit"
-              className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center rounded-xl bg-[var(--brand-primary)] text-[14.5px] font-bold text-[var(--brand-primary-ink)]"
+              className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center rounded-full bg-[var(--brand-primary)] text-[14.5px] font-bold text-[var(--brand-primary-ink)]"
             >
               Save Routine
             </button>
