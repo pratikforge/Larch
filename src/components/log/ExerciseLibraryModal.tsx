@@ -412,51 +412,69 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
                 <span className="text-[10px] font-bold text-[var(--ink-muted)] uppercase">
                   Muscle
                 </span>
-                <select
-                  value={customMuscle}
-                  onChange={(e) => setCustomMuscle(e.target.value as MuscleGroup)}
-                  aria-label="Primary muscle"
-                  className="min-h-[40px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-[12px] font-bold text-[var(--ink-primary)]"
-                >
-                  {ALL_MUSCLE_GROUPS.map((m) => (
-                    <option key={m} value={m}>
-                      {MUSCLE_LABELS[m]}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={customMuscle}
+                    onChange={(e) => setCustomMuscle(e.target.value as MuscleGroup)}
+                    aria-label="Primary muscle"
+                    className="h-10 w-full appearance-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-0 pr-7 pl-2.5 text-[12px] leading-10 font-bold text-[var(--ink-primary)]"
+                  >
+                    {ALL_MUSCLE_GROUPS.map((m) => (
+                      <option key={m} value={m}>
+                        {MUSCLE_LABELS[m]}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={13}
+                    className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[var(--ink-muted)]"
+                  />
+                </div>
               </label>
               <label className="flex flex-col gap-1">
                 <span className="text-[10px] font-bold text-[var(--ink-muted)] uppercase">
                   Equipment
                 </span>
-                <select
-                  value={customEquipment}
-                  onChange={(e) => setCustomEquipment(e.target.value)}
-                  aria-label="Equipment"
-                  className="min-h-[40px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-[12px] font-bold text-[var(--ink-primary)]"
-                >
-                  {CUSTOM_EQUIPMENT_OPTIONS.map((eq) => (
-                    <option key={eq} value={eq}>
-                      {eq}
-                    </option>
-                  ))}
-                </select>
+                <div className="relative">
+                  <select
+                    value={customEquipment}
+                    onChange={(e) => setCustomEquipment(e.target.value)}
+                    aria-label="Equipment"
+                    className="h-10 w-full appearance-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-0 pr-7 pl-2.5 text-[12px] leading-10 font-bold text-[var(--ink-primary)]"
+                  >
+                    {CUSTOM_EQUIPMENT_OPTIONS.map((eq) => (
+                      <option key={eq} value={eq}>
+                        {eq}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={13}
+                    className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[var(--ink-muted)]"
+                  />
+                </div>
               </label>
               <label className="flex flex-col gap-1">
                 <span className="text-[10px] font-bold text-[var(--ink-muted)] uppercase">
                   Tracking
                 </span>
-                <select
-                  value={customTracking}
-                  onChange={(e) => setCustomTracking(e.target.value as TrackingMode)}
-                  aria-label="Tracking mode"
-                  className="min-h-[40px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2 text-[12px] font-bold text-[var(--ink-primary)]"
-                >
-                  <option value="weighted">Weighted</option>
-                  <option value="bodyweight">Bodyweight</option>
-                  <option value="timed">Timed</option>
-                  <option value="distance">Distance</option>
-                </select>
+                <div className="relative">
+                  <select
+                    value={customTracking}
+                    onChange={(e) => setCustomTracking(e.target.value as TrackingMode)}
+                    aria-label="Tracking mode"
+                    className="h-10 w-full appearance-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-0 pr-7 pl-2.5 text-[12px] leading-10 font-bold text-[var(--ink-primary)]"
+                  >
+                    <option value="weighted">Weighted</option>
+                    <option value="bodyweight">Bodyweight</option>
+                    <option value="timed">Timed</option>
+                    <option value="distance">Distance</option>
+                  </select>
+                  <ChevronDown
+                    size={13}
+                    className="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-[var(--ink-muted)]"
+                  />
+                </div>
               </label>
             </div>
             {customError && (
@@ -526,25 +544,38 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
             <span>Loading 1,326 exercises...</span>
           </div>
         ) : visibleExercises.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 py-8 text-center">
-            <p className="font-display text-[14px] font-bold text-[var(--ink-primary)]">
-              No exercises match those filters
+          <div className="flex flex-col items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 py-7 text-center">
+            <p className="font-display text-[14.5px] font-bold text-[var(--ink-primary)]">
+              {query.trim() ? `Add "${query.trim()}" as your own exercise` : 'Add your own exercise'}
             </p>
             <p className="text-[12px] font-medium text-[var(--ink-muted)]">
-              Clear a filter or create a custom movement above.
+              Create it once and it stays searchable in your local catalog.
             </p>
-            <button
-              type="button"
-              onClick={() => {
-                setQuery('');
-                setSelectedMuscle('all');
-                setSelectedEquipment('All');
-                setOnlyOwned(false);
-              }}
-              className="mt-1 min-h-[38px] rounded-xl bg-[var(--brand-primary-soft)] px-4 text-[12px] font-bold text-[var(--brand-primary)]"
-            >
-              Reset filters
-            </button>
+            <div className="mt-1 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  if (query.trim()) setCustomName(query.trim());
+                  setShowCustomForm(true);
+                }}
+                className="larch-flow-btn inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[var(--brand-primary)] px-4 text-[12.5px] font-bold text-[var(--brand-primary-ink)]"
+              >
+                <Plus size={14} />
+                <span>Add Your Own</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery('');
+                  setSelectedMuscle('all');
+                  setSelectedEquipment('All');
+                  setOnlyOwned(false);
+                }}
+                className="min-h-[40px] rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 text-[12px] font-bold text-[var(--ink-muted)]"
+              >
+                Reset filters
+              </button>
+            </div>
           </div>
         ) : (
           <div className="flex flex-col gap-2">

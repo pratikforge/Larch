@@ -135,4 +135,74 @@ describe('Tier 3: Larch Core UI Flows, Overlays & Privacy', () => {
     expect(await screen.findByRole('heading', { name: /^Edit Profile$/i })).toBeInTheDocument();
     expect(screen.queryByText(/Weekly Goal/i)).not.toBeInTheDocument();
   });
+
+  it('connects Plan custom exercise search/add pipeline, Specials Save Goal, scoped Weekly Coach, Instagram-style Followers/Following, and Profile back navigation', async () => {
+    render(<App autoSeedDemo embed />);
+    expect(await screen.findByRole('navigation', { name: /Primary navigation/i })).toBeInTheDocument();
+
+    // 1. Plan tab: Weekly Coach should NOT appear on Rotation or Fixed Week, ONLY on Specials
+    await act(async () => {
+      fireEvent.click(screen.getByRole('tab', { name: /Plan/i }));
+    });
+    expect(await screen.findByText(/Your Rhythm, Zero Guilt/i)).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Weekly Coach/i })).not.toBeInTheDocument();
+
+    // Open Edit Day -> verify searchable picker (no hardcoded quick chips) -> add custom exercise -> save into routine block
+    await act(async () => {
+      fireEvent.click(screen.getAllByRole('button', { name: /Edit Day/i })[0]);
+    });
+    const exSearch = await screen.findByRole('searchbox', { name: /Search exercises to add/i });
+    await act(async () => {
+      fireEvent.change(exSearch, { target: { value: 'Zercher Sled Drag' } });
+    });
+    const addOwnBtn = await screen.findByRole('button', { name: /Add Your Own/i });
+    await act(async () => {
+      fireEvent.click(addOwnBtn);
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Save Routine/i }));
+    });
+    expect((await screen.findAllByText(/Zercher Sled Drag/i)).length).toBeGreaterThanOrEqual(1);
+
+    // 2. Specials tab: Save Goal saves cleanly & Weekly Coach lives exclusively here
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: /Specials/i }));
+    });
+    expect(await screen.findByRole('heading', { name: /Weekly Coach/i })).toBeInTheDocument();
+    const eventInput = screen.getByRole('textbox', { name: /Event prep title/i });
+    await act(async () => {
+      fireEvent.change(eventInput, { target: { value: 'HYROX Bengaluru 2027' } });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Save Goal/i }));
+    });
+    expect(await screen.findByText(/Saved HYROX Bengaluru 2027/i)).toBeInTheDocument();
+
+    // 3. Connect -> Profile -> Instagram-style Followers/Following directory + Back to Profile
+    await act(async () => {
+      fireEvent.click(screen.getByRole('tab', { name: /Connect/i }));
+    });
+    await act(async () => {
+      fireEvent.click(await screen.findByRole('tab', { name: /^Profile$/i }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Followers/i }));
+    });
+    expect(await screen.findByRole('tablist', { name: /Connections tabs/i })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: /Search followers and following/i })).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Back to Profile/i }));
+    });
+    expect(await screen.findByText(/Dashboard/i)).toBeInTheDocument();
+
+    // 4. Profile -> Plan shortcut shows top Back to Profile button and returns cleanly
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Plan$/i }));
+    });
+    const backBtn = await screen.findByRole('button', { name: /Back to Profile/i });
+    await act(async () => {
+      fireEvent.click(backBtn);
+    });
+    expect(await screen.findByText(/Dashboard/i)).toBeInTheDocument();
+  });
 });

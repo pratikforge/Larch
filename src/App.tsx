@@ -239,6 +239,11 @@ export function App({
   const [clubSource, setClubSource] = useState<'supabase' | 'local_fallback'>('local_fallback');
 
   const [activeTab, setActiveTab] = useState<TabId>(initialTab);
+  const [clubSubViewOverride, setClubSubViewOverride] = useState<
+    'feed' | 'discover' | 'profile' | 'profiles' | 'board'
+  >(initialClubSubView);
+  const [clubNavNonce, setClubNavNonce] = useState(0);
+  const [returnToProfile, setReturnToProfile] = useState(false);
   const [statsSubTabOverride, setStatsSubTabOverride] = useState<
     'overview' | 'muscles' | 'lifts' | 'vault'
   >(initialStatsSubView);
@@ -412,8 +417,11 @@ export function App({
       const updated: UserProfile = { ...profile, ...updates };
       setProfile(updated);
       await saveUserProfile(updated);
+      if (updates.activeEventPrep) {
+        showToast(`Saved goal: ${updates.activeEventPrep.name}`);
+      }
     },
-    [profile],
+    [profile, showToast],
   );
 
   const handleUpdateRoutines = useCallback(
@@ -808,10 +816,23 @@ export function App({
                       profile={profile}
                       routines={routines}
                       checkpoints={checkpoints}
+                      customExercises={customExercises}
+                      onSaveCustomExercise={handleSaveCustomExercise}
                       onUpdateRoutines={handleUpdateRoutines}
                       onUpdateProfilePrefs={handleUpdateProfilePrefs}
                       onStartRoutine={handleStartRoutine}
                       onLoadCoworkSession={handleLoadCoworkSession}
+                      onBack={
+                        returnToProfile
+                          ? () => {
+                              setReturnToProfile(false);
+                              setClubSubViewOverride('profile');
+                              setClubNavNonce((n) => n + 1);
+                              setActiveTab('club');
+                            }
+                          : undefined
+                      }
+                      backLabel="Profile"
                     />
                   )}
 
@@ -834,6 +855,17 @@ export function App({
                       }
                       onOpenStage2={() => setOverlay({ type: 'stage2_onboarding' })}
                       onLoadCoworkSession={handleLoadCoworkSession}
+                      onBack={
+                        returnToProfile
+                          ? () => {
+                              setReturnToProfile(false);
+                              setClubSubViewOverride('profile');
+                              setClubNavNonce((n) => n + 1);
+                              setActiveTab('club');
+                            }
+                          : undefined
+                      }
+                      backLabel="Profile"
                     />
                   )}
 
@@ -844,7 +876,8 @@ export function App({
                       posts={posts}
                       friends={friends}
                       clubSource={clubSource}
-                      initialSubView={initialClubSubView}
+                      initialSubView={clubSubViewOverride}
+                      navNonce={clubNavNonce}
                       onToggleRespect={handleToggleRespect}
                       onAddComment={handleAddComment}
                       onAcceptFriend={handleAcceptFriend}
@@ -861,6 +894,7 @@ export function App({
                       onOpenStage2={() => setOverlay({ type: 'stage2_onboarding' })}
                       onJumpToTab={(tab, statsView) => {
                         if (statsView) setStatsSubTabOverride(statsView);
+                        setReturnToProfile(tab === 'stats' || tab === 'plan');
                         setOverlay(null);
                         setActiveTab(tab);
                       }}
@@ -884,6 +918,7 @@ export function App({
               embed={embed}
               onSelect={(tab) => {
                 setOverlay(null);
+                setReturnToProfile(false);
                 setActiveTab(tab);
               }}
             />

@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   Award,
   BarChart3,
   CalendarRange,
@@ -40,7 +41,8 @@ import { ModalShell } from '../common/ModalShell';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
 import { ClubProfileModal } from './ClubProfileModal';
 
-export type ConnectSubView = 'feed' | 'discover' | 'profile' | 'board';
+export type ConnectSubView = 'feed' | 'discover' | 'profile' | 'board' | 'connections';
+export type ConnectionListTab = 'mutual' | 'followers' | 'following' | 'for_you';
 
 export interface ClubTabProps {
   profile: UserProfile;
@@ -49,6 +51,7 @@ export interface ClubTabProps {
   friends: MutualFriend[];
   clubSource: 'supabase' | 'local_fallback';
   initialSubView?: 'feed' | 'discover' | 'profile' | 'profiles' | 'board';
+  navNonce?: number;
   onToggleRespect: (postId: string) => Promise<void>;
   onAddComment: (postId: string, text: string) => Promise<void>;
   onAcceptFriend: (id: string) => Promise<void>;
@@ -116,6 +119,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
   posts,
   friends,
   initialSubView = 'feed',
+  navNonce = 0,
   onToggleRespect,
   onAddComment,
   onAcceptFriend,
@@ -131,6 +135,25 @@ export const ClubTab: React.FC<ClubTabProps> = ({
   const [subView, setSubView] = useState<ConnectSubView>(() =>
     resolveInitialView(initialSubView),
   );
+  const [returnSubView, setReturnSubView] = useState<ConnectSubView | null>(null);
+  const [connectionsTab, setConnectionsTab] = useState<ConnectionListTab>('followers');
+  const [connectionsQuery, setConnectionsQuery] = useState('');
+
+  useEffect(() => {
+    if (navNonce > 0) {
+      setSubView(resolveInitialView(initialSubView));
+      setReturnSubView(null);
+    }
+  }, [initialSubView, navNonce]);
+
+  const navigateFromProfile = (next: ConnectSubView, connTab?: ConnectionListTab) => {
+    setReturnSubView('profile');
+    if (connTab) {
+      setConnectionsTab(connTab);
+      setConnectionsQuery('');
+    }
+    setSubView(next);
+  };
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Record<string, boolean>>({});
   const [followingIds, setFollowingIds] = useState<Record<string, boolean>>(() => {
@@ -188,6 +211,107 @@ export const ClubTab: React.FC<ClubTabProps> = ({
     () => friends.filter((f) => f.status === 'pending_incoming'),
     [friends],
   );
+
+  // Unified Instagram-style connection directory (Mutual | Followers | Following | For You)
+  const allConnectionAccounts = useMemo(() => {
+    const byName = new Map<
+      string,
+      {
+        id: string;
+        name: string;
+        handle: string;
+        initials: string;
+        avatarUrl?: string;
+        city: string;
+        subtitle: string;
+        isMutual: boolean;
+        isFollower: boolean;
+      }
+    >();
+
+    for (const member of SEED_CLUB_PROFILES) {
+      byName.set(member.name.toLowerCase(), {
+        id: member.id,
+        name: member.name,
+        handle: member.handle.replace(/^@/, ''),
+        initials: member.initials,
+        avatarUrl: member.avatarUrl,
+        city: member.city,
+        subtitle: member.sharedSplitTitle ?? `${member.city} · ${member.weeklyRhythm}d/wk`,
+        isMutual: member.isMutualFriend,
+        isFollower: member.isMutualFriend || member.followersCount >= 2,
+      });
+    }
+
+    for (const friend of acceptedFriends) {
+      const key = friend.name.toLowerCase();
+      const existing = byName.get(key);
+      if (existing) {
+        existing.isMutual = true;
+        existing.isFollower = true;
+      } else {
+        byName.set(key, {
+          id: friend.id,
+          name: friend.name,
+          handle: friend.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'friend',
+          initials: friend.initials,
+          city: 'India',
+          subtitle: `${friend.weeklyDone}/${friend.weeklyTarget} wk · ${friend.allCheckpoints} sessions`,
+          isMutual: true,
+          isFollower: true,
+        });
+      }
+    }
+
+    return Array.from(byName.values());
+  }, [acceptedFriends]);
+
+  const mutualAccounts = useMemo(
+    () => allConnectionAccounts.filter((a) => a.isMutual),
+    [allConnectionAccounts],
+  );
+  const followerAccounts = useMemo(
+    () => allConnectionAccounts.filter((a) => a.isFollower),
+    [allConnectionAccounts],
+  );
+  const followingAccounts = useMemo(
+    () => allConnectionAccounts.filter((a) => Boolean(followingIds[a.id])),
+    [allConnectionAccounts, followingIds],
+  );
+  const forYouAccounts = useMemo(
+    () => allConnectionAccounts.filter((a) => !followingIds[a.id]),
+    [allConnectionAccounts, followingIds],
+  );
+
+  const visibleConnectionAccounts = useMemo(() => {
+    const base =
+      connectionsTab === 'mutual'
+        ? mutualAccounts
+        : connectionsTab === 'followers'
+          ? followerAccounts
+          : connectionsTab === 'following'
+            ? followingAccounts
+            : forYouAccounts.length > 0
+              ? forYouAccounts
+              : allConnectionAccounts;
+    const q = connectionsQuery.trim().toLowerCase();
+    if (!q) return base;
+    return base.filter(
+      (a) =>
+        a.name.toLowerCase().includes(q) ||
+        a.handle.toLowerCase().includes(q) ||
+        a.city.toLowerCase().includes(q) ||
+        a.subtitle.toLowerCase().includes(q),
+    );
+  }, [
+    allConnectionAccounts,
+    connectionsQuery,
+    connectionsTab,
+    followerAccounts,
+    followingAccounts,
+    forYouAccounts,
+    mutualAccounts,
+  ]);
 
   const suggestedAthletes = useMemo(
     () =>
@@ -751,8 +875,24 @@ export const ClubTab: React.FC<ClubTabProps> = ({
 
   return (
     <div className="flex flex-col gap-4 px-4 pt-4 pb-8">
-      {/* Clean Connect Header */}
+      {/* Clean Connect Header (Hidden in dedicated Instagram-style Connections subpage) */}
+      {subView !== 'connections' && (
       <header className="flex flex-col gap-3">
+        {returnSubView === 'profile' && subView !== 'profile' && (
+          <button
+            type="button"
+            onClick={() => {
+              setSubView('profile');
+              setReturnSubView(null);
+            }}
+            aria-label="Back to Profile"
+            className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1.5 text-[12.5px] font-bold text-[var(--ink-primary)] hover:border-[var(--brand-primary)]"
+          >
+            <ArrowLeft size={14} strokeWidth={2.4} />
+            <span>Back to Profile</span>
+          </button>
+        )}
+
         <div className="flex items-center justify-between gap-2">
           <div>
             <h1 className="font-display text-[25px] leading-tight font-extrabold tracking-[-0.025em] text-[var(--ink-primary)]">
@@ -806,7 +946,10 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setSubView(item.id)}
+                onClick={() => {
+                  setReturnSubView(null);
+                  setSubView(item.id);
+                }}
                 className="min-h-[40px] rounded-lg px-1 text-[12.5px] font-bold transition-colors"
                 style={{
                   backgroundColor: active ? 'var(--bg-surface-alt)' : 'transparent',
@@ -825,6 +968,183 @@ export const ClubTab: React.FC<ClubTabProps> = ({
           })}
         </div>
       </header>
+      )}
+
+      {/* VIEW 0: INSTAGRAM-STYLE FOLLOWERS & FOLLOWING DIRECTORY */}
+      {subView === 'connections' && (
+        <section aria-label="Followers and Following" className="flex flex-col gap-3">
+          {/* Top Back Bar + Handle */}
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              aria-label="Back to Profile"
+              onClick={() => {
+                setSubView('profile');
+                setReturnSubView(null);
+              }}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)] hover:border-[var(--brand-primary)]"
+            >
+              <ArrowLeft size={18} strokeWidth={2.3} />
+            </button>
+            <h1 className="truncate font-display text-[19px] font-extrabold tracking-[-0.02em] text-[var(--ink-primary)]">
+              {displayHandle.replace(/^@/, '')}
+            </h1>
+          </div>
+
+          {/* Horizontal Underlined Tab Bar (Mutual | Followers | Following | For You) */}
+          <div
+            role="tablist"
+            aria-label="Connections tabs"
+            className="-mx-4 flex items-center overflow-x-auto border-b border-[var(--border-subtle)] px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {(
+              [
+                { id: 'mutual', label: `${mutualAccounts.length} mutual` },
+                { id: 'followers', label: `${followerAccounts.length} followers` },
+                { id: 'following', label: `${followingAccounts.length} following` },
+                { id: 'for_you', label: 'For You' },
+              ] as const
+            ).map((tab) => {
+              const active = connectionsTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setConnectionsTab(tab.id)}
+                  className="relative shrink-0 whitespace-nowrap px-3.5 py-2.5 text-[13px] font-bold transition-colors"
+                  style={{
+                    color: active ? 'var(--ink-primary)' : 'var(--ink-muted)',
+                  }}
+                >
+                  <span className="num-tabular">{tab.label}</span>
+                  {active && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute inset-x-2 bottom-0 h-[2px] bg-[var(--ink-primary)]"
+                    />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Search Bar */}
+          <label className="relative flex items-center">
+            <Search
+              size={15}
+              className="pointer-events-none absolute left-3.5 text-[var(--ink-muted)]"
+            />
+            <input
+              type="search"
+              value={connectionsQuery}
+              onChange={(e) => setConnectionsQuery(e.target.value)}
+              placeholder="Search"
+              aria-label="Search followers and following"
+              className="h-10 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] pr-3.5 pl-10 text-[13.5px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:border-[var(--brand-primary)] focus:outline-none"
+            />
+          </label>
+
+          {/* Clean User Rows */}
+          {visibleConnectionAccounts.length > 0 ? (
+            <div className="flex flex-col gap-1">
+              {visibleConnectionAccounts.map((account) => {
+                const isFollowing = Boolean(followingIds[account.id]);
+                return (
+                  <div
+                    key={`conn-${account.id}`}
+                    className="flex items-center justify-between gap-3 rounded-2xl py-2 transition-colors hover:bg-[var(--bg-surface)]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMemberId(account.id)}
+                      className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                    >
+                      {account.avatarUrl ? (
+                        <img
+                          src={account.avatarUrl}
+                          alt={account.name}
+                          className="h-12 w-12 shrink-0 rounded-full object-cover object-top ring-2 ring-[var(--brand-primary)]/40 ring-offset-2 ring-offset-[var(--bg-canvas)]"
+                        />
+                      ) : (
+                        <div
+                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full font-display text-[15px] font-extrabold"
+                          style={{
+                            backgroundColor: 'var(--brand-primary-soft)',
+                            color: 'var(--brand-primary)',
+                          }}
+                        >
+                          {account.initials}
+                        </div>
+                      )}
+
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-display text-[14px] leading-tight font-bold text-[var(--ink-primary)]">
+                          {account.handle}
+                        </p>
+                        <p className="mt-0.5 truncate text-[12.5px] font-medium text-[var(--ink-muted)]">
+                          {account.name}
+                        </p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleToggleFollow(account.id)}
+                      aria-pressed={isFollowing}
+                      className="larch-flow-btn min-h-[34px] min-w-[94px] shrink-0 rounded-full px-4 text-[12.5px] font-bold transition-colors"
+                      style={{
+                        backgroundColor: isFollowing
+                          ? 'var(--bg-surface-alt)'
+                          : 'var(--brand-primary)',
+                        color: isFollowing
+                          ? 'var(--ink-primary)'
+                          : 'var(--brand-primary-ink)',
+                        border: isFollowing
+                          ? '1px solid var(--border-subtle)'
+                          : '1px solid var(--brand-primary)',
+                      }}
+                    >
+                      {isFollowing ? 'Following' : 'Follow'}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="mt-2 flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 text-center">
+              <p className="font-display text-[14.5px] font-bold text-[var(--ink-primary)]">
+                Add &ldquo;{connectionsQuery.trim()}&rdquo; to your circle
+              </p>
+              <p className="text-[12px] font-medium text-[var(--ink-muted)]">
+                Invite them with your friend code or add their code directly.
+              </p>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFriendNameInput(connectionsQuery.trim());
+                    setInviteFeedback(null);
+                    setInviteOpen(true);
+                  }}
+                  className="larch-flow-btn flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full bg-[var(--brand-primary)] text-[12.5px] font-bold text-[var(--brand-primary-ink)]"
+                >
+                  <UserPlus size={14} />
+                  <span>Add &ldquo;{connectionsQuery.trim()}&rdquo; by Code</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConnectionsQuery('')}
+                  className="min-h-[34px] text-[12px] font-bold text-[var(--ink-muted)]"
+                >
+                  Clear search
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* VIEW 1: FEED (Suggested Athletes Carousel + Following Feed) */}
       {subView === 'feed' && (
@@ -1153,17 +1473,17 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSubView('board')}
+                  onClick={() => navigateFromProfile('connections', 'followers')}
                   className="rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-[var(--bg-surface)] cursor-pointer"
                 >
-                  <p className="text-[11px] font-semibold text-[var(--ink-muted)]">Friends</p>
+                  <p className="text-[11px] font-semibold text-[var(--ink-muted)]">Followers</p>
                   <p className="num-tabular font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
-                    {acceptedFriends.length}
+                    {followerAccounts.length}
                   </p>
                 </button>
                 <button
                   type="button"
-                  onClick={() => setSubView('discover')}
+                  onClick={() => navigateFromProfile('connections', 'following')}
                   className="rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-[var(--bg-surface)] cursor-pointer"
                 >
                   <p className="text-[11px] font-semibold text-[var(--ink-muted)]">Following</p>

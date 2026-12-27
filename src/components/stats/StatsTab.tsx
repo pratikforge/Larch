@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   Calculator,
   Camera,
@@ -48,6 +49,8 @@ export interface StatsTabProps {
   onCreateStory: (checkpointId: string) => void;
   onOpenStage2: () => void;
   onLoadCoworkSession: (session: CoworkPlannedSession) => void;
+  onBack?: () => void;
+  backLabel?: string;
 }
 
 type StatsSubTab = 'overview' | 'muscles' | 'lifts' | 'vault';
@@ -97,6 +100,8 @@ export const StatsTab: React.FC<StatsTabProps> = ({
   onCreateStory,
   onOpenStage2,
   onLoadCoworkSession,
+  onBack,
+  backLabel = 'Profile',
 }) => {
   const activeLanguage = normalizeLanguageCode(profile.voiceLanguage);
   const copy = getCopy(activeLanguage);
@@ -294,6 +299,17 @@ export const StatsTab: React.FC<StatsTabProps> = ({
 
   return (
     <div className="flex flex-col gap-5 px-4 pt-6 pb-8">
+      {onBack && (
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label={`Back to ${backLabel}`}
+          className="inline-flex w-fit items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1.5 text-[12.5px] font-bold text-[var(--ink-primary)] hover:border-[var(--brand-primary)]"
+        >
+          <ArrowLeft size={14} strokeWidth={2.4} />
+          <span>Back to {backLabel}</span>
+        </button>
+      )}
       {/* Header + Sticky Sub-Nav Pills */}
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
