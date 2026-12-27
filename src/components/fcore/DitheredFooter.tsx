@@ -7,64 +7,79 @@ export interface DitheredFooterProps {
   onNavigate: (path: string) => void;
 }
 
-const FOOTER_COLUMNS = [
+interface FooterLinkItem {
+  label: string;
+  href?: string;
+  route?: string;
+  externalUrl?: string;
+  githubSuffix?: string;
+}
+
+interface FooterColumn {
+  heading: string;
+  links: readonly FooterLinkItem[];
+}
+
+const FOOTER_COLUMNS: readonly FooterColumn[] = [
   {
     heading: 'Product',
     links: [
       { label: 'For You', href: '#worlds' },
       { label: 'Active Log', href: '#log-demo' },
-      { label: 'Sharing', href: '#sharing' },
+      { label: 'Muscle Map', href: '#stats-demo' },
       { label: 'Connect & Splits', href: '#club-demo' },
       { label: 'Download App', route: '/download' },
       { label: 'Live Demo', route: '/demo' },
     ],
   },
   {
-    heading: 'Experience',
+    heading: 'Explore',
     links: [
-      { label: 'Checkpoint Trail', href: '#worlds' },
-      { label: '9:16 Story Cards', href: '#sharing' },
-      { label: '3-Mode Muscle Map', href: '#stats-demo' },
+      { label: 'Five Pillars', href: '#method' },
       { label: 'Followable Splits', href: '#splits' },
-      { label: 'Mutual Friends Board', href: '#demo' },
+      { label: 'Event Prep', href: '#hyrox' },
+      { label: 'Story Sharing', href: '#sharing' },
+      { label: 'Questions & FAQ', href: '#faq' },
     ],
   },
   {
     heading: 'Sarvam AI',
     links: [
-      { label: 'Sarvam 105B', href: '#sarvam' },
-      { label: 'Saaras Speech', href: '#sarvam' },
-      { label: 'Sarvam Prism', href: '#sarvam' },
-      { label: 'Mayura Translate', href: '#sarvam' },
-      { label: 'Document AI', href: '#sarvam' },
-      { label: 'Sarvam Cowork', href: '#sarvam' },
-    ],
-  },
-  {
-    heading: 'Community',
-    links: [
-      { label: 'Journey Feed', route: '/demo' },
-      { label: 'Partner Tagging', href: '#sharing' },
-      { label: 'HYROX Prep', href: '#hyrox' },
-      { label: '10 Indian Languages', href: '#sarvam' },
-      { label: 'Questions & FAQ', href: '#faq' },
+      { label: '11-Product Stack', href: '#sarvam' },
+      { label: 'Sarvam AI', externalUrl: 'https://www.sarvam.ai' },
+      { label: 'Developer Docs', externalUrl: 'https://docs.sarvam.ai' },
+      {
+        label: 'Year-End Hackathon',
+        externalUrl: 'https://www.sarvam.ai/year-end-hackathon',
+      },
     ],
   },
   {
     heading: 'Open Source',
     links: [
-      { label: 'GitHub Repo', external: true },
-      { label: 'MIT Attributions', externalNotice: true },
-      { label: 'On-Device Photos', href: '#faq' },
-      { label: 'Private Weights', href: '#faq' },
+      { label: 'GitHub Repo', githubSuffix: '' },
+      { label: 'Android APK Release', githubSuffix: '/releases/tag/v1.0.0' },
+      { label: 'MIT Attributions', githubSuffix: '/blob/main/NOTICE.md' },
+      { label: 'README & Proofs', githubSuffix: '#readme' },
     ],
   },
-] as const;
+];
 
 export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNavigate }) => {
+  const handleRouteClick = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    route: string,
+  ) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    event.preventDefault();
+    onNavigate(route);
+  };
+
   return (
     <div className="relative bg-[var(--bg-surface-alt)]">
-      {/* Architectural curved apron terminating the page body above the footer (exact sarvam.ai bridge) */}
+      {/* Architectural curved apron terminating the page body above the footer */}
       <div
         aria-hidden="true"
         className="relative z-10 -mb-4 h-12 w-full rounded-b-[32px] bg-[var(--bg-canvas)] md:h-20"
@@ -79,18 +94,24 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
           borderTop: '1px solid var(--border-subtle)',
         }}
       >
-        {/* Top Content Grid (Left Brand/Trust/Legal + Right 5 Open Link Columns) */}
+        {/* Top Content Grid (Left Brand/Social/Legal + Right 4 Linked Columns) */}
         <div className="relative z-10 mx-auto flex w-[90%] max-w-[1200px] flex-col items-start justify-between gap-10 md:flex-row lg:gap-20">
-          {/* Left Column: Wordmark, Tagline, 2 Square Trust Tiles, Social Row, Sharp-Cornered Legal Box */}
-          <div className="flex w-full shrink-0 flex-col gap-6 md:w-[196px]">
+          {/* Left Column: Wordmark, Tagline, Real Hyperlink Social Row, Legal Box */}
+          <div className="flex w-full shrink-0 flex-col gap-6 md:w-[210px]">
             <div className="flex flex-col gap-3">
-              <LarchLogo size={34} />
+              <a
+                href="#top"
+                aria-label="Larch top"
+                className="inline-flex w-fit items-center"
+              >
+                <LarchLogo size={34} />
+              </a>
               <p className="text-[12px] leading-none font-medium text-[var(--ink-muted)]">
                 Your own gym journey
               </p>
             </div>
 
-            {/* Find us at */}
+            {/* Find us at (all real <a> hyperlinks) */}
             <div className="flex flex-col gap-3">
               <p className="text-[12px] font-medium text-[var(--ink-muted)]">Find us at</p>
               <div className="flex items-center gap-3.5 text-[var(--ink-muted)]">
@@ -116,37 +137,37 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
                     <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
                   </svg>
                 </a>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/demo')}
+                <a
+                  href="/demo"
+                  onClick={(e) => handleRouteClick(e, '/demo')}
                   aria-label="Open Larch live mobile demo"
-                  className="transition-colors hover:text-[var(--brand-primary)] cursor-pointer"
+                  className="transition-colors hover:text-[var(--brand-primary)]"
                 >
                   <Smartphone size={18} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('/app')}
+                </a>
+                <a
+                  href="/app"
+                  onClick={(e) => handleRouteClick(e, '/app')}
                   aria-label="Open fresh Larch web app"
-                  className="transition-colors hover:text-[var(--brand-primary)] cursor-pointer"
+                  className="transition-colors hover:text-[var(--brand-primary)]"
                 >
                   <Globe size={18} />
-                </button>
+                </a>
               </div>
             </div>
 
-            {/* Sharp-Cornered Copyright & Privacy Identity Box (exact sarvam.ai geometry) */}
+            {/* Sharp-Cornered Copyright & Privacy Box */}
             <div className="w-full border border-[var(--border-subtle)] p-3 text-[12px] leading-[1.45] text-[var(--ink-muted)]">
               <p>© 2026 Larch. Clean-room MIT open-source build.</p>
               <p className="mt-2">
-                Built with Sarvam AI across 10 Indian languages. Progress photos stay strictly on
-                your own device.
+                Built with Sarvam AI across 10 Indian languages. Progress photos stay on your
+                device.
               </p>
             </div>
           </div>
 
-          {/* Right 5-Column Open Link Grid */}
-          <div className="grid w-full min-w-0 flex-1 grid-cols-2 gap-5 sm:grid-cols-3 md:flex md:justify-between md:gap-6">
+          {/* Right 4-Column Open Link Grid (100% Real Hyperlinks) */}
+          <div className="grid w-full min-w-0 flex-1 grid-cols-2 gap-5 sm:grid-cols-2 md:flex md:justify-between md:gap-8">
             {FOOTER_COLUMNS.map((col) => (
               <div
                 key={col.heading}
@@ -157,24 +178,24 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
                 </h3>
                 <ul className="mt-4 flex flex-col gap-[10px]">
                   {col.links.map((link) => {
-                    if ('route' in link) {
-                      return (
-                        <li key={link.label}>
-                          <button
-                            type="button"
-                            onClick={() => onNavigate(link.route)}
-                            className="block text-left text-[15px] leading-[24px] font-normal text-[var(--ink-muted)] transition-colors duration-200 hover:text-[var(--brand-primary)] cursor-pointer"
-                          >
-                            {link.label}
-                          </button>
-                        </li>
-                      );
-                    }
-                    if ('external' in link) {
+                    if (link.route) {
                       return (
                         <li key={link.label}>
                           <a
-                            href={githubUrl}
+                            href={link.route}
+                            onClick={(e) => handleRouteClick(e, link.route!)}
+                            className="block text-left text-[15px] leading-[24px] font-normal text-[var(--ink-muted)] transition-colors duration-200 hover:text-[var(--brand-primary)]"
+                          >
+                            {link.label}
+                          </a>
+                        </li>
+                      );
+                    }
+                    if (link.externalUrl) {
+                      return (
+                        <li key={link.label}>
+                          <a
+                            href={link.externalUrl}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="block text-[15px] leading-[24px] font-normal text-[var(--ink-muted)] transition-colors duration-200 hover:text-[var(--brand-primary)]"
@@ -184,11 +205,11 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
                         </li>
                       );
                     }
-                    if ('externalNotice' in link) {
+                    if (typeof link.githubSuffix === 'string') {
                       return (
                         <li key={link.label}>
                           <a
-                            href={`${githubUrl}/blob/main/NOTICE.md`}
+                            href={`${githubUrl}${link.githubSuffix}`}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="block text-[15px] leading-[24px] font-normal text-[var(--ink-muted)] transition-colors duration-200 hover:text-[var(--brand-primary)]"
@@ -198,6 +219,7 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
                         </li>
                       );
                     }
+                    if (!link.href) return null;
                     return (
                       <li key={link.label}>
                         <a
@@ -215,7 +237,7 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
           </div>
         </div>
 
-        {/* Bottom Monumental Lowercase Masked Wordmark (exact sarvam.ai signature with Himalayan Golden Larch tapestry) */}
+        {/* Bottom Monumental Lowercase Masked Wordmark */}
         <div
           aria-hidden="true"
           className="relative -mb-2 mx-auto w-[96%] max-w-[1320px] select-none md:-mb-6"
