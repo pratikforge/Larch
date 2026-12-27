@@ -347,7 +347,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
             aria-label="Key metrics"
             className="grid grid-cols-2 gap-3"
           >
-            <div className="larch-snow-cap rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
+            <div className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
               <p className="text-[11px] font-bold tracking-[0.06em] text-[var(--ink-muted)] uppercase">
                 Checkpoints
               </p>
@@ -359,7 +359,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
               </p>
             </div>
 
-            <div className="larch-snow-cap rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
+            <div className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
               <p className="text-[11px] font-bold tracking-[0.06em] text-[var(--ink-muted)] uppercase">
                 This Week
               </p>
@@ -371,7 +371,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
               </p>
             </div>
 
-            <div className="larch-snow-cap rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
+            <div className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
               <p className="text-[11px] font-bold tracking-[0.06em] text-[var(--ink-muted)] uppercase">
                 Total Lifted
               </p>
@@ -383,7 +383,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
               </p>
             </div>
 
-            <div className="larch-snow-cap rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
+            <div className="rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
               <p className="text-[11px] font-bold tracking-[0.06em] text-[var(--ink-muted)] uppercase">
                 Event Prep
               </p>
@@ -413,7 +413,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
           <div className="grid grid-cols-1 gap-4">
             <section
               aria-label="16-week activity heatmap"
-              className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]"
+              className="rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]"
             >
               <div className="flex items-center justify-between gap-2">
                 <h2 className="truncate font-display text-[15.5px] font-extrabold text-[var(--ink-primary)]">
@@ -464,7 +464,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
 
             <section
               aria-label="Monthly consistency challenges"
-              className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]"
+              className="rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]"
             >
               <h2 className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                 Monthly Rhythm Goals
@@ -643,7 +643,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
           </div>
 
           <div className="grid grid-cols-1 gap-4">
-            <section className="larch-snow-cap flex flex-col items-center justify-between rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-5 shadow-[var(--shadow-card)]">
+            <section className="flex flex-col items-center justify-between rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-5 shadow-[var(--shadow-card)]">
               <div className="flex w-full items-center justify-between">
                 <h2 className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                   Anatomical View
@@ -676,7 +676,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
               </p>
             </section>
 
-            <section className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
+            <section className="rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
               <h2 className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                 {muscleMode === 'volume'
                   ? 'Weekly Sets vs Target Range'
@@ -768,7 +768,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
       {/* SUB-TAB 3: LIFTS (E1RM CHART + CALCULATOR) */}
       {subTab === 'lifts' && (
         <div className="grid grid-cols-1 gap-4">
-          <section className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
+          <section className="rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <TrendingUp size={18} className="text-[var(--brand-primary)]" />
@@ -918,7 +918,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
           </section>
 
           {/* Compact Inline 1RM & Plate Quick Estimator */}
-          <section className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
+          <section className="rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 shadow-[var(--shadow-card)]">
             <div className="flex items-center gap-2">
               <Calculator size={17} className="text-[var(--brand-primary)]" />
               <h2 className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
@@ -993,7 +993,7 @@ export const StatsTab: React.FC<StatsTabProps> = ({
 
       {/* SUB-TAB 4: VAULT (ON-DEVICE VISUAL PROGRESS VAULT) */}
       {subTab === 'vault' && (
-        <section className="larch-snow-cap rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-5 shadow-[var(--shadow-card)]">
+        <section className="rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-5 shadow-[var(--shadow-card)]">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="font-display text-[19px] font-extrabold text-[var(--ink-primary)]">

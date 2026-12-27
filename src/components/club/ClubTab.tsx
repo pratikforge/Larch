@@ -315,10 +315,42 @@ export const ClubTab: React.FC<ClubTabProps> = ({
     return SEED_CLUB_PROFILES.find((m) => m.name.toLowerCase() === normalized);
   };
 
-  const selectedMember = useMemo(
-    () => SEED_CLUB_PROFILES.find((m) => m.id === selectedMemberId) ?? null,
-    [selectedMemberId],
-  );
+  const selectedMember = useMemo(() => {
+    if (!selectedMemberId) return null;
+    const seeded = SEED_CLUB_PROFILES.find((m) => m.id === selectedMemberId);
+    if (seeded) return seeded;
+    const friend = acceptedFriends.find((f) => f.id === selectedMemberId);
+    if (!friend) return null;
+    const matchedByName = findMemberByName(friend.name);
+    if (matchedByName) return matchedByName;
+    return {
+      id: friend.id,
+      name: friend.name,
+      handle: `@${friend.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'friend'}`,
+      initials: friend.initials,
+      city: 'India',
+      bio: `${friend.weeklyDone}/${friend.weeklyTarget} sessions this week.`,
+      weeklyRhythm: friend.weeklyTarget,
+      totalCheckpoints: friend.allCheckpoints,
+      monthlyCheckpoints: friend.monthlyCheckpoints,
+      eventPrepLabel: friend.eventPrepLabel,
+      followersCount: 1,
+      following: true,
+      isMutualFriend: true,
+      recentMuscleIntensity: {
+        chest: 2 as const,
+        back: 2 as const,
+        shoulders: 1 as const,
+        biceps: 1 as const,
+        triceps: 1 as const,
+        quads: 2 as const,
+        hamstrings: 1 as const,
+        glutes: 1 as const,
+        calves: 0 as const,
+        core: 2 as const,
+      },
+    };
+  }, [selectedMemberId, acceptedFriends]);
 
   const selectedMemberPosts = useMemo(() => {
     if (!selectedMember) return [];
@@ -1108,25 +1140,37 @@ export const ClubTab: React.FC<ClubTabProps> = ({
               <p className="truncate font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                 {profile.name}
               </p>
-              <div className="mt-1.5 grid grid-cols-3 gap-2">
-                <div>
+              <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onJumpToTab?.('stats', 'overview')}
+                  className="rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-[var(--bg-surface)] cursor-pointer"
+                >
                   <p className="text-[11px] font-semibold text-[var(--ink-muted)]">Workouts</p>
                   <p className="num-tabular font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                     {checkpoints.length}
                   </p>
-                </div>
-                <div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubView('board')}
+                  className="rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-[var(--bg-surface)] cursor-pointer"
+                >
                   <p className="text-[11px] font-semibold text-[var(--ink-muted)]">Friends</p>
                   <p className="num-tabular font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                     {acceptedFriends.length}
                   </p>
-                </div>
-                <div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubView('discover')}
+                  className="rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-[var(--bg-surface)] cursor-pointer"
+                >
                   <p className="text-[11px] font-semibold text-[var(--ink-muted)]">Following</p>
                   <p className="num-tabular font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                     {followingCount}
                   </p>
-                </div>
+                </button>
               </div>
             </div>
           </div>
@@ -1342,9 +1386,19 @@ export const ClubTab: React.FC<ClubTabProps> = ({
 
           <div className="flex flex-col gap-2.5">
             {boardRows.map((row, index) => (
-              <div
+              <button
                 key={row.id}
-                className="flex min-h-[64px] items-center justify-between gap-3 rounded-[18px] bg-[var(--bg-surface-alt)] px-3.5 py-3"
+                type="button"
+                onClick={() => {
+                  if (row.isSelf) {
+                    setSubView('profile');
+                    return;
+                  }
+                  const matched = findMemberByName(row.name);
+                  setSelectedMemberId(matched ? matched.id : row.id);
+                }}
+                aria-label={`Inspect ${row.name} training insights`}
+                className="flex min-h-[64px] w-full items-center justify-between gap-3 rounded-[18px] bg-[var(--bg-surface-alt)] px-3.5 py-3 text-left transition-colors hover:border-[var(--brand-primary)] cursor-pointer"
                 style={{
                   border: row.isSelf
                     ? '2px solid var(--brand-primary)'
@@ -1378,13 +1432,16 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                   </div>
                 </div>
 
-                <div className="shrink-0 text-right">
-                  <p className="num-tabular font-display text-[18px] font-extrabold text-[var(--ink-primary)]">
-                    {row.score}
-                  </p>
-                  <p className="text-[11px] font-semibold text-[var(--ink-muted)]">sessions</p>
+                <div className="flex shrink-0 items-center gap-2">
+                  <div className="text-right">
+                    <p className="num-tabular font-display text-[18px] font-extrabold text-[var(--ink-primary)]">
+                      {row.score}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[var(--ink-muted)]">sessions</p>
+                  </div>
+                  <ChevronRight size={15} className="text-[var(--ink-muted)]" />
                 </div>
-              </div>
+              </button>
             ))}
           </div>
 

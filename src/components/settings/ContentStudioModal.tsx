@@ -1,10 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
+  ChevronDown,
   Globe,
   Loader2,
   Mic,
-  ShieldCheck,
   Square,
   Upload,
   Volume2,
@@ -400,13 +400,82 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
           </section>
         ) : (
           <section aria-label="Personal Partner Voice" className="flex flex-col gap-3.5">
+            {/* Reference 5-15s Voice Clip + Cheer Language */}
+            <div className="flex flex-col divide-y divide-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 py-1">
+              <div className="flex flex-col gap-2.5 py-3">
+                <span className="text-[12.5px] font-bold text-[var(--ink-primary)]">
+                  Reference Voice Clip (5-15s)
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleToggleRecordSample()}
+                    className="larch-flow-btn flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
+                  >
+                    {recordingRef ? <Square size={14} /> : <Mic size={14} />}
+                    <span>{recordingRef ? 'Stop Clip' : 'Record 5-15s'}</span>
+                  </button>
+
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="audio/*"
+                    onChange={handleUploadVoiceFile}
+                    className="hidden"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="larch-flow-btn flex min-h-[42px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
+                  >
+                    <Upload size={14} />
+                    <span>Upload Audio</span>
+                  </button>
+                </div>
+                {refLabel && (
+                  <p className="text-[12px] font-semibold text-[var(--brand-primary)]">
+                    Clip ready: {refLabel}
+                  </p>
+                )}
+              </div>
+
+              {/* Target Indian Language Picker (Cleanly Aligned) */}
+              <div className="flex items-center justify-between gap-3 py-3">
+                <label
+                  htmlFor="content-studio-clone-lang"
+                  className="text-[12.5px] font-bold text-[var(--ink-primary)]"
+                >
+                  Cheer Language
+                </label>
+                <div className="relative">
+                  <select
+                    id="content-studio-clone-lang"
+                    value={cloneLang}
+                    onChange={(e) => setCloneLang(e.target.value as SupportedLanguageCode)}
+                    className="h-10 appearance-none rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-0 pr-9 pl-3.5 text-[13px] leading-none font-bold text-[var(--ink-primary)]"
+                  >
+                    {indianLanguageOptions.map((opt) => (
+                      <option key={opt.code} value={opt.code}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={15}
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-1/2 right-2.5 -translate-y-1/2 text-[var(--ink-muted)]"
+                  />
+                </div>
+              </div>
+            </div>
+
             {/* Explicit Consent Toggle */}
             <button
               type="button"
               role="checkbox"
               aria-checked={consentChecked}
               onClick={() => setConsentChecked((prev) => !prev)}
-              className="flex min-h-[48px] w-full items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-colors"
+              className="flex min-h-[46px] w-full items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-left transition-colors"
               style={{
                 backgroundColor: consentChecked
                   ? 'var(--brand-primary-soft)'
@@ -415,31 +484,53 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
               }}
             >
               <span
-                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border"
+                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border"
                 style={{
                   backgroundColor: consentChecked ? 'var(--brand-primary)' : 'var(--bg-surface)',
                   borderColor: consentChecked ? 'var(--brand-primary)' : 'var(--border-subtle)',
                   color: '#FFFFFF',
                 }}
               >
-                {consentChecked && <Check size={14} strokeWidth={2.8} />}
+                {consentChecked && <Check size={13} strokeWidth={2.8} />}
               </span>
-              <span className="text-[13px] leading-snug font-semibold text-[var(--ink-primary)]">
+              <span className="text-[12.5px] leading-snug font-semibold text-[var(--ink-primary)]">
                 I confirm this is my own voice or I have permission
               </span>
             </button>
 
-            {/* Check Workspace Voices */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ink-muted)]">
-                <ShieldCheck size={15} className="text-[var(--brand-primary)]" />
-                <span>Workspace Voice Library</span>
-              </div>
+            {/* Primary + Secondary Actions */}
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                disabled={!consentChecked || !refBlob || cloneLoading}
+                onClick={() => void handleSynthesizeClone()}
+                className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[13.5px] font-bold"
+                style={{
+                  backgroundColor:
+                    consentChecked && refBlob
+                      ? 'var(--brand-primary)'
+                      : 'var(--cta-disabled-bg)',
+                  color:
+                    consentChecked && refBlob
+                      ? 'var(--brand-primary-ink)'
+                      : 'var(--cta-disabled-ink)',
+                }}
+              >
+                {cloneLoading ? (
+                  <Loader2 size={16} className="animate-spin" />
+                ) : (
+                  <Volume2 size={16} />
+                )}
+                <span>
+                  {cloneLoading ? 'Synthesizing Cheer...' : 'Synthesize Custom-Voice Cheer'}
+                </span>
+              </button>
+
               <button
                 type="button"
                 disabled={voicesLoading}
                 onClick={() => void handleCheckVoices()}
-                className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-[12px] font-bold text-[var(--ink-primary)]"
+                className="larch-flow-btn flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 text-[12.5px] font-bold text-[var(--ink-primary)]"
               >
                 {voicesLoading && <Loader2 size={14} className="animate-spin" />}
                 <span>{copy.listVoicesBtn}</span>
@@ -458,96 +549,9 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
               </p>
             )}
 
-            {/* Reference 5-15s Voice Clip */}
-            <div className="flex flex-col gap-2 divide-y divide-[var(--border-subtle)] rounded-2xl bg-[var(--bg-surface-alt)] p-3.5">
-              <div className="flex flex-col gap-2 pb-2.5">
-                <span className="text-[12px] font-bold text-[var(--ink-primary)]">
-                  Reference Voice Clip (5-15s)
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => void handleToggleRecordSample()}
-                    className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
-                  >
-                    {recordingRef ? <Square size={14} /> : <Mic size={14} />}
-                    <span>{recordingRef ? 'Stop Clip' : 'Record 5-15s'}</span>
-                  </button>
-
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="audio/*"
-                    onChange={handleUploadVoiceFile}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
-                  >
-                    <Upload size={14} />
-                    <span>Upload Audio</span>
-                  </button>
-                </div>
-                {refLabel && (
-                  <p className="text-[12px] font-semibold text-[var(--brand-primary)]">
-                    Clip ready: {refLabel}
-                  </p>
-                )}
-              </div>
-
-              {/* Target Indian Language Picker */}
-              <div className="flex items-center justify-between gap-2 pt-2.5">
-                <label
-                  htmlFor="content-studio-clone-lang"
-                  className="text-[12px] font-bold text-[var(--ink-primary)]"
-                >
-                  Cheer Language
-                </label>
-                <select
-                  id="content-studio-clone-lang"
-                  value={cloneLang}
-                  onChange={(e) => setCloneLang(e.target.value as SupportedLanguageCode)}
-                  className="min-h-[44px] rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[13px] font-bold text-[var(--ink-primary)]"
-                >
-                  {indianLanguageOptions.map((opt) => (
-                    <option key={opt.code} value={opt.code}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={!consentChecked || !refBlob || cloneLoading}
-              onClick={() => void handleSynthesizeClone()}
-              className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
-              style={{
-                backgroundColor:
-                  consentChecked && refBlob
-                    ? 'var(--brand-primary)'
-                    : 'var(--cta-disabled-bg)',
-                color:
-                  consentChecked && refBlob
-                    ? 'var(--brand-primary-ink)'
-                    : 'var(--cta-disabled-ink)',
-              }}
-            >
-              {cloneLoading ? (
-                <Loader2 size={16} className="animate-spin" />
-              ) : (
-                <Volume2 size={16} />
-              )}
-              <span>
-                {cloneLoading ? 'Synthesizing Cheer...' : 'Synthesize Custom-Voice Cheer'}
-              </span>
-            </button>
             {consentChecked && !refBlob && (
               <p className="text-center text-[11px] font-medium text-[var(--ink-muted)]">
-                Record or upload a 5-15s voice clip above to enable synthesis.
+                Record or upload a 5-15s clip above to enable synthesis.
               </p>
             )}
 

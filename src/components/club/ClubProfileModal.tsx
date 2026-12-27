@@ -4,7 +4,6 @@ import {
   ChevronDown,
   ChevronUp,
   CopyPlus,
-  Dumbbell,
   Flag,
   MapPin,
   UserCheck,
@@ -154,9 +153,6 @@ export const ClubProfileModal: React.FC<ClubProfileModalProps> = ({
             <p className="font-display mt-0.5 text-[14px] font-bold text-[var(--ink-primary)]">
               {member.monthlyCheckpoints} sessions this month
             </p>
-            <p className="mt-0.5 text-[12px] font-medium text-[var(--ink-muted)]">
-              Weights stay private by default.
-            </p>
           </div>
           <MuscleHeatmap intensity={member.recentMuscleIntensity} compact />
         </div>
@@ -169,9 +165,8 @@ export const ClubProfileModal: React.FC<ClubProfileModalProps> = ({
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="inline-flex items-center gap-1.5 text-[11px] font-extrabold tracking-[0.08em] text-[var(--brand-primary)] uppercase">
-                  <Dumbbell size={12} />
-                  <span>Shared Workout Split</span>
+                <p className="text-[11px] font-extrabold tracking-[0.08em] text-[var(--brand-primary)] uppercase">
+                  Shared Workout Split
                 </p>
                 <h3 className="font-display mt-1 text-[17px] font-extrabold text-[var(--ink-primary)]">
                   {member.sharedSplitTitle}
@@ -259,30 +254,31 @@ export const ClubProfileModal: React.FC<ClubProfileModalProps> = ({
           </section>
         )}
 
-        {/* Recent Shared Checkpoints */}
+        {/* Recent Shared Sessions */}
         {memberPosts.length > 0 && (
           <section className="flex flex-col gap-2">
             <h3 className="text-[11px] font-extrabold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
-              Recent Shared Checkpoints
+              Recent Activity
             </h3>
-            {memberPosts.map((post) => (
-              <div
-                key={post.id}
-                className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-3.5"
-              >
-                <p className="font-display text-[14px] font-bold text-[var(--ink-primary)]">
-                  {post.title} · <span className="num-tabular">#{post.checkpointNumber}</span>
-                </p>
-                <p className="mt-0.5 text-[12.5px] font-semibold text-[var(--brand-primary)]">
-                  {post.relativeMilestone}
-                </p>
-                {post.humanNote && (
-                  <p className="mt-1.5 text-[12.5px] leading-snug text-[var(--ink-muted)]">
-                    {post.humanNote}
-                  </p>
-                )}
-              </div>
-            ))}
+            <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]">
+              {memberPosts.map((post) => (
+                <div key={post.id} className="px-4 py-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="truncate font-display text-[14px] font-bold text-[var(--ink-primary)]">
+                      {post.title}
+                    </p>
+                    <span className="num-tabular shrink-0 text-[12px] font-extrabold text-[var(--brand-primary)]">
+                      #{post.checkpointNumber}
+                    </span>
+                  </div>
+                  {post.humanNote && (
+                    <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--ink-muted)]">
+                      {post.humanNote}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
           </section>
         )}
       </div>
