@@ -59,6 +59,7 @@ export interface ClubTabProps {
   onOpenStage2?: () => void;
   onJumpToTab?: (tab: 'you' | 'plan' | 'log' | 'stats', statsView?: 'overview' | 'muscles' | 'lifts' | 'vault') => void;
   onOpenCheckpointLogs?: (checkpointId: string) => void;
+  onOpenSplitImport?: () => void;
 }
 
 const DISCOVER_PHOTOS: Record<string, string> = {
@@ -125,6 +126,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
   onOpenStage2,
   onJumpToTab,
   onOpenCheckpointLogs,
+  onOpenSplitImport,
 }) => {
   const [subView, setSubView] = useState<ConnectSubView>(() =>
     resolveInitialView(initialSubView),
@@ -997,9 +999,46 @@ export const ClubTab: React.FC<ClubTabProps> = ({
               })}
             </div>
           ) : (
-            <p className="rounded-xl bg-[var(--bg-surface)] px-3.5 py-3 text-center text-[12.5px] font-semibold text-[var(--ink-muted)]">
-              No matching lifters found.
-            </p>
+            <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 text-center">
+              <div>
+                <p className="font-display text-[14.5px] font-extrabold text-[var(--ink-primary)]">
+                  No Larch profile for &ldquo;{discoverQuery.trim()}&rdquo; yet
+                </p>
+                <p className="mt-0.5 text-[12px] font-medium text-[var(--ink-muted)]">
+                  Invite them to share splits or import a screenshot of their routine right now.
+                </p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleShareProfile()}
+                  className="larch-flow-btn flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full text-[12.5px] font-bold"
+                  style={{
+                    backgroundColor: 'var(--brand-primary)',
+                    color: 'var(--brand-primary-ink)',
+                  }}
+                >
+                  <Share2 size={14} />
+                  <span>{sharedProfileNotice ? 'Invite Link Copied' : 'Invite to Larch'}</span>
+                </button>
+                {onOpenSplitImport && (
+                  <button
+                    type="button"
+                    onClick={onOpenSplitImport}
+                    className="larch-flow-btn flex min-h-[42px] w-full items-center justify-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[12.5px] font-bold text-[var(--ink-primary)]"
+                  >
+                    <span>Import their split (Document AI)</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDiscoverQuery('')}
+                  className="min-h-[34px] text-[12px] font-bold text-[var(--ink-muted)]"
+                >
+                  Show suggested lifters
+                </button>
+              </div>
+            </div>
           )}
 
           {/* Visual Discover Workout Stream */}

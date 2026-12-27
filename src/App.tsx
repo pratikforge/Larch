@@ -248,6 +248,7 @@ export function App({
   const [onboardingLang, setOnboardingLang] = useState<SupportedLanguageCode>('en-IN');
   const [pendingCoworkSession, setPendingCoworkSession] = useState<CoworkPlannedSession | null>(null);
   const [pendingRoutine, setPendingRoutine] = useState<WorkoutRoutine | null>(null);
+  const [openSplitImportInLog, setOpenSplitImportInLog] = useState(false);
   const [colorMode] = useColorMode();
 
   const showToast = useCallback((message: string) => {
@@ -737,12 +738,15 @@ export function App({
   const logTabProps = {
     profile: profile!,
     checkpoints,
+    routines,
     onFinishCheckpoint: handleFinishCheckpoint,
     onOpenVoicePartner: () => setOverlay({ type: 'voice_partner' }),
     pendingCoworkSession,
     onConsumeCoworkSession: () => setPendingCoworkSession(null),
     pendingRoutine,
     onConsumeRoutine: () => setPendingRoutine(null),
+    openSplitImportOnMount: openSplitImportInLog,
+    onConsumeOpenSplitImport: () => setOpenSplitImportInLog(false),
     customExercises,
     onSaveCustomExercise: handleSaveCustomExercise,
   };
@@ -863,6 +867,11 @@ export function App({
                       onOpenCheckpointLogs={(checkpointId) =>
                         setOverlay({ type: 'deep_logs', checkpointId })
                       }
+                      onOpenSplitImport={() => {
+                        setOverlay(null);
+                        setOpenSplitImportInLog(true);
+                        setActiveTab('log');
+                      }}
                     />
                   )}
                 </Suspense>
