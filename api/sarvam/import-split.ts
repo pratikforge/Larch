@@ -263,7 +263,7 @@ export async function POST(request: Request): Promise<Response> {
       );
     }
 
-    const file = formData.get('image');
+    const file = formData.get('image') ?? formData.get('file');
     if (!(file instanceof Blob)) {
       return jsonResponse({ error: 'Missing image file field' }, 400, gate.origin, gate.rateHeaders);
     }
@@ -312,19 +312,16 @@ export async function POST(request: Request): Promise<Response> {
       return jsonResponse({ ...cachedSample, cached: true }, 200, gate.origin, gate.rateHeaders);
     }
 
-    const apiKey = getSarvamApiKey();
-    if (apiKey) {
-      try {
-        const samplePath = join(process.cwd(), 'public', 'samples', 'sample-trainer-split.png');
-        const buf = await readFile(samplePath);
-        const bytes = new Uint8Array(buf);
-        if (validateMagicBytes(bytes, 'image')) {
-          imageBytes = bytes;
-          imageMime = 'image/png';
-        }
-      } catch {
-        // Sample asset missing on disk; use structured fallback below
+    try {
+      const samplePath = join(process.cwd(), 'public', 'samples', 'sample-trainer-split.png');
+      const buf = await readFile(samplePath);
+      const bytes = new Uint8Array(buf);
+      if (validateMagicBytes(bytes, 'image')) {
+        imageBytes = bytes;
+        imageMime = 'image/png';
       }
+    } catch {
+      // Sample asset missing on disk; use structured fallback below
     }
   } else {
     return jsonResponse(

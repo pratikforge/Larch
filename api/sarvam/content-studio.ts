@@ -26,6 +26,13 @@ const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
 const MAX_MULTIPART_BYTES = 4_194_304;
 const serverCache = new BoundedLruCache<ContentStudioResponse>(32, 30 * 60_000);
 
+/**
+ * Sarvam Dubbing API uses BCP-47 `or-IN` for Odia whereas TTS/STT/Translate use `od-IN`.
+ */
+export function toDubbingLanguageCode(code: SupportedLanguageCode): string {
+  return code === 'od-IN' ? 'or-IN' : code;
+}
+
 export async function OPTIONS(request: Request): Promise<Response> {
   return handleOptionsRequest(request);
 }
@@ -238,6 +245,7 @@ export async function POST(request: Request): Promise<Response> {
   if (req.action === 'dub_recap') {
     if (apiKey) {
       try {
+        const dubTargetLangs = targetLangs.map(toDubbingLanguageCode);
         const upstream = await fetchWithTimeout(
           'https://api.sarvam.ai/dubbing/jobs',
           {
@@ -247,10 +255,11 @@ export async function POST(request: Request): Promise<Response> {
               'api-subscription-key': apiKey,
             },
             body: JSON.stringify({
-              src_lang: sourceLang,
-              target_langs: targetLangs,
+              src_lang: toDubbingLanguageCode(sourceLang),
+              target_langs: dubTargetLangs,
               export_options: ['audio', 'srt'],
-              voice_cloning: false,
+              voice_cloning: true,
+              disable_watermark: true,
               num_speakers: 1,
               register: 'modern-colloquial',
               job_name: 'larch_checkpoint_recap',
@@ -260,14 +269,18 @@ export async function POST(request: Request): Promise<Response> {
         );
         if (upstream.ok) {
           const data = (await upstream.json()) as Record<string, unknown>;
-          const rawJobId = String(data.job_id ?? data.id ?? '');
+          const inner =
+            data.data && typeof data.data === 'object'
+              ? (data.data as Record<string, unknown>)
+              : data;
+          const rawJobId = String(inner.job_id ?? data.job_id ?? data.id ?? '');
           const jobId = sanitizeUserText(rawJobId, 100) || undefined;
           const payload = ContentStudioResponseSchema.parse({
             action: 'dub_recap',
             status: 'upload_ready',
             jobId,
             targetLanguages: targetLangs,
-            note: `Dubbing job initialized for ${targetLangs.join(', ')}. Ready for recap media upload.`,
+            note: `Live Sarvam dubbing job initialized for ${targetLangs.join(', ')}. Ready for recap media upload.`,
             latencyMs: Math.max(1, Date.now() - startedAt),
             cached: false,
             fallbackUsed: false,

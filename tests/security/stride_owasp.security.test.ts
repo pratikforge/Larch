@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   sanitizeUserText,
+  normalizeGymTranscript,
   safeMergeConfig,
   validateMagicBytes,
   SlidingWindowRateLimiter,
@@ -12,8 +13,9 @@ import { POST as parsePost } from '../../api/sarvam/parse-workout';
 import { POST as translatePost } from '../../api/sarvam/translate';
 import { POST as dictatePost } from '../../api/sarvam/dictate';
 import { POST as wrapPost } from '../../api/sarvam/journey-wrap';
-import { POST as studioPost } from '../../api/sarvam/content-studio';
+import { POST as studioPost, toDubbingLanguageCode } from '../../api/sarvam/content-studio';
 import { POST as voiceAgentPost } from '../../api/sarvam/voice-agent';
+import { POST as importSplitPost } from '../../api/sarvam/import-split';
 import {
   consumeDailyLiveBudget,
   getDailyLiveBudgetSnapshot,
@@ -262,5 +264,44 @@ describe('Tier 4: STRIDE, OWASP Top 10 & LLM Boundary Security', () => {
       }),
     );
     expect(okVoiceAgent.status).toBe(200);
+  });
+
+  it('normalizes SARVAM-BUG-001 ASR homophones, maps Odia or-IN for Dubbing API, and validates file alias on Document AI OCR', async () => {
+    // 1. SARVAM-BUG-001 post-ASR safety & gym terminology normalization
+    const fixed = normalizeGymTranscript(
+      'CHINK Point 14 locked in after high rocks lat pull down and incline dumb bell press',
+    );
+    expect(fixed.toLowerCase()).not.toContain('chink');
+    expect(fixed).toContain('checkpoint 14');
+    expect(fixed).toContain('HYROX');
+    expect(fixed).toContain('lat pulldown');
+    expect(fixed).toContain('incline dumbbell');
+
+    // 2. Content Studio Dubbing API BCP-47 Odia normalization (od-IN -> or-IN)
+    expect(toDubbingLanguageCode('od-IN')).toBe('or-IN');
+    expect(toDubbingLanguageCode('hi-IN')).toBe('hi-IN');
+    expect(toDubbingLanguageCode('ta-IN')).toBe('ta-IN');
+
+    // 3. Document AI OCR accepts `file` alias and still enforces magic-byte validation
+    const spoofedBlob = new Blob([new TextEncoder().encode('<svg onload=alert(1)>')], {
+      type: 'image/png',
+    });
+    const fakeFormData = {
+      get: (key: string) => (key === 'file' ? spoofedBlob : null),
+    } as unknown as FormData;
+    const spoofedReq = new Request('http://localhost:5173/api/sarvam/import-split', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'multipart/form-data; boundary=----LarchTest',
+        'x-real-ip': '198.51.100.88',
+      },
+    });
+    Object.defineProperty(spoofedReq, 'formData', {
+      value: async () => fakeFormData,
+    });
+    const badRes = await importSplitPost(spoofedReq);
+    expect(badRes.status).toBe(400);
+    const badJson = (await badRes.json()) as { error: string };
+    expect(badJson.error).toContain('Unsupported or invalid image format');
   });
 });
