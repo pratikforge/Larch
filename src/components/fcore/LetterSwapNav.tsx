@@ -3,10 +3,12 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 export interface LetterSwapNavItem {
   label: string;
   href: string;
+  route?: string;
 }
 
 export interface LetterSwapNavProps {
   items: readonly LetterSwapNavItem[];
+  onNavigate?: (path: string) => void;
   ariaLabel?: string;
   onDark?: boolean;
   className?: string;
@@ -20,9 +22,10 @@ function sequentialDelays(length: number): number[] {
 
 const SwapWordLink: React.FC<{
   item: LetterSwapNavItem;
+  onNavigate?: (path: string) => void;
   onActivate: (el: HTMLLIElement) => void;
   liRef: (el: HTMLLIElement | null) => void;
-}> = ({ item, onActivate, liRef }) => {
+}> = ({ item, onNavigate, onActivate, liRef }) => {
   const [swapped, setSwapped] = useState(false);
   const delays = sequentialDelays(item.label.length);
   const localRef = useRef<HTMLLIElement | null>(null);
@@ -54,9 +57,15 @@ const SwapWordLink: React.FC<{
       onMouseLeave={() => triggerSwap(false)}
     >
       <a
-        href={item.href}
+        href={item.route ?? item.href}
         aria-label={item.label}
         className="fc-nav-link"
+        onClick={(e) => {
+          if (item.route && onNavigate) {
+            e.preventDefault();
+            onNavigate(item.route);
+          }
+        }}
         onFocus={() => triggerSwap(true)}
         onBlur={() => triggerSwap(false)}
       >
@@ -87,6 +96,7 @@ const SwapWordLink: React.FC<{
 
 export const LetterSwapNav: React.FC<LetterSwapNavProps> = ({
   items,
+  onNavigate,
   ariaLabel = 'Primary',
   onDark = false,
   className = '',
@@ -143,8 +153,9 @@ export const LetterSwapNav: React.FC<LetterSwapNavProps> = ({
         />
         {items.map((item, idx) => (
           <SwapWordLink
-            key={item.href}
+            key={item.route ?? item.href}
             item={item}
+            onNavigate={onNavigate}
             onActivate={moveIndicator}
             liRef={(el) => {
               itemRefs.current[idx] = el;

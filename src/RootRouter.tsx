@@ -1,17 +1,22 @@
-import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { MobileReplicaFrame } from './components/common/MobileReplicaFrame';
 
 interface AppRouteProps {
   autoSeedDemo?: boolean;
+  forceFreshOnboarding?: boolean;
   embed?: boolean;
   initialTab?: 'you' | 'plan' | 'log' | 'stats' | 'club';
-  initialClubSubView?: 'feed' | 'profiles' | 'board';
+  initialClubSubView?: 'feed' | 'discover' | 'profile' | 'profiles' | 'board';
   initialStatsSubView?: 'overview' | 'muscles' | 'lifts' | 'vault';
 }
 
 const LazyLandingPage = lazy(() =>
   import('./components/landing/LandingPage').then((m) => ({ default: m.LandingPage })),
+);
+
+const LazyDownloadPage = lazy(() =>
+  import('./components/landing/DownloadPage').then((m) => ({ default: m.DownloadPage })),
 );
 
 const LazyApp = lazy(
@@ -22,6 +27,8 @@ interface LocationState {
   pathname: string;
   search: string;
 }
+
+const SCROLL_STORAGE_KEY = 'larch_route_scroll_v1';
 
 function readLocation(): LocationState {
   if (typeof window === 'undefined') {
@@ -40,6 +47,41 @@ function normalizePath(pathname: string): string {
   return pathname;
 }
 
+function saveScrollPosition(routeKey: string, y: number): void {
+  try {
+    const raw = window.sessionStorage.getItem(SCROLL_STORAGE_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    map[routeKey] = Math.max(0, Math.round(y));
+    window.sessionStorage.setItem(SCROLL_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // Ignore storage failures
+  }
+}
+
+function readSavedScrollPosition(routeKey: string): number | null {
+  try {
+    const raw = window.sessionStorage.getItem(SCROLL_STORAGE_KEY);
+    if (!raw) return null;
+    const map = JSON.parse(raw) as Record<string, number>;
+    return typeof map[routeKey] === 'number' ? map[routeKey] : null;
+  } catch {
+    return null;
+  }
+}
+
+function restoreScrollY(targetY: number): void {
+  if (typeof window === 'undefined') return;
+  const apply = () => {
+    window.scrollTo({ top: targetY, left: 0, behavior: 'auto' });
+    window.dispatchEvent(new Event('scroll'));
+  };
+  requestAnimationFrame(() => {
+    apply();
+    window.setTimeout(apply, 60);
+    window.setTimeout(apply, 180);
+  });
+}
+
 const RouteFallback: React.FC = () => (
   <div className="flex min-h-dvh w-full items-center justify-center bg-[var(--bg-canvas)] px-4">
     <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-5 py-3 text-[13.5px] font-bold text-[var(--ink-primary)] shadow-[var(--shadow-card)]">
@@ -51,20 +93,53 @@ const RouteFallback: React.FC = () => (
 export const RootRouter: React.FC = () => {
   const isNative = Capacitor.isNativePlatform();
   const [location, setLocation] = useState<LocationState>(readLocation);
+  const internalDepthRef = useRef(0);
+  const pendingRestoreYRef = useRef<number | null>(null);
 
   useEffect(() => {
     if (isNative || typeof window === 'undefined') return;
-    const handlePopState = () => {
-      setLocation(readLocation());
+    if ('scrollRestoration' in window.history) {
+      window.history.scrollRestoration = 'manual';
+    }
+    const handlePopState = (event: PopStateEvent) => {
+      const next = readLocation();
+      const routeKey = `${normalizePath(next.pathname)}${next.search}`;
+      const stateScroll =
+        event.state && typeof (event.state as { scrollY?: unknown }).scrollY === 'number'
+          ? (event.state as { scrollY: number }).scrollY
+          : null;
+      const saved = stateScroll ?? readSavedScrollPosition(routeKey);
+      internalDepthRef.current = Math.max(0, internalDepthRef.current - 1);
+      pendingRestoreYRef.current = saved;
+      setLocation(next);
     };
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [isNative]);
 
+  useEffect(() => {
+    if (isNative || pendingRestoreYRef.current === null) return;
+    const targetY = pendingRestoreYRef.current;
+    pendingRestoreYRef.current = null;
+    restoreScrollY(targetY);
+  }, [isNative, location]);
+
   const navigate = useCallback((nextPath: string) => {
     if (typeof window === 'undefined') return;
+    const currentKey = `${normalizePath(window.location.pathname || '/')}${window.location.search || ''}`;
+    const currentScrollY = window.scrollY;
+    saveScrollPosition(currentKey, currentScrollY);
+    window.history.replaceState(
+      { ...window.history.state, scrollY: currentScrollY },
+      '',
+      window.location.href,
+    );
+
     const targetUrl = new URL(nextPath, window.location.origin);
-    window.history.pushState({}, '', `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`);
+    const nextUrlStr = `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`;
+    window.history.pushState({ scrollY: 0 }, '', nextUrlStr);
+    internalDepthRef.current += 1;
+    pendingRestoreYRef.current = null;
     setLocation({
       pathname: targetUrl.pathname,
       search: targetUrl.search,
@@ -72,6 +147,18 @@ export const RootRouter: React.FC = () => {
     if (!targetUrl.hash) {
       window.scrollTo(0, 0);
     }
+  }, []);
+
+  const goBack = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    if (internalDepthRef.current > 0) {
+      window.history.back();
+      return;
+    }
+    const savedHomeScroll = readSavedScrollPosition('/');
+    window.history.pushState({ scrollY: savedHomeScroll ?? 0 }, '', '/');
+    pendingRestoreYRef.current = savedHomeScroll ?? 0;
+    setLocation({ pathname: '/', search: '' });
   }, []);
 
   if (isNative) {
@@ -98,7 +185,11 @@ export const RootRouter: React.FC = () => {
 
   const rawClubView = searchParams.get('clubView');
   const initialClubSubView: AppRouteProps['initialClubSubView'] =
-    rawClubView === 'feed' || rawClubView === 'profiles' || rawClubView === 'board'
+    rawClubView === 'feed' ||
+    rawClubView === 'discover' ||
+    rawClubView === 'profile' ||
+    rawClubView === 'profiles' ||
+    rawClubView === 'board'
       ? rawClubView
       : undefined;
 
@@ -111,11 +202,20 @@ export const RootRouter: React.FC = () => {
       ? rawStatsView
       : undefined;
 
+  if (normalized === '/download') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <LazyDownloadPage onNavigate={navigate} onGoBack={goBack} />
+      </Suspense>
+    );
+  }
+
   if (normalized === '/demo') {
     if (isEmbed) {
       return (
         <Suspense fallback={<RouteFallback />}>
           <LazyApp
+            key="demo-frame"
             autoSeedDemo
             embed
             initialTab={initialTab}
@@ -126,9 +226,10 @@ export const RootRouter: React.FC = () => {
       );
     }
     return (
-      <MobileReplicaFrame mode="demo" onNavigate={navigate}>
+      <MobileReplicaFrame mode="demo" onNavigate={navigate} onGoBack={goBack}>
         <Suspense fallback={<RouteFallback />}>
           <LazyApp
+            key="demo-frame"
             autoSeedDemo
             embed
             initialTab={initialTab}
@@ -142,9 +243,9 @@ export const RootRouter: React.FC = () => {
 
   if (normalized === '/app' || normalized === '/onboarding') {
     return (
-      <MobileReplicaFrame mode="app" onNavigate={navigate}>
+      <MobileReplicaFrame mode="app" onNavigate={navigate} onGoBack={goBack}>
         <Suspense fallback={<RouteFallback />}>
-          <LazyApp embed />
+          <LazyApp key="app-fresh" embed forceFreshOnboarding />
         </Suspense>
       </MobileReplicaFrame>
     );

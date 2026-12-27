@@ -1,5 +1,5 @@
 import React from 'react';
-import { Award, Flag, Lock, Share2, Sparkles, Users } from 'lucide-react';
+import { Award, Flag, Image as ImageIcon, Lock, Share2, Users } from 'lucide-react';
 import type { LocalProgressPhoto, UserProfile, WorkoutCheckpoint } from '../../contracts/types';
 import { getCopy } from '../../lib/i18n';
 import { ModalShell } from '../common/ModalShell';
@@ -159,7 +159,7 @@ export const DeepLogsView: React.FC<DeepLogsViewProps> = ({
             onClick={() => onCreateStory(checkpoint.id)}
             className="larch-flow-btn flex min-h-[48px] items-center justify-center gap-1.5 rounded-xl bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
           >
-            <Sparkles size={16} strokeWidth={2.2} />
+            <ImageIcon size={16} strokeWidth={2.2} />
             {copy.createStoryBtn}
           </button>
 

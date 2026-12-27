@@ -64,15 +64,23 @@ export const ClubProfileModal: React.FC<ClubProfileModalProps> = ({
         {/* Profile Header Strip */}
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4">
           <div className="flex min-w-0 items-center gap-3">
-            <div
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full font-display text-[15px] font-extrabold"
-              style={{
-                backgroundColor: 'var(--brand-primary)',
-                color: 'var(--brand-primary-ink)',
-              }}
-            >
-              {member.initials}
-            </div>
+            {member.avatarUrl ? (
+              <img
+                src={member.avatarUrl}
+                alt={member.name}
+                className="h-12 w-12 shrink-0 rounded-full object-cover"
+              />
+            ) : (
+              <div
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full font-display text-[15px] font-extrabold"
+                style={{
+                  backgroundColor: 'var(--brand-primary)',
+                  color: 'var(--brand-primary-ink)',
+                }}
+              >
+                {member.initials}
+              </div>
+            )}
             <div className="min-w-0">
               <p className="truncate font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
                 {member.name}

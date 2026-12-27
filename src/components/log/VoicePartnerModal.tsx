@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Loader2, Mic, Send, Sparkles, Square, Volume2, VolumeX } from 'lucide-react';
+import { ArrowRight, Loader2, Mic, Send, Square, Volume2, VolumeX } from 'lucide-react';
 import type {
   SupportedLanguageCode,
   UserProfile,
@@ -290,7 +290,7 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
                 onClick={() => void sendCheckIn(prompt)}
                 className="larch-flow-btn flex min-h-[44px] w-full items-center gap-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 py-2 text-left text-[13px] font-semibold text-[var(--ink-primary)]"
               >
-                <Sparkles size={14} className="shrink-0 text-[var(--brand-primary)]" />
+                <ArrowRight size={14} className="shrink-0 text-[var(--brand-primary)]" />
                 <span>{prompt}</span>
               </button>
             ))}

@@ -1,15 +1,18 @@
 import { Capacitor } from '@capacitor/core';
 
+export const DEFAULT_NATIVE_API_BASE_URL = 'https://larch-phi.vercel.app';
+
 /**
  * Resolves the backend API base URL.
- * On native Capacitor Android/iOS shells, uses VITE_API_BASE_URL.
+ * On native Capacitor Android/iOS shells, uses VITE_API_BASE_URL if provided
+ * or falls back cleanly to the live HTTPS Larch backend.
  * On web, defaults to relative '' unless explicitly overridden.
  */
 export function resolveApiBaseUrl(): string {
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
   const configured = env?.VITE_API_BASE_URL?.trim().replace(/\/+$/, '') ?? '';
   if (!configured) {
-    return '';
+    return Capacitor.isNativePlatform() ? DEFAULT_NATIVE_API_BASE_URL : '';
   }
 
   try {
@@ -22,10 +25,14 @@ export function resolveApiBaseUrl(): string {
       return configured;
     }
   } catch {
-    return '';
+    return Capacitor.isNativePlatform() ? DEFAULT_NATIVE_API_BASE_URL : '';
   }
 
-  return '';
+  return Capacitor.isNativePlatform() ? DEFAULT_NATIVE_API_BASE_URL : '';
+}
+
+export function isNativePlatformShell(): boolean {
+  return Capacitor.isNativePlatform();
 }
 
 export async function triggerHaptic(

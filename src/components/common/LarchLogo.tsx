@@ -75,11 +75,13 @@ export const LarchLogo: React.FC<LarchLogoProps> = ({
 
       {showWordmark && (
         <span
-          className="font-display font-extrabold tracking-[-0.035em]"
+          className="font-display font-black tracking-[-0.055em]"
           style={{
             color: textColor,
-            fontSize: `${Math.max(18, Math.round(size * 0.56))}px`,
-            lineHeight: 1,
+            fontSize: `${Math.max(20, Math.round(size * 0.62))}px`,
+            fontWeight: 900,
+            lineHeight: 0.95,
+            WebkitTextStroke: '0.35px currentColor',
           }}
         >
           {BRAND_NAME}

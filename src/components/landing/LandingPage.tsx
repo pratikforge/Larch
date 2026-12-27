@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { Menu, X } from 'lucide-react';
 import { LarchLogo } from '../common/LarchLogo';
 import {
   DitheredFooter,
+  FlowButton,
   LetterSwapNav,
   ScrambleText,
   SmoothCursor,
@@ -31,14 +32,24 @@ const GITHUB_URL = 'https://github.com/pratikforge/Larch';
 const NAV_ITEMS = [
   { label: 'For You', href: '#worlds' },
   { label: 'Sharing', href: '#sharing' },
-  { label: 'Club', href: '#club-demo' },
-  { label: '11 Sarvam', href: '#sarvam' },
+  { label: 'Connect', href: '#club-demo' },
+  { label: 'Download', href: '/download', route: '/download' },
 ] as const;
 
 export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
   const [navStage, setNavStage] = useState<'hero-top' | 'hero-mid' | 'content'>('hero-top');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useProgressiveDisclosure('/');
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileMenuOpen]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -93,27 +104,94 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             <LarchLogo size={34} inverted={overHero} />
           </a>
 
-          <div className="flex items-center gap-3 md:gap-5">
+          <div className="flex items-center gap-2 sm:gap-3 md:gap-5">
             <div className="hidden items-center md:flex">
-              <LetterSwapNav items={NAV_ITEMS} onDark={overHero} />
+              <LetterSwapNav items={NAV_ITEMS} onNavigate={onNavigate} onDark={overHero} />
             </div>
 
             <ThemeToggle onDark={overHero} />
 
+            <FlowButton
+              variant={overHero ? 'light' : 'ink'}
+              size="sm"
+              onClick={() => onNavigate('/demo')}
+              className="!px-5 sm:!px-7"
+            >
+              <span className="sm:hidden">Demo</span>
+              <span className="hidden sm:inline">Try Live Demo</span>
+            </FlowButton>
+
             <button
               type="button"
-              onClick={() => onNavigate('/demo')}
-              className={`inline-flex min-h-[38px] items-center gap-2 rounded-full px-5 text-[13px] font-bold transition-colors cursor-pointer ${
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+              aria-expanded={mobileMenuOpen}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition-colors cursor-pointer md:hidden ${
                 overHero
-                  ? 'bg-[#FAF8F4] text-[#141210] hover:bg-[#F59E0B]'
-                  : 'bg-[var(--ink-primary)] text-[var(--bg-canvas)] hover:bg-[var(--brand-primary)] hover:text-[var(--brand-primary-ink)]'
+                  ? 'border-white/25 bg-black/35 text-[#FAF8F4] hover:border-[#F59E0B]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)] hover:border-[var(--brand-primary)]'
               }`}
             >
-              <span>Try Live Demo</span>
-              <ArrowRight size={14} />
+              {mobileMenuOpen ? <X size={18} /> : <Menu size={18} />}
             </button>
           </div>
         </div>
+
+        {/* Mobile Navigation Drawer (< md) — gives 1-tap access to Download & sections */}
+        {mobileMenuOpen && (
+          <nav
+            aria-label="Mobile navigation"
+            className="border-t border-[var(--border-subtle)] bg-[var(--bg-canvas)]/96 px-5 py-4 backdrop-blur-lg md:hidden"
+          >
+            <div className="mx-auto flex max-w-[1320px] flex-col gap-1">
+              {NAV_ITEMS.map((item) => {
+                const isDownload = 'route' in item;
+                if (isDownload) {
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        onNavigate(item.route);
+                      }}
+                      className="flex min-h-[44px] items-center justify-between rounded-xl px-3 text-left text-[15px] font-bold text-[var(--brand-primary)] transition-colors hover:bg-[var(--bg-surface-alt)] cursor-pointer"
+                    >
+                      <span>{item.label}</span>
+                      <span className="font-mono text-[11px] uppercase opacity-80">APK</span>
+                    </button>
+                  );
+                }
+                return (
+                  <a
+                    key={item.label}
+                    href={item.href}
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex min-h-[44px] items-center rounded-xl px-3 text-[15px] font-semibold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-surface-alt)]"
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+              <div
+                className="mt-2 pt-3"
+                style={{ borderTop: '1px solid var(--border-subtle)' }}
+              >
+                <FlowButton
+                  variant="primary"
+                  size="sm"
+                  fullWidth
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    onNavigate('/app');
+                  }}
+                >
+                  Start Fresh
+                </FlowButton>
+              </div>
+            </div>
+          </nav>
+        )}
       </header>
 
       <main>
@@ -148,43 +226,39 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 </span>
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                <button
-                  type="button"
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-3.5">
+                <FlowButton
+                  variant="light"
                   onClick={() => onNavigate('/demo')}
-                  className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#FAF8F4] px-7 text-[13.5px] font-bold text-[#141210] shadow-lg transition-colors hover:bg-[#F59E0B] cursor-pointer"
+                  className="shadow-lg"
                 >
-                  <span>Try Live Demo</span>
-                  <ArrowRight size={15} />
-                </button>
-                <button
-                  type="button"
+                  Try Live Demo
+                </FlowButton>
+                <FlowButton
+                  variant="on-dark"
                   onClick={() => onNavigate('/app')}
-                  className="inline-flex min-h-[46px] items-center rounded-full border border-white/35 bg-[#0A0907]/55 px-7 text-[13.5px] font-bold text-[#FAF8F4] backdrop-blur-md transition-colors hover:border-[#F59E0B] hover:text-[#F59E0B] cursor-pointer"
+                  className="backdrop-blur-md"
                 >
                   Start Fresh
-                </button>
+                </FlowButton>
               </div>
             </div>
           </div>
         </section>
 
-        {/* 2. Mobile Demo of "You" (Checkpoint Trail & Weekly Rhythm) */}
+        {/* 2. Mobile Demo of "You" (Checkpoint Trail & Weekly Rhythm) with scroll transition */}
         <MobileDemoSection
           id="worlds"
-          eyebrow="01 · You · Checkpoint Trail"
+          eyebrow="01 · For You"
           headlineLines={['YOUR OWN', 'GYM TRAIL']}
-          body="Every finished workout becomes a permanent checkpoint along your scrollable trail. Tap any past node for an instant quick preview or tap Today to begin, with zero broken streaks."
-          specs={[
-            { label: 'Mental Model', value: 'Permanent checkpoints' },
-            { label: 'Weekly Rhythm', value: '2 to 5 days / wk' },
-            { label: 'Visual Vault', value: 'On-device only' },
-          ]}
+          body="Every session stays on your path. Take a rest day whenever you need without breaking a streak."
+          callout="Private visual vault. Your progress photos never leave your phone."
           phoneSrc="/demo?embed=1&tab=you"
           phoneTitle="Larch You checkpoint trail mobile demo"
           phoneSide="right"
           surface="canvas"
-          ctaLabel="Open You in Full Demo"
+          scrollAnimate
+          ctaLabel="Open You in Demo"
           onLaunchDemo={() => onNavigate('/demo?tab=you')}
         />
 
@@ -194,13 +268,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         {/* 4A. Mobile Demo of Log & Plan Rotation */}
         <MobileDemoSection
           id="log-demo"
-          eyebrow="02 · Log · Voice & Tap"
+          eyebrow="02 · Log & Plan"
           headlineLines={['LOG BETWEEN', 'BREATHS']}
-          body="Speak Hinglish sets between rests or tap clean barbell plate math, set tags, and 1-tap machine swaps across 1,326 offline exercises. Switch to Plan to adjust your A/B/C rotation."
-          specs={[
-            { label: 'Voice Input', value: '10 Indian languages + English' },
-            { label: 'Offline Library', value: '1,326 exercises' },
-            { label: 'Barbell Math', value: 'Plate calc & 1-tap swaps' },
+          body="Speak your sets out loud or tap them in. Works smoothly even in basement gyms with zero signal."
+          highlights={[
+            'Voice logging in 10 Indian languages + English',
+            '1,326 exercises ready offline',
+            'Instant barbell plate math & 1-tap swaps',
           ]}
           phoneSrc="/demo?embed=1&tab=log"
           phoneTitle="Larch active workout logger mobile demo"
@@ -214,16 +288,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           onLaunchDemo={() => onNavigate('/demo?tab=log')}
         />
 
-        {/* 4B. Mobile Demo of Stats & 3-Mode Muscle Map */}
+        {/* 4B. Mobile Demo of Stats & Muscle Map */}
         <MobileDemoSection
           id="stats-demo"
-          eyebrow="03 · Stats · Body & 1RM"
+          eyebrow="03 · Progress"
           headlineLines={['SEE WHAT', 'GREW']}
-          body="Switch seamlessly between weekly set volume, 48-hour recovery fatigue, and Epley 1RM across male and female anatomy, alongside your consistency heatmap and private on-device photo vault."
-          specs={[
-            { label: 'Anatomy Views', value: 'Sets · 48h Fatigue · 1RM' },
-            { label: 'Geometry', value: 'Male & Female silhouette' },
-            { label: 'Photo Vault', value: 'Local IndexedDB only' },
+          body="Spot which muscles worked, what needs rest, and watch your strength climb at a glance."
+          highlights={[
+            'Visual body map for sets, recovery, and strength',
+            'Male and female body views',
+            'Private progress photos stored locally on your phone',
           ]}
           phoneSrc="/demo?embed=1&tab=stats&statsView=muscles"
           phoneTitle="Larch stats and 3-mode muscle map mobile demo"
@@ -236,29 +310,29 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         {/* 5. FOLLOWABLE CLUB SPLITS Stepped Staircase Wipe Reveal Cards */}
         <ClubSplitsStaircaseSection onOpenDemo={() => onNavigate('/demo?tab=club&clubView=profiles')} />
 
-        {/* 6. Mobile Demo of Club / Follow & 1-Tap Split Adoption */}
+        {/* 6. Mobile Demo of Connect / Follow & Split Adoption */}
         <MobileDemoSection
           id="club-demo"
-          eyebrow="04 · Club · Follow & Adopt"
+          eyebrow="04 · Connect"
           headlineLines={['FOLLOW REAL', 'SPLITS']}
-          body="Browse real training profiles inside Club, follow friends who keep you consistent, inspect the exact day-by-day workout split they shared, and adopt it into your Plan in one tap."
-          specs={[
-            { label: 'Profiles', value: 'Follow & inspect consistency' },
-            { label: 'Shared Splits', value: '1-tap Add Split to My Plan' },
-            { label: 'Translation', value: '10 Indian languages' },
+          body="Follow friends who keep you consistent, browse their workout splits, and copy a routine straight into your plan."
+          highlights={[
+            'Follow real friends and training partners',
+            'Copy any shared split into your plan in one tap',
+            'Translate friend updates across 10 Indian languages',
           ]}
           phoneSrc="/demo?embed=1&tab=club&clubView=profiles"
-          phoneTitle="Larch Club follow profiles and split adoption mobile demo"
+          phoneTitle="Larch Connect follow profiles and split adoption mobile demo"
           phoneSide="left"
           surface="subtle"
-          ctaLabel="Browse Club Profiles"
+          ctaLabel="Browse Connect Profiles"
           onLaunchDemo={() => onNavigate('/demo?tab=club&clubView=profiles')}
         />
 
-        {/* 7. Dark Live 19.5:9 Phone Centerpiece: Mutual Friends Leaderboard + Rolling Telemetry */}
+        {/* 7. Dark Live 19.5:9 Phone Centerpiece: Mutual Friends Leaderboard */}
         <LivePhoneDarkStage onNavigate={onNavigate} />
 
-        {/* 8. 11 Sarvam AI Products Horizontal Scroll Timeline */}
+        {/* 8. 11 Sarvam AI Products Horizontal Scroll Timeline (moved up directly into the stack slot) */}
         <Timeline
           title="11 SARVAM AI PRODUCTS"
           periodLabel="Scroll down or use arrows · 01 to 11"
@@ -271,7 +345,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
         {/* 9. FOLLOW REAL LIFTERS 3-Card Portrait Showcase */}
         <ClubProfilesAndWeekSection onOpenDemo={() => onNavigate('/demo?tab=club&clubView=profiles')} />
 
-        {/* 10. HYROX MUMBAI PREP Countdown + Terracotta-Amber SHARE YOUR CHECKPOINT Bibs */}
+        {/* 10. Event-Based Focus Prep + Share Your Checkpoint Bibs */}
         <HyroxEventAndBibsSection onNavigate={onNavigate} />
 
         {/* 11. QUESTIONS Sticky-Left FAQ */}

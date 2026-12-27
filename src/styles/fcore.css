@@ -16,7 +16,7 @@
     gap: 4px;
     overflow: hidden;
     padding: 13px 36px;
-    border-radius: 10px;
+    border-radius: 9999px;
     border: 1.5px solid var(--border-subtle, #e5dccb);
     background-color: var(--bg-surface-alt, #ffffff);
     color: var(--ink-primary, #181510);
@@ -40,9 +40,8 @@
   }
 
   .fc-flow-btn:disabled {
-    opacity: 0.45;
+    opacity: 0.55;
     cursor: not-allowed;
-    pointer-events: none;
   }
 
   .fc-flow-text {
@@ -210,6 +209,81 @@
   .fc-flow-btn--on-dark:hover:not(:disabled) .fc-flow-arr-left,
   .fc-flow-btn--on-dark:focus-visible:not(:disabled) .fc-flow-arr-left {
     stroke: #000000;
+  }
+
+  /* High-Contrast Ink Variant (adapts to Light & Dark mode) */
+  .fc-flow-btn--ink {
+    background-color: var(--ink-primary, #181510);
+    border-color: var(--ink-primary, #181510);
+    color: var(--bg-canvas, #faf8f4);
+  }
+
+  .fc-flow-btn--ink .fc-flow-arr {
+    stroke: var(--bg-canvas, #faf8f4);
+  }
+
+  .fc-flow-btn--ink .fc-flow-circle {
+    background-color: var(--brand-primary, #9a6408);
+  }
+
+  .fc-flow-btn--ink:hover:not(:disabled),
+  .fc-flow-btn--ink:focus-visible:not(:disabled) {
+    color: var(--brand-primary-ink, #000000);
+  }
+
+  .fc-flow-btn--ink:hover:not(:disabled) .fc-flow-arr-left,
+  .fc-flow-btn--ink:focus-visible:not(:disabled) .fc-flow-arr-left {
+    stroke: var(--brand-primary-ink, #000000);
+  }
+
+  /* Crisp Light Surface Variant (for dark hero & dark showcase stages) */
+  .fc-flow-btn--light {
+    background-color: #faf8f4;
+    border-color: #faf8f4;
+    color: #141210;
+  }
+
+  .fc-flow-btn--light .fc-flow-arr {
+    stroke: #141210;
+  }
+
+  .fc-flow-btn--light .fc-flow-circle {
+    background-color: #f59e0b;
+  }
+
+  .fc-flow-btn--light:hover:not(:disabled),
+  .fc-flow-btn--light:focus-visible:not(:disabled) {
+    color: #141210;
+  }
+
+  .fc-flow-btn--light:hover:not(:disabled) .fc-flow-arr-left,
+  .fc-flow-btn--light:focus-visible:not(:disabled) .fc-flow-arr-left {
+    stroke: #141210;
+  }
+
+  /* Fixed Espresso-Dark Surface Variant (for light-paper cards regardless of page theme) */
+  .fc-flow-btn--dark-solid {
+    background-color: #181510;
+    border-color: #181510;
+    color: #faf8f4;
+  }
+
+  .fc-flow-btn--dark-solid .fc-flow-arr {
+    stroke: #faf8f4;
+  }
+
+  .fc-flow-btn--dark-solid .fc-flow-circle {
+    background-color: #f59e0b;
+  }
+
+  .fc-flow-btn--dark-solid:hover:not(:disabled),
+  .fc-flow-btn--dark-solid:focus-visible:not(:disabled) {
+    color: #141210;
+  }
+
+  .fc-flow-btn--dark-solid:hover:not(:disabled) .fc-flow-arr-left,
+  .fc-flow-btn--dark-solid:focus-visible:not(:disabled) .fc-flow-arr-left {
+    stroke: #141210;
   }
 
   /* Compact Size */
@@ -726,6 +800,18 @@
   );
   opacity: 1;
   transform: translate3d(0, 0, 0);
+}
+
+@media (max-width: 767px) {
+  .larch-stair-clip[data-revealed="false"] {
+    clip-path: none;
+    opacity: 0.2;
+    transform: translate3d(0, 12px, 0);
+  }
+
+  .larch-stair-clip[data-revealed="true"] {
+    clip-path: none;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

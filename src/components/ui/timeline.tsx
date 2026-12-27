@@ -122,7 +122,7 @@ export const SARVAM_TIMELINE_ITEMS: readonly SarvamTimelineItem[] = [
     code: '07',
     name: 'Mayura Translate',
     capability: '1-Tap Translation',
-    content: 'Translates Mutual Friends Club reflections across 10 Indian languages in one tap.',
+    content: 'Translates Mutual Friends Connect reflections across 10 Indian languages in one tap.',
     row: 'top',
   },
   {
@@ -344,28 +344,39 @@ export default function Timeline({
               ref={trackRef}
               className="flex h-[410px] w-max items-center gap-10 pr-24 pl-[max(2rem,calc((100vw-72rem)/2+1.5rem))] will-change-transform"
             >
-              {/* Opener Architectural Summary Block */}
-              <div className="relative flex h-[356px] w-[300px] shrink-0 flex-col justify-between overflow-hidden rounded-[24px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-7 shadow-[var(--shadow-card)]">
+              {/* Opener Architectural Summary Block with subtle Golden Larch scenery tapestry */}
+              <div className="relative flex h-[356px] w-[300px] shrink-0 flex-col justify-between overflow-hidden rounded-[24px] border border-[var(--border-subtle)] bg-[#0E0B07] p-7 text-[#FAF8F4] shadow-[var(--shadow-card)]">
+                <img
+                  src="/images/larch-footer-tapestry.jpg"
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-35 saturate-110"
+                />
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -top-14 -right-14 h-48 w-48 rounded-full opacity-20 blur-2xl"
-                  style={{ backgroundColor: activeColor }}
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background:
+                      'linear-gradient(180deg, rgba(10,8,5,0.58) 0%, rgba(10,8,5,0.72) 56%, rgba(10,8,5,0.92) 100%)',
+                  }}
                 />
-                <LarchLogo size={64} showWordmark={false} />
-                <div>
-                  <p className="num-tabular font-display text-[52px] leading-none font-extrabold text-[var(--brand-primary)]">
+                <div className="relative z-10">
+                  <LarchLogo size={64} showWordmark={false} inverted />
+                </div>
+                <div className="relative z-10">
+                  <p className="num-tabular font-display text-[52px] leading-none font-extrabold text-[#F59E0B]">
                     11 / 11
                   </p>
-                  <p className="font-display mt-3 text-[21px] leading-tight font-extrabold text-[var(--ink-primary)]">
-                    Server-Side AI Stack
+                  <p className="font-display mt-3 text-[21px] leading-tight font-extrabold text-[#FAF8F4]">
+                    Quiet AI, Built In
                   </p>
-                  <p className="mt-2 text-[14px] leading-[1.55] font-medium text-[var(--ink-muted)]">
-                    Zod validated, offline-safe fallbacks, and zero client API keys.
+                  <p className="mt-2 text-[14px] leading-[1.55] font-medium text-white/75">
+                    Voice logging, 10 Indian languages, translations, and smart weekly planning.
                   </p>
                 </div>
                 <p
-                  className="flex items-center gap-2 pt-3 text-[12px] font-extrabold tracking-[0.06em] text-[var(--brand-primary)] uppercase"
-                  style={{ borderTop: '1px solid var(--border-subtle)' }}
+                  className="relative z-10 flex items-center gap-2 pt-3 text-[12px] font-extrabold tracking-[0.06em] text-[#F59E0B] uppercase"
+                  style={{ borderTop: '1px solid rgba(255,255,255,0.14)' }}
                 >
                   <ArrowDown size={14} />
                   <span>Scroll down to glide</span>
@@ -509,6 +520,38 @@ export default function Timeline({
             ref={mobileRailRef}
             className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4"
           >
+            {/* Opener Card with Golden Larch Scenery Tapestry (shown in reduced-motion / mobile too) */}
+            <div className="relative flex w-[290px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-[20px] border border-[var(--border-subtle)] bg-[#0E0B07] p-6 text-[#FAF8F4] shadow-[var(--shadow-card)]">
+              <img
+                src="/images/larch-footer-tapestry.jpg"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-35 saturate-110"
+              />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(10,8,5,0.58) 0%, rgba(10,8,5,0.72) 56%, rgba(10,8,5,0.92) 100%)',
+                }}
+              />
+              <div className="relative z-10">
+                <LarchLogo size={48} showWordmark={false} inverted />
+              </div>
+              <div className="relative z-10 mt-5">
+                <p className="num-tabular font-display text-[42px] leading-none font-extrabold text-[#F59E0B]">
+                  11 / 11
+                </p>
+                <p className="font-display mt-2 text-[19px] leading-tight font-extrabold text-[#FAF8F4]">
+                  Quiet AI, Built In
+                </p>
+                <p className="mt-1.5 text-[13.5px] leading-[1.5] font-medium text-white/75">
+                  Voice logging, 10 Indian languages, translations, and smart weekly planning.
+                </p>
+              </div>
+            </div>
+
             {SARVAM_TIMELINE_ITEMS.map((item, idx) => (
               <article
                 key={item.id}

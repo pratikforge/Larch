@@ -4,10 +4,8 @@ import {
   Check,
   ChevronRight,
   Flag,
-  Palette,
   Plus,
   Settings,
-  Sparkles,
   X,
 } from 'lucide-react';
 import type {
@@ -17,7 +15,7 @@ import type {
   UserProfile,
   WorkoutCheckpoint,
 } from '../../contracts/types';
-import { LANGUAGE_OPTIONS, getCopy, normalizeLanguageCode } from '../../lib/i18n';
+import { getCopy, normalizeLanguageCode } from '../../lib/i18n';
 import { computeDaysOut, computeSCurveNodes } from '../../lib/workoutLogic';
 import { LarchLogo } from '../common/LarchLogo';
 
@@ -146,12 +144,22 @@ const SeasonalTerrainDecor: React.FC<{ motif: string; height: number }> = React.
           return (
             <g key={idx} transform={`translate(${x - 16}, ${y - 16})`}>
               <path
-                d="M16 4L18.5 13.5L28 16L18.5 18.5L16 28L13.5 18.5L4 16L13.5 13.5L16 4Z"
+                d="M4 22L16 10L28 22"
                 stroke="currentColor"
                 strokeWidth="1.6"
+                strokeLinecap="round"
                 strokeLinejoin="round"
                 fill="none"
               />
+              <path
+                d="M9 26L16 19L23 26"
+                stroke="currentColor"
+                strokeWidth="1.4"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                fill="none"
+              />
+              <circle cx="16" cy="5.5" r="2" fill="currentColor" />
             </g>
           );
         }
@@ -194,7 +202,6 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
   onOpenStage2,
   onOpenSettings,
   onOpenJourney,
-  onQuickLanguageChange,
   terrainMotif,
 }) => {
   const [stage2Dismissed, setStage2Dismissed] = useState(false);
@@ -260,47 +267,6 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
         </div>
 
         <div className="flex shrink-0 items-center gap-1">
-          <div className="relative inline-flex h-11 items-center">
-            <select
-              aria-label="App language"
-              value={activeLanguage}
-              onChange={(event) =>
-                onQuickLanguageChange?.(event.target.value as SupportedLanguageCode)
-              }
-              style={{ WebkitAppearance: 'none', appearance: 'none', backgroundImage: 'none' }}
-              className="h-11 max-w-[88px] cursor-pointer appearance-none rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] py-0 pr-6 pl-2.5 text-[11.5px] leading-[42px] font-bold text-[var(--ink-primary)] focus:border-[var(--brand-primary)]"
-            >
-              {LANGUAGE_OPTIONS.map((option) => (
-                <option key={option.code} value={option.code}>
-                  {option.nativeLabel}
-                </option>
-              ))}
-            </select>
-            <svg
-              aria-hidden="true"
-              width="12"
-              height="12"
-              viewBox="0 0 12 12"
-              fill="none"
-              className="pointer-events-none absolute right-2.5 text-[var(--ink-muted)]"
-            >
-              <path
-                d="M3 4.5L6 7.5L9 4.5"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-          <button
-            type="button"
-            aria-label="Seasonal themes"
-            onClick={onOpenSettings}
-            className="larch-flow-btn flex h-11 w-11 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--brand-primary)]"
-          >
-            <Palette size={19} strokeWidth={2.1} />
-          </button>
           <button
             type="button"
             aria-label="Settings"
@@ -312,7 +278,7 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
         </div>
       </header>
 
-      {/* Non-blocking Stage 2 Endowed-Progress Card */}
+      {/* Non-blocking Profile Completion Card ("Let's know YOU better") */}
       {!profile.stage2Completed && !stage2Dismissed && (
         <div
           className="mt-4 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
@@ -321,18 +287,18 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2">
               <span
-                className="inline-flex items-center gap-1.5 text-[11.5px] font-extrabold tracking-[0.04em] uppercase"
+                className="num-tabular inline-flex items-center gap-1.5 text-[11.5px] font-extrabold tracking-[0.04em] uppercase"
                 style={{
-                  color: 'var(--state-success-ink)',
+                  color: 'var(--brand-primary)',
                 }}
               >
                 <Check size={13} strokeWidth={2.8} />
-                1 of 2 ready
+                Profile 60% ready
               </span>
             </div>
             <button
               type="button"
-              aria-label="Dismiss personalization card"
+              aria-label="Dismiss profile completion card"
               onClick={() => setStage2Dismissed(true)}
               className="-mt-1.5 -mr-1.5 flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink-muted)]"
             >
@@ -344,7 +310,7 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
             Let&apos;s know YOU better
           </h2>
           <p className="mt-0.5 text-[13px] font-medium text-[var(--ink-muted)]">
-            Share your split, voice language, and any event we are prepping for.
+            Finish your profile, workout split, and voice partner in one step.
           </p>
 
           <button
@@ -352,7 +318,7 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
             onClick={onOpenStage2}
             className="larch-flow-btn mt-3 inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-[var(--brand-primary)] px-4 text-[13px] font-bold text-[var(--brand-primary-ink)]"
           >
-            Personalize
+            Complete Profile
             <ChevronRight size={15} strokeWidth={2.4} />
           </button>
         </div>
@@ -529,12 +495,11 @@ export const YouPathTab: React.FC<YouPathTabProps> = ({
             <div
               className="absolute right-4 bottom-6 left-4 flex flex-col items-center rounded-[16px] border border-dashed border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-4 py-4 text-center"
             >
-              <Sparkles size={18} className="text-[var(--brand-primary)]" />
-              <p className="mt-1.5 font-display text-[14px] font-bold text-[var(--ink-primary)]">
+              <p className="font-display text-[14px] font-bold text-[var(--ink-primary)]">
                 Checkpoint 1 starts whenever we are ready.
               </p>
               <p className="mt-0.5 text-[12px] font-medium text-[var(--ink-muted)]">
-                Tap Today above to log by voice or manual tap.
+                Tap Today above to log by voice or tap.
               </p>
             </div>
           )}

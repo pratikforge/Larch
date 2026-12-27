@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, BatteryFull, Signal, Wifi } from 'lucide-react';
 import { LarchLogo } from './LarchLogo';
+import { FlowButton } from '../fcore/FlowButton';
 import { ThemeToggle } from '../fcore/ThemeToggle';
 
 export interface MobileReplicaFrameProps {
   mode: 'demo' | 'app';
   onNavigate: (path: string) => void;
+  onGoBack?: () => void;
   children: React.ReactNode;
 }
 
@@ -17,6 +19,7 @@ const SCREEN_H = 852;
 export const MobileReplicaFrame: React.FC<MobileReplicaFrameProps> = ({
   mode,
   onNavigate,
+  onGoBack,
   children,
 }) => {
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -74,7 +77,7 @@ export const MobileReplicaFrame: React.FC<MobileReplicaFrameProps> = ({
       <header className="flex h-14 shrink-0 items-center justify-between px-5 sm:px-7">
         <button
           type="button"
-          onClick={() => onNavigate('/')}
+          onClick={() => (onGoBack ? onGoBack() : onNavigate('/'))}
           className="inline-flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-[13.5px] font-bold text-[var(--ink-primary)] transition-colors hover:bg-[var(--bg-surface-alt)] cursor-pointer"
         >
           <ArrowLeft size={16} className="text-[var(--brand-primary)]" />
@@ -82,17 +85,17 @@ export const MobileReplicaFrame: React.FC<MobileReplicaFrameProps> = ({
         </button>
 
         <p className="hidden text-[12px] font-bold tracking-[0.08em] text-[var(--ink-muted)] uppercase md:block">
-          {mode === 'demo' ? 'Interactive Mobile Replica · 19.5:9' : 'Fresh Onboarding · 19.5:9'}
+          Waiting for You
         </p>
 
         <div className="flex items-center gap-2.5">
-          <button
-            type="button"
+          <FlowButton
+            variant="outline"
+            size="sm"
             onClick={() => onNavigate(mode === 'demo' ? '/app' : '/demo')}
-            className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3 py-1.5 text-[12.5px] font-bold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-primary)] cursor-pointer"
           >
             {mode === 'demo' ? 'Start Fresh' : 'Seeded Demo'}
-          </button>
+          </FlowButton>
           <ThemeToggle />
         </div>
       </header>

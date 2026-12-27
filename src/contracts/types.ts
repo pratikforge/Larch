@@ -136,6 +136,12 @@ export interface EventPrepJourney {
 export interface UserProfile {
   id: string;
   name: string;
+  handle?: string;
+  bio?: string;
+  city?: string;
+  avatarUrl?: string;
+  weightUnit?: 'kg' | 'lb';
+  profilePublic?: boolean;
   weeklyRhythm: 2 | 3 | 4 | 5;
   stage1Completed: boolean;
   stage2Completed: boolean;
@@ -260,6 +266,7 @@ export interface ClubMemberProfile {
   name: string;
   handle: string;
   initials: string;
+  avatarUrl?: string;
   city: string;
   bio: string;
   weeklyRhythm: number;

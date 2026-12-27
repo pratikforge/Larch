@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type FlowButtonVariant = 'primary' | 'outline' | 'accent' | 'on-dark';
+export type FlowButtonVariant = 'primary' | 'outline' | 'accent' | 'on-dark' | 'ink' | 'light' | 'dark-solid';
 export type FlowButtonSize = 'md' | 'sm';
 
 export interface FlowButtonProps {
@@ -9,6 +9,7 @@ export interface FlowButtonProps {
   size?: FlowButtonSize;
   fullWidth?: boolean;
   href?: string;
+  download?: string | boolean;
   target?: string;
   rel?: string;
   onClick?: React.MouseEventHandler<HTMLElement>;
@@ -32,6 +33,7 @@ export const FlowButton: React.FC<FlowButtonProps> = ({
   size = 'md',
   fullWidth = false,
   href,
+  download,
   target,
   rel,
   onClick,
@@ -49,7 +51,13 @@ export const FlowButton: React.FC<FlowButtonProps> = ({
         ? 'fc-flow-btn--accent'
         : variant === 'on-dark'
           ? 'fc-flow-btn--on-dark'
-          : '';
+          : variant === 'ink'
+            ? 'fc-flow-btn--ink'
+            : variant === 'light'
+              ? 'fc-flow-btn--light'
+              : variant === 'dark-solid'
+                ? 'fc-flow-btn--dark-solid'
+                : '';
   const sizeClass = size === 'sm' ? 'fc-flow-btn--sm' : '';
   const widthClass = fullWidth ? 'fc-flow-btn--full' : '';
   const composed = ['fc-flow-btn', variantClass, sizeClass, widthClass, className]
@@ -65,10 +73,11 @@ export const FlowButton: React.FC<FlowButtonProps> = ({
     </>
   );
 
-  if (href) {
+  if (href && !disabled) {
     return (
       <a
         href={href}
+        download={download}
         target={target}
         rel={rel}
         onClick={onClick}
@@ -84,7 +93,8 @@ export const FlowButton: React.FC<FlowButtonProps> = ({
     <button
       type={type}
       disabled={disabled}
-      onClick={onClick}
+      aria-disabled={disabled ? 'true' : undefined}
+      onClick={disabled ? undefined : onClick}
       aria-label={ariaLabel}
       aria-pressed={ariaPressed}
       aria-expanded={ariaExpanded}

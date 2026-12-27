@@ -8,7 +8,7 @@ import {
   Loader2,
   Lock,
   Plus,
-  Sparkles,
+  Share2,
   Trash2,
 } from 'lucide-react';
 import type {
@@ -479,7 +479,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
               onClick={() => onCreateStory(latestCheckpoint.id)}
               className="larch-flow-btn mt-4 inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-white px-4 text-[13px] font-bold text-[#1A1918]"
             >
-              <Sparkles size={15} strokeWidth={2.3} />
+              <Share2 size={15} strokeWidth={2.3} />
               Create 9:16 Journey Story
             </button>
           )}
@@ -508,7 +508,7 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
               {wrapLoading ? (
                 <Loader2 size={14} className="animate-spin" />
               ) : (
-                <Sparkles size={14} />
+                <ArrowRight size={14} />
               )}
               <span>{wrapLoading ? journeyCopy.writingBtn : journeyCopy.generateWrapBtn}</span>
             </button>
