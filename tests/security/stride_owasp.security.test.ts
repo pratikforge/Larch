@@ -14,6 +14,11 @@ import { POST as dictatePost } from '../../api/sarvam/dictate';
 import { POST as wrapPost } from '../../api/sarvam/journey-wrap';
 import { POST as studioPost } from '../../api/sarvam/content-studio';
 import { POST as voiceAgentPost } from '../../api/sarvam/voice-agent';
+import {
+  consumeDailyLiveBudget,
+  getDailyLiveBudgetSnapshot,
+  resetDailyLiveBudgetForTests,
+} from '../../api/sarvam/_shared';
 
 describe('Tier 4: STRIDE, OWASP Top 10 & LLM Boundary Security', () => {
   it('neutralizes XSS payloads in user names, gym notes, and LLM output (Tampering / OWASP A03)', () => {
@@ -92,6 +97,16 @@ describe('Tier 4: STRIDE, OWASP Top 10 & LLM Boundary Security', () => {
     expect(isAllowedOrigin('NULL')).toBe(false);
   });
 
+  it('enforces hard daily global live Sarvam budget cap with clean fallback ceiling (Credit Exhaustion DoS)', () => {
+    resetDailyLiveBudgetForTests();
+    expect(consumeDailyLiveBudget(2)).toBe(true);
+    expect(consumeDailyLiveBudget(2)).toBe(true);
+    expect(consumeDailyLiveBudget(2)).toBe(false);
+    const snap = getDailyLiveBudgetSnapshot();
+    expect(snap.used).toBe(2);
+    resetDailyLiveBudgetForTests();
+  });
+
   it('rejects invalid payloads cleanly at server route handlers without leaking stack traces (Info Disclosure)', async () => {
     const badReadiness = new Request('http://localhost:5173/api/sarvam/readiness', {
       method: 'POST',
@@ -148,7 +163,7 @@ describe('Tier 4: STRIDE, OWASP Top 10 & LLM Boundary Security', () => {
     const retryAfter = lastRes!.headers.get('Retry-After');
     expect(retryAfter).toBeTruthy();
     expect(Number(retryAfter)).toBeGreaterThanOrEqual(1);
-    expect(lastRes!.headers.get('X-RateLimit-Limit')).toBe('20');
+    expect(lastRes!.headers.get('X-RateLimit-Limit')).toBe('12');
     expect(lastRes!.headers.get('X-RateLimit-Remaining')).toBe('0');
     expect(lastRes!.headers.get('X-Frame-Options')).toBe('DENY');
   });

@@ -26,8 +26,89 @@ import {
 
 const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
 const MAX_MULTIPART_BYTES = 4_194_304;
+const SAMVAAD_APP_RUNTIME_BASE = 'https://apps.sarvam.ai/api/app-runtime';
+const SAMVAAD_APP_AUTHORING_BASE = 'https://apps.sarvam.ai/api/app-authoring';
 const serverCache = new BoundedLruCache<VoiceAgentResponse>(48, 20 * 60_000);
 const HistoryListSchema = z.array(VoiceAgentTurnSchema).max(8);
+
+interface SamvaadEnvConfig {
+  orgId: string;
+  workspaceId: string;
+  appId: string;
+}
+
+function getSamvaadEnvConfig(): SamvaadEnvConfig | null {
+  if (typeof process === 'undefined') return null;
+  const orgId = process.env.SARVAM_ORG_ID?.trim() ?? '';
+  const workspaceId = process.env.SARVAM_WORKSPACE_ID?.trim() ?? '';
+  const appId = process.env.SARVAM_VOICE_AGENT_APP_ID?.trim() ?? '';
+  if (!orgId || !workspaceId || !appId) return null;
+  return { orgId, workspaceId, appId };
+}
+
+/**
+ * Mints a short-lived signed WebSocket URL from Sarvam Voice Agents (Samvaad)
+ * App Runtime server-side using X-API-Key so SARVAM_API_KEY never enters client code.
+ */
+async function mintSamvaadSignedSession(
+  cfg: SamvaadEnvConfig,
+  apiKey: string,
+  userIdentifier: string,
+  interactionType: 'call' | 'chat' = 'call',
+): Promise<{ signedUrl: string; referenceId: string } | null> {
+  try {
+    const safeUser = sanitizeUserText(userIdentifier, 48).replace(/[^a-zA-Z0-9_-]/g, '_') || 'larch_lifter';
+    const url = new URL(
+      `${SAMVAAD_APP_RUNTIME_BASE}/orgs/${encodeURIComponent(cfg.orgId)}/workspaces/${encodeURIComponent(cfg.workspaceId)}/apps/${encodeURIComponent(cfg.appId)}/url`,
+    );
+    url.searchParams.set('interaction_type', interactionType);
+    url.searchParams.set('user_identifier', safeUser);
+    url.searchParams.set('user_identifier_type', 'custom');
+
+    const res = await fetchWithTimeout(
+      url.toString(),
+      {
+        method: 'GET',
+        headers: {
+          'X-API-Key': apiKey,
+        },
+      },
+      6_000,
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as { url?: string; reference_id?: string };
+    if (typeof data.url === 'string' && typeof data.reference_id === 'string') {
+      return {
+        signedUrl: data.url,
+        referenceId: sanitizeUserText(data.reference_id, 100),
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchSamvaadDeploymentStatus(
+  cfg: SamvaadEnvConfig,
+  apiKey: string,
+): Promise<boolean> {
+  try {
+    const res = await fetchWithTimeout(
+      `${SAMVAAD_APP_AUTHORING_BASE}/v1/orgs/${encodeURIComponent(cfg.orgId)}/workspaces/${encodeURIComponent(cfg.workspaceId)}/deployments`,
+      {
+        method: 'GET',
+        headers: {
+          'X-API-Key': apiKey,
+        },
+      },
+      3_000,
+    );
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
 
 const SPEAKER_BY_LANG: Record<SupportedLanguageCode, string> = {
   'en-IN': 'shubh',
@@ -272,36 +353,58 @@ async function synthesizeReplyAudio(
   }
 }
 
-async function logSamvaadControlPlane(
-  appId: string,
-  apiKey: string,
-  languageCode: SupportedLanguageCode,
-  responseId?: string,
-): Promise<void> {
-  try {
-    await fetchWithTimeout(
-      `https://api.sarvam.ai/v1/apps/${encodeURIComponent(appId)}/events`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'api-subscription-key': apiKey,
-        },
-        body: JSON.stringify({
-          event: 'larch_voice_partner_turn',
-          language_code: languageCode,
-          response_id: responseId,
-        }),
-      },
-      2000,
-    );
-  } catch {
-    // Non-blocking telemetry
-  }
-}
-
 export async function OPTIONS(request: Request): Promise<Response> {
   return handleOptionsRequest(request);
+}
+
+/**
+ * Server-side Samvaad Voice Agent bootstrap endpoint.
+ * Returns a short-lived signed WebSocket URL when Samvaad org/workspace/app IDs
+ * and SARVAM_API_KEY are configured server-side, never exposing raw API keys.
+ */
+export async function GET(request: Request): Promise<Response> {
+  const gate = checkOriginAndRateLimit(request, mediaRateLimiter);
+  if (!gate.ok) {
+    return gate.response;
+  }
+
+  const apiKey = getSarvamApiKey();
+  const cfg = getSamvaadEnvConfig();
+  if (!apiKey || !cfg) {
+    return jsonResponse(
+      {
+        platform: 'sarvam-voice-agents-samvaad',
+        runtimeBase: SAMVAAD_APP_RUNTIME_BASE,
+        mode: 'turn-relay',
+        samvaadConfigured: false,
+      },
+      200,
+      gate.origin,
+      gate.rateHeaders,
+    );
+  }
+
+  const reqUrl = new URL(request.url);
+  const userParam = reqUrl.searchParams.get('user') ?? 'larch_lifter';
+  const [signed, deploymentHealthy] = await Promise.all([
+    mintSamvaadSignedSession(cfg, apiKey, userParam, 'call'),
+    fetchSamvaadDeploymentStatus(cfg, apiKey),
+  ]);
+
+  return jsonResponse(
+    {
+      platform: 'sarvam-voice-agents-samvaad',
+      runtimeBase: SAMVAAD_APP_RUNTIME_BASE,
+      mode: signed ? 'samvaad-websocket' : 'turn-relay',
+      samvaadConfigured: true,
+      deploymentHealthy,
+      signedUrl: signed?.signedUrl ?? null,
+      referenceId: signed?.referenceId ?? null,
+    },
+    200,
+    gate.origin,
+    gate.rateHeaders,
+  );
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -484,10 +587,11 @@ export async function POST(request: Request): Promise<Response> {
           ? await synthesizeReplyAudio(generated.replyText, languageCode, apiKey)
           : '';
 
-        const samvaadAppId =
-          typeof process !== 'undefined' ? process.env.SARVAM_VOICE_AGENT_APP_ID?.trim() : '';
-        if (samvaadAppId) {
-          await logSamvaadControlPlane(samvaadAppId, apiKey, languageCode, generated.responseId);
+        const samvaadCfg = getSamvaadEnvConfig();
+        let samvaadRefId: string | undefined;
+        if (samvaadCfg) {
+          const signed = await mintSamvaadSignedSession(samvaadCfg, apiKey, userName, 'call');
+          samvaadRefId = signed?.referenceId;
         }
 
         const payload = VoiceAgentResponseSchema.parse({
@@ -496,7 +600,7 @@ export async function POST(request: Request): Promise<Response> {
           audioBase64,
           mimeType: 'audio/wav',
           languageCode,
-          responseId: generated.responseId,
+          responseId: samvaadRefId || generated.responseId,
           latencyMs: Math.max(1, Date.now() - startedAt),
           cached: false,
           fallbackUsed: false,
