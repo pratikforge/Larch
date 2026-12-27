@@ -74,7 +74,7 @@ export const MobileReplicaFrame: React.FC<MobileReplicaFrameProps> = ({
   return (
     <div className="flex h-dvh w-screen flex-col overflow-hidden bg-[var(--desktop-backdrop)] text-[var(--ink-primary)] transition-colors duration-200">
       {/* Minimal Unobtrusive Top Utility Bar (No Desktop App View or Sidebar) */}
-      <header className="flex h-14 shrink-0 items-center justify-between px-5 sm:px-7">
+      <header className="relative flex h-14 shrink-0 items-center justify-between px-5 sm:px-7">
         <button
           type="button"
           onClick={() => (onGoBack ? onGoBack() : onNavigate('/'))}
@@ -84,9 +84,17 @@ export const MobileReplicaFrame: React.FC<MobileReplicaFrameProps> = ({
           <LarchLogo size={28} showWordmark={true} />
         </button>
 
-        <p className="hidden text-[12px] font-bold tracking-[0.08em] text-[var(--ink-muted)] uppercase md:block">
-          Waiting for You
-        </p>
+        <a
+          href="/download"
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+            e.preventDefault();
+            onNavigate('/download');
+          }}
+          className="hidden md:inline-flex items-center justify-center absolute left-1/2 -translate-x-1/2 text-[12px] font-bold tracking-[0.08em] text-[var(--ink-muted)] uppercase transition-colors hover:text-[var(--brand-primary)] underline-offset-4 hover:underline"
+        >
+          Experience By Yourself
+        </a>
 
         <div className="flex items-center gap-2.5">
           <FlowButton

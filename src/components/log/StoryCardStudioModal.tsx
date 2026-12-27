@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, Image as ImageIcon, Lock, Share2 } from 'lucide-react';
+import { Camera, Download, Lock, Share2 } from 'lucide-react';
 import type {
   LocalProgressPhoto,
   OtaThemeDefinition,
@@ -8,6 +8,7 @@ import type {
 } from '../../contracts/types';
 import { shareStoryPng } from '../../lib/nativeBridge';
 import {
+  STORY_BACKGROUND_PRESETS,
   exportStoryCardBlob,
   renderStoryCardToCanvas,
   type StoryTemplateId,
@@ -23,12 +24,6 @@ export interface StoryCardStudioModalProps {
   onClose: () => void;
 }
 
-const TEMPLATES: Array<{ id: StoryTemplateId; label: string }> = [
-  { id: 'editorial', label: 'Light Editorial' },
-  { id: 'photo_overlay', label: 'Photo Overlay' },
-  { id: 'journey_wrapped', label: 'Journey Wrapped' },
-];
-
 export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
   checkpoint,
   profile,
@@ -42,16 +37,22 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
   const toastHideTimerRef = useRef<number | null>(null);
   const toastClearTimerRef = useRef<number | null>(null);
 
-  const [template, setTemplate] = useState<StoryTemplateId>('editorial');
-  const [hideExactWeights, setHideExactWeights] = useState(true);
+  const [template, setTemplate] = useState<StoryTemplateId>('photo_overlay');
+  const [selectedPresetUrl, setSelectedPresetUrl] = useState<string>(
+    STORY_BACKGROUND_PRESETS[0].url,
+  );
   const [customPhotoDataUrl, setCustomPhotoDataUrl] = useState<string | undefined>(
     localPhoto?.dataUrl,
   );
+  const [hideExactWeights, setHideExactWeights] = useState(true);
   const [toastText, setToastText] = useState<string | null>(null);
   const [toastVisible, setToastVisible] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  const activePhotoUrl = customPhotoDataUrl ?? localPhoto?.dataUrl;
+  const activePhotoUrl =
+    template === 'editorial'
+      ? undefined
+      : (customPhotoDataUrl ?? selectedPresetUrl);
 
   const showTransientToast = (msg: string) => {
     if (toastHideTimerRef.current !== null) window.clearTimeout(toastHideTimerRef.current);
@@ -126,7 +127,7 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = `larch-session-${checkpoint.checkpointNumber}-${template}.png`;
+      link.download = `larch-session-${checkpoint.checkpointNumber}.png`;
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -183,43 +184,115 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
   return (
     <ModalShell
       title="9:16 Story Card"
-      subtitle="Ready to post on Instagram Stories"
+      subtitle="Transparent split & anatomy overlay"
       onClose={onClose}
       variant="full"
     >
       <div className="relative flex flex-col gap-4 pb-4">
-        {/* Live 9:16 Canvas Preview */}
+        {/* Live 9:16 Full-Bleed Canvas Preview */}
         <div className="flex justify-center rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3">
           <canvas
             ref={canvasRef}
             aria-label="9:16 Story Card preview"
-            className="h-[360px] w-[202.5px] rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] shadow-md"
+            className="h-[388px] w-[218px] rounded-[20px] border border-[var(--border-subtle)] bg-[#09090B] shadow-xl"
           />
         </div>
 
-        {/* Template Selector */}
-        <div className="grid grid-cols-3 gap-2">
-          {TEMPLATES.map((item) => {
-            const active = template === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTemplate(item.id)}
-                aria-pressed={active}
-                className={`min-h-[40px] rounded-full border px-2 text-[12px] font-bold transition-colors ${
-                  active
-                    ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
-                    : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
-                }`}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+        {/* Custom Background Strip: Upload Your Own Photo + Curated Photo Presets + Dark Studio */}
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold tracking-[0.06em] text-[var(--ink-muted)] uppercase">
+              Background Photo
+            </span>
+            <span className="text-[11px] font-semibold text-[var(--ink-muted)]">
+              Stays on your phone
+            </span>
+          </div>
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={handleLocalPhotoPick}
+            className="hidden"
+          />
+
+          <div className="grid grid-cols-3 gap-2">
+            {/* 1. Upload Your Own Photo */}
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="larch-flow-btn flex min-h-[54px] flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2 text-[11px] font-bold transition-colors"
+              style={{
+                borderColor:
+                  template === 'photo_overlay' && Boolean(customPhotoDataUrl)
+                    ? 'var(--brand-primary)'
+                    : 'var(--border-subtle)',
+                backgroundColor:
+                  template === 'photo_overlay' && Boolean(customPhotoDataUrl)
+                    ? 'var(--brand-primary-soft)'
+                    : 'var(--bg-surface-alt)',
+                color: 'var(--ink-primary)',
+              }}
+            >
+              <Camera size={15} className="text-[var(--brand-primary)]" />
+              <span>{customPhotoDataUrl ? 'Change Photo' : 'Your Photo'}</span>
+            </button>
+
+            {/* 2. Dark Studio (No Photo) */}
+            <button
+              type="button"
+              onClick={() => setTemplate('editorial')}
+              aria-pressed={template === 'editorial'}
+              className="relative flex min-h-[54px] items-end justify-start overflow-hidden rounded-2xl border bg-[#0C0B09] p-2 text-left text-[11px] font-bold text-white transition-colors"
+              style={{
+                borderColor:
+                  template === 'editorial' ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                borderWidth: template === 'editorial' ? '2px' : '1px',
+              }}
+            >
+              <span>Obsidian</span>
+            </button>
+
+            {/* 3..6 Curated Local Gym / Larch Backgrounds */}
+            {STORY_BACKGROUND_PRESETS.map((preset) => {
+              const active =
+                template === 'photo_overlay' &&
+                !customPhotoDataUrl &&
+                selectedPresetUrl === preset.url;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    setCustomPhotoDataUrl(undefined);
+                    setSelectedPresetUrl(preset.url);
+                    setTemplate('photo_overlay');
+                  }}
+                  aria-pressed={active}
+                  className="relative flex min-h-[54px] items-end justify-start overflow-hidden rounded-2xl border p-2 text-left text-[11px] font-bold text-white transition-colors"
+                  style={{
+                    borderColor: active ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                    borderWidth: active ? '2px' : '1px',
+                  }}
+                >
+                  <img
+                    src={preset.url}
+                    alt={preset.label}
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent"
+                  />
+                  <span className="relative z-10 truncate">{preset.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* Privacy Toggle: Hide Exact Weights (Proper Toggle Switch Proportions) */}
+        {/* Privacy Toggle: Hide Exact Weights */}
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 py-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 text-[13.5px] font-bold text-[var(--ink-primary)]">
@@ -227,7 +300,7 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
               <span>Hide exact weights</span>
             </div>
             <p className="mt-0.5 text-[11.5px] font-medium text-[var(--ink-muted)]">
-              Toggle off if you want to flex your PR numbers.
+              Toggle off to flex volume and PR numbers on your story.
             </p>
           </div>
           <button
@@ -245,31 +318,6 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
               className="block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200"
               style={{ transform: hideExactWeights ? 'translateX(20px)' : 'translateX(0px)' }}
             />
-          </button>
-        </div>
-
-        {/* Optional Local Photo Selector */}
-        <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 py-3">
-          <div className="min-w-0 flex-1">
-            <p className="text-[13px] font-bold text-[var(--ink-primary)]">Background Photo</p>
-            <p className="text-[11.5px] font-medium text-[var(--ink-muted)]">
-              Private on your phone. Never uploaded.
-            </p>
-          </div>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={handleLocalPhotoPick}
-            className="hidden"
-          />
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="larch-flow-btn flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[12px] font-bold text-[var(--ink-primary)]"
-          >
-            <ImageIcon size={14} />
-            <span>{activePhotoUrl ? 'Change' : 'Add Photo'}</span>
           </button>
         </div>
 

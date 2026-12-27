@@ -8,9 +8,22 @@ import type {
   WorkoutCheckpoint,
 } from '../contracts/types';
 import { getBodyPaths, type BodyRegionPath } from '../data/bodyMapPaths';
-import { blendHexColors, computeDaysOut } from './workoutLogic';
+import { blendHexColors } from './workoutLogic';
 
-export type StoryTemplateId = 'editorial' | 'photo_overlay' | 'journey_wrapped';
+export type StoryTemplateId = 'photo_overlay' | 'editorial' | 'journey_wrapped';
+
+export interface StoryBackgroundPreset {
+  id: string;
+  label: string;
+  url: string;
+}
+
+export const STORY_BACKGROUND_PRESETS: readonly StoryBackgroundPreset[] = [
+  { id: 'iron', label: 'Iron & Chalk', url: '/images/editorial/iron-chalk.jpg' },
+  { id: 'larch', label: 'Golden Larch', url: '/images/larch-footer-tapestry.jpg' },
+  { id: 'barbell', label: 'Barbell Light', url: '/images/editorial/barbell-chiaroscuro.jpg' },
+  { id: 'track', label: 'Twilight Track', url: '/images/editorial/runner-twilight.jpg' },
+];
 
 export interface StoryCardOptions {
   template: StoryTemplateId;
@@ -24,9 +37,7 @@ export interface StoryCardOptions {
 
 const CANVAS_W = 1080;
 const CANVAS_H = 1920;
-const SAFE_TOP = 220;
-const SAFE_BOTTOM = 260;
-const SAFE_X = 84;
+const SAFE_X = 76;
 const CONTENT_W = CANVAS_W - SAFE_X * 2;
 const DISPLAY_FONT =
   "'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Nunito Variable', 'Nunito', system-ui, sans-serif";
@@ -56,136 +67,23 @@ function formatStoryDate(dateISO: string): string {
     .toUpperCase();
 }
 
-function buildPunchyCaption(checkpoint: WorkoutCheckpoint, completedSets: number): string {
-  const worked = (Object.keys(checkpoint.muscleIntensity) as MuscleGroup[])
-    .filter((m) => checkpoint.muscleIntensity[m] > 0)
-    .sort((a, b) => checkpoint.muscleIntensity[b] - checkpoint.muscleIntensity[a])
-    .slice(0, 2)
-    .map((m) => MUSCLE_PRETTY[m]);
-
-  if (worked.length >= 2) {
-    return `${worked[0]} & ${worked[1]} cooked. ${completedSets} sets banked.`;
-  }
-  if (worked.length === 1) {
-    return `${worked[0]} lit up. ${completedSets} sets banked.`;
-  }
-  return `${completedSets} sets banked. Still showing up.`;
-}
-
-function getMuscleFillColor(
-  level: 0 | 1 | 2 | 3,
-  primaryHex: string,
-  neutralHex: string,
-): string {
-  if (level === 0) return neutralHex;
-  if (level === 1) return blendHexColors(primaryHex, neutralHex, 0.38);
-  if (level === 2) return blendHexColors(primaryHex, neutralHex, 0.72);
-  return primaryHex;
-}
-
 function parseViewBox(vb: string): [number, number, number, number] {
   const parts = vb.trim().split(/\s+/).map(Number);
   return [parts[0] || 0, parts[1] || 0, parts[2] || 727, parts[3] || 1280];
 }
 
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number,
-): void {
-  ctx.beginPath();
-  if (typeof ctx.roundRect === 'function') {
-    ctx.roundRect(x, y, w, h, r);
-  } else {
-    const radius = Math.min(r, w / 2, h / 2);
-    ctx.moveTo(x + radius, y);
-    ctx.lineTo(x + w - radius, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
-    ctx.lineTo(x + w, y + h - radius);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-    ctx.lineTo(x + radius, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
-    ctx.lineTo(x, y + radius);
-    ctx.quadraticCurveTo(x, y, x + radius, y);
-  }
-  ctx.closePath();
+function getOverlayMuscleFill(level: 0 | 1 | 2 | 3): string {
+  if (level === 0) return 'rgba(255, 255, 255, 0.14)';
+  if (level === 1) return 'rgba(251, 191, 36, 0.56)';
+  if (level === 2) return 'rgba(245, 158, 11, 0.84)';
+  return '#FBBF24';
 }
 
-function drawTagRule(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  text: string,
-  bgColor: string,
-  textColor: string,
-  fontSize = 26,
-  padX = 24,
-  height = 52,
-): number {
-  ctx.save();
-  ctx.font = `700 ${fontSize}px ${BODY_FONT}`;
-  const metrics = ctx.measureText(text);
-  const w = Math.ceil(metrics.width + padX * 2);
-  drawRoundedRect(ctx, x, y, w, height, 8);
-  ctx.fillStyle = bgColor;
-  ctx.fill();
-  ctx.fillStyle = textColor;
-  ctx.fillRect(x, y + 8, 5, height - 16);
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, x + padX, y + height / 2 + 1);
-  ctx.restore();
-  return w;
-}
-
-function drawWrappedText(
-  ctx: CanvasRenderingContext2D,
-  text: string,
-  x: number,
-  y: number,
-  maxWidth: number,
-  lineHeight: number,
-  maxLines = 3,
-): number {
-  const words = text.trim().split(/\s+/);
-  let line = '';
-  let currentY = y;
-  let linesDrawn = 0;
-
-  for (let i = 0; i < words.length; i += 1) {
-    const candidate = line ? `${line} ${words[i]}` : words[i];
-    if (ctx.measureText(candidate).width > maxWidth && line) {
-      linesDrawn += 1;
-      if (linesDrawn >= maxLines) {
-        ctx.fillText(`${line}...`, x, currentY);
-        return currentY + lineHeight;
-      }
-      ctx.fillText(line, x, currentY);
-      line = words[i];
-      currentY += lineHeight;
-    } else {
-      line = candidate;
-    }
-  }
-  if (line) {
-    ctx.fillText(line, x, currentY);
-    currentY += lineHeight;
-  }
-  return currentY;
-}
-
-function drawAnatomicalSide(
+function drawAnatomicalOverlaySide(
   ctx: CanvasRenderingContext2D,
   regions: readonly BodyRegionPath[],
   viewBoxStr: string,
   intensity: MuscleIntensityMap,
-  primaryHex: string,
-  neutralMuscleHex: string,
-  neutralBodyHex: string,
-  outlineHex: string,
   targetCenterX: number,
   topY: number,
   targetHeight: number,
@@ -194,6 +92,7 @@ function drawAnatomicalSide(
   const scale = targetHeight / Math.max(1, vbH);
   const drawnWidth = vbW * scale;
   const originX = targetCenterX - drawnWidth / 2;
+  const hasPath2D = typeof Path2D !== 'undefined';
 
   ctx.save();
   ctx.translate(originX, topY);
@@ -201,17 +100,23 @@ function drawAnatomicalSide(
   ctx.translate(-vbX, -vbY);
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.lineWidth = 4.2;
-  ctx.strokeStyle = outlineHex;
-
-  const hasPath2D = typeof Path2D !== 'undefined';
 
   for (const region of regions) {
     const isMuscle = region.group !== 'body';
     const level = isMuscle ? (intensity[region.group as MuscleGroup] ?? 0) : 0;
-    ctx.fillStyle = isMuscle
-      ? getMuscleFillColor(level, primaryHex, neutralMuscleHex)
-      : neutralBodyHex;
+    const isHot = isMuscle && level > 0;
+
+    ctx.fillStyle = isMuscle ? getOverlayMuscleFill(level) : 'rgba(255, 255, 255, 0.10)';
+    ctx.strokeStyle = isHot ? 'rgba(255, 250, 235, 0.94)' : 'rgba(255, 255, 255, 0.54)';
+    ctx.lineWidth = isHot ? 6.5 : 4.2;
+
+    if (isHot) {
+      ctx.shadowColor = 'rgba(245, 158, 11, 0.65)';
+      ctx.shadowBlur = 16;
+    } else {
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+      ctx.shadowBlur = 6;
+    }
 
     for (const d of region.paths) {
       if (hasPath2D) {
@@ -225,63 +130,49 @@ function drawAnatomicalSide(
   ctx.restore();
 }
 
-function drawCanvasMuscleHeatmap(
+function drawFloatingAnatomyPair(
   ctx: CanvasRenderingContext2D,
   intensity: MuscleIntensityMap,
-  primaryHex: string,
-  surfaceHex: string,
-  inkMuted: string,
-  inkPrimary: string,
   centerX: number,
   topY: number,
-  scale = 1,
-  gender: BodyDiagramGender = 'male',
+  figureHeight: number,
+  sideGap: number,
+  gender: BodyDiagramGender,
   showLabels = true,
 ): void {
   const bodyData = getBodyPaths(gender);
-  const figureHeight = 468 * scale;
-  const sideOffset = 188 * scale;
-  const neutralMuscleHex = blendHexColors(inkMuted, surfaceHex, 0.16);
-  const neutralBodyHex = blendHexColors(inkMuted, surfaceHex, 0.12);
-  const outlineHex = blendHexColors(inkPrimary, surfaceHex, 0.28);
 
-  drawAnatomicalSide(
+  drawAnatomicalOverlaySide(
     ctx,
     bodyData.front,
     bodyData.viewBox.front,
     intensity,
-    primaryHex,
-    neutralMuscleHex,
-    neutralBodyHex,
-    outlineHex,
-    centerX - sideOffset,
+    centerX - sideGap,
     topY,
     figureHeight,
   );
 
-  drawAnatomicalSide(
+  drawAnatomicalOverlaySide(
     ctx,
     bodyData.back,
     bodyData.viewBox.back,
     intensity,
-    primaryHex,
-    neutralMuscleHex,
-    neutralBodyHex,
-    outlineHex,
-    centerX + sideOffset,
+    centerX + sideGap,
     topY,
     figureHeight,
   );
 
   if (showLabels) {
     ctx.save();
-    ctx.fillStyle = inkMuted;
-    ctx.font = `700 ${Math.max(14, Math.round(21 * scale))}px ${BODY_FONT}`;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+    ctx.font = `700 18px ${BODY_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'top';
-    const labelY = topY + figureHeight + 16 * scale;
-    ctx.fillText('FRONT', centerX - sideOffset, labelY);
-    ctx.fillText('BACK', centerX + sideOffset, labelY);
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.65)';
+    ctx.shadowBlur = 10;
+    const labelY = topY + figureHeight + 14;
+    ctx.fillText('FRONT', centerX - sideGap, labelY);
+    ctx.fillText('BACK', centerX + sideGap, labelY);
     ctx.restore();
   }
 }
@@ -323,53 +214,38 @@ function drawCoverImage(
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
 }
 
-function drawEditorialHeader(
+function drawStatBlock(
   ctx: CanvasRenderingContext2D,
-  opts: StoryCardOptions,
-  inkPrimary: string,
-  inkMuted: string,
-  primaryHex: string,
+  x: number,
+  y: number,
+  label: string,
+  value: string,
+  accentColor?: string,
 ): void {
   ctx.save();
-  ctx.beginPath();
-  ctx.arc(SAFE_X + 14, SAFE_TOP + 22, 12, 0, Math.PI * 2);
-  ctx.fillStyle = primaryHex;
-  ctx.fill();
-
-  ctx.fillStyle = inkPrimary;
-  ctx.font = `800 34px ${DISPLAY_FONT}`;
   ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(BRAND_NAME, SAFE_X + 40, SAFE_TOP + 23);
+  ctx.textBaseline = 'top';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+  ctx.shadowBlur = 14;
+  ctx.shadowOffsetY = 2;
 
-  ctx.fillStyle = inkMuted;
-  ctx.font = `700 24px ${BODY_FONT}`;
-  ctx.textAlign = 'right';
-  ctx.fillText(formatStoryDate(opts.checkpoint.dateISO), CANVAS_W - SAFE_X, SAFE_TOP + 23);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+  ctx.font = `600 22px ${BODY_FONT}`;
+  ctx.fillText(label, x, y);
+
+  ctx.fillStyle = accentColor ?? '#FFFFFF';
+  ctx.font = `800 44px ${DISPLAY_FONT}`;
+  ctx.fillText(value, x, y + 30);
   ctx.restore();
 }
 
-function drawHonestFooter(
-  ctx: CanvasRenderingContext2D,
-  opts: StoryCardOptions,
-  inkMuted: string,
-  primaryHex: string,
-  y = CANVAS_H - SAFE_BOTTOM + 44,
-): void {
-  ctx.save();
-  ctx.fillStyle = inkMuted;
-  ctx.font = `700 24px ${BODY_FONT}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(`Logged on ${BRAND_NAME}`, SAFE_X, y);
-
-  ctx.fillStyle = primaryHex;
-  ctx.font = `700 24px ${BODY_FONT}`;
-  ctx.textAlign = 'right';
-  const handle =
-    opts.profile.handle ?? `@${opts.profile.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'lifter'}`;
-  ctx.fillText(handle, CANVAS_W - SAFE_X, y);
-  ctx.restore();
+function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+  if (ctx.measureText(text).width <= maxWidth) return text;
+  let out = text;
+  while (out.length > 3 && ctx.measureText(`${out}...`).width > maxWidth) {
+    out = out.slice(0, -1);
+  }
+  return `${out}...`;
 }
 
 export async function renderStoryCardToCanvas(
@@ -390,341 +266,205 @@ export async function renderStoryCardToCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  const t = opts.theme.tokens;
-  const bgCanvas = t['--bg-canvas'];
-  const bgSurface = t['--bg-surface'];
-  const bgSurfaceAlt = t['--bg-surface-alt'];
-  const borderSubtle = t['--border-subtle'];
-  const inkPrimary = t['--ink-primary'];
-  const inkMuted = t['--ink-muted'];
-  const primary = t['--brand-primary'];
-  const primarySoft = t['--brand-primary-soft'];
-  const accent = t['--brand-accent'];
-  const accentSoft = t['--brand-accent-soft'];
   const gender: BodyDiagramGender = opts.profile.bodyDiagramGender ?? 'male';
-
   const completedSets = opts.checkpoint.exercises.reduce(
     (sum, ex) => sum + ex.sets.filter((s) => s.completed).length,
     0,
   );
-  const punchyCaption = buildPunchyCaption(opts.checkpoint, completedSets);
-
-  const daysOut = opts.profile.activeEventPrep
-    ? computeDaysOut(opts.profile.activeEventPrep.targetDateISO)
-    : null;
-  const eventPrepTagText = opts.profile.activeEventPrep
-    ? `${opts.profile.activeEventPrep.name.toUpperCase()} · ${daysOut}D OUT`
-    : opts.checkpoint.eventPrepLabel
-      ? opts.checkpoint.eventPrepLabel.toUpperCase()
-      : null;
+  const totalVolumeKg = Math.round(
+    opts.checkpoint.exercises.reduce(
+      (sum, ex) =>
+        sum +
+        ex.sets
+          .filter((s) => s.completed && s.kg > 0)
+          .reduce((acc, s) => acc + s.kg * s.reps, 0),
+      0,
+    ),
+  );
+  const workedMuscles = (Object.keys(opts.checkpoint.muscleIntensity) as MuscleGroup[])
+    .filter((m) => opts.checkpoint.muscleIntensity[m] > 0)
+    .sort((a, b) => opts.checkpoint.muscleIntensity[b] - opts.checkpoint.muscleIntensity[a])
+    .slice(0, 2)
+    .map((m) => MUSCLE_PRETTY[m]);
+  const focusValue = workedMuscles.length > 0 ? workedMuscles.join(' · ') : 'Full Body';
+  const handle =
+    opts.profile.handle ??
+    `@${opts.profile.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'lifter'}`;
 
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
 
-  if (opts.template === 'photo_overlay') {
-    const photo = opts.localPhotoDataUrl ? await loadImage(opts.localPhotoDataUrl) : null;
-    if (photo) {
-      drawCoverImage(ctx, photo, CANVAS_W, CANVAS_H);
-    } else {
-      const grad = ctx.createLinearGradient(0, 0, CANVAS_W, CANVAS_H);
-      grad.addColorStop(0, bgCanvas);
-      grad.addColorStop(0.55, primarySoft);
-      grad.addColorStop(1, bgSurface);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-    }
+  // 1. Background: Full-bleed Photo (custom upload or curated preset) OR Minimal Obsidian Studio
+  const isMinimalDark = opts.template === 'editorial';
+  const bgSource = !isMinimalDark
+    ? opts.localPhotoDataUrl || STORY_BACKGROUND_PRESETS[0].url
+    : undefined;
+  const loadedPhoto = bgSource ? await loadImage(bgSource) : null;
 
-    const scrim = ctx.createLinearGradient(0, 880, 0, CANVAS_H);
-    scrim.addColorStop(0, 'rgba(26, 25, 24, 0)');
-    scrim.addColorStop(0.65, 'rgba(26, 25, 24, 0.56)');
-    scrim.addColorStop(1, 'rgba(26, 25, 24, 0.78)');
-    ctx.fillStyle = scrim;
-    ctx.fillRect(0, 880, CANVAS_W, CANVAS_H - 880);
+  if (loadedPhoto) {
+    drawCoverImage(ctx, loadedPhoto, CANVAS_W, CANVAS_H);
 
-    drawTagRule(
-      ctx,
-      SAFE_X,
-      SAFE_TOP,
-      `${BRAND_NAME} · ${formatStoryDate(opts.checkpoint.dateISO)}`,
-      'rgba(255, 255, 255, 0.92)',
-      inkPrimary,
-      24,
-      24,
-      52,
-    );
+    // Subtle Strava-style top & bottom editorial scrims (center photo stays open & crisp)
+    const topScrim = ctx.createLinearGradient(0, 0, 0, 980);
+    topScrim.addColorStop(0, 'rgba(8, 7, 5, 0.72)');
+    topScrim.addColorStop(0.55, 'rgba(8, 7, 5, 0.42)');
+    topScrim.addColorStop(1, 'rgba(8, 7, 5, 0.04)');
+    ctx.fillStyle = topScrim;
+    ctx.fillRect(0, 0, CANVAS_W, 980);
 
-    if (eventPrepTagText) {
-      drawTagRule(ctx, SAFE_X, SAFE_TOP + 68, eventPrepTagText, accentSoft, accent, 22, 22, 46);
-    }
+    const bottomScrim = ctx.createLinearGradient(0, 1280, 0, CANVAS_H);
+    bottomScrim.addColorStop(0, 'rgba(8, 7, 5, 0)');
+    bottomScrim.addColorStop(0.6, 'rgba(8, 7, 5, 0.52)');
+    bottomScrim.addColorStop(1, 'rgba(8, 7, 5, 0.84)');
+    ctx.fillStyle = bottomScrim;
+    ctx.fillRect(0, 1280, CANVAS_W, CANVAS_H - 1280);
+  } else {
+    // Deep Obsidian Studio Gradient
+    const grad = ctx.createLinearGradient(0, 0, CANVAS_W, CANVAS_H);
+    grad.addColorStop(0, '#14110D');
+    grad.addColorStop(0.5, '#09090B');
+    grad.addColorStop(1, '#120E09');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 
-    const cardY = 1200;
-    const cardH = 400;
-    drawRoundedRect(ctx, SAFE_X, cardY, CONTENT_W, cardH, 36);
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
-    ctx.fill();
-    ctx.strokeStyle = borderSubtle;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-
-    ctx.fillStyle = primary;
-    ctx.font = `800 24px ${BODY_FONT}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(`SESSION #${opts.checkpoint.checkpointNumber}`, SAFE_X + 40, cardY + 38);
-
-    ctx.fillStyle = inkPrimary;
-    ctx.font = `800 46px ${DISPLAY_FONT}`;
-    ctx.fillText(opts.checkpoint.title, SAFE_X + 40, cardY + 78);
-
-    ctx.fillStyle = inkMuted;
-    ctx.font = `700 27px ${BODY_FONT}`;
-    drawWrappedText(ctx, punchyCaption, SAFE_X + 40, cardY + 148, CONTENT_W - 330, 38, 2);
-
-    if (!opts.hideExactWeights && opts.checkpoint.prHighlight) {
-      drawTagRule(
-        ctx,
-        SAFE_X + 40,
-        cardY + 242,
-        `NEW PR · ${opts.checkpoint.prHighlight}`,
-        accentSoft,
-        accent,
-        22,
-        20,
-        46,
-      );
-    }
-
-    drawCanvasMuscleHeatmap(
-      ctx,
-      opts.checkpoint.muscleIntensity,
-      primary,
-      bgSurface,
-      inkMuted,
-      inkPrimary,
-      SAFE_X + CONTENT_W - 155,
-      cardY + 52,
-      0.56,
-      gender,
-      false,
-    );
-
-    ctx.fillStyle = inkMuted;
-    ctx.font = `700 22px ${BODY_FONT}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'bottom';
-    ctx.fillText(`Logged on ${BRAND_NAME} · ${opts.profile.name}`, SAFE_X + 40, cardY + cardH - 30);
-    return;
+    const glow = ctx.createRadialGradient(780, 560, 40, 780, 560, 520);
+    glow.addColorStop(0, blendHexColors('#F59E0B', '#09090B', 0.24));
+    glow.addColorStop(1, 'rgba(9, 9, 11, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
   }
 
-  ctx.fillStyle = bgCanvas;
-  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-
+  // 2. Top Brand & Date Bar (floating directly over photo)
   ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+  ctx.shadowBlur = 14;
   ctx.beginPath();
-  ctx.arc(CANVAS_W - 110, 130, 260, 0, Math.PI * 2);
-  ctx.fillStyle = blendHexColors(primary, bgCanvas, 0.08);
+  ctx.arc(SAFE_X + 12, 188, 10, 0, Math.PI * 2);
+  ctx.fillStyle = '#F59E0B';
   ctx.fill();
+
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `800 32px ${DISPLAY_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(BRAND_NAME, SAFE_X + 34, 189);
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+  ctx.font = `700 22px ${BODY_FONT}`;
+  ctx.textAlign = 'right';
+  ctx.fillText(formatStoryDate(opts.checkpoint.dateISO), CANVAS_W - SAFE_X, 189);
   ctx.restore();
 
-  drawEditorialHeader(ctx, opts, inkPrimary, inkMuted, primary);
-
-  if (opts.template === 'journey_wrapped') {
-    ctx.fillStyle = inkMuted;
-    ctx.font = `700 26px ${BODY_FONT}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(`${opts.profile.name.toUpperCase()}'S TRAIL`, SAFE_X, 310);
-
-    ctx.fillStyle = inkPrimary;
-    ctx.font = `800 72px ${DISPLAY_FONT}`;
-    ctx.fillText(`${opts.totalCheckpoints} Sessions In`, SAFE_X, 354);
-
-    const statY = 474;
-    const gap = 22;
-    const statW = (CONTENT_W - gap * 2) / 3;
-    const stats = [
-      { label: 'SESSIONS', value: `${opts.totalCheckpoints}`, tint: primarySoft, ink: primary },
-      {
-        label: 'RHYTHM',
-        value: `${opts.profile.weeklyRhythm}d/wk`,
-        tint: bgSurface,
-        ink: inkPrimary,
-      },
-      {
-        label: opts.profile.activeEventPrep ? 'EVENT PREP' : 'SEASON',
-        value: daysOut !== null ? `${daysOut}d out` : opts.theme.season.toUpperCase(),
-        tint: accentSoft,
-        ink: accent,
-      },
-    ];
-
-    stats.forEach((item, idx) => {
-      const sx = SAFE_X + idx * (statW + gap);
-      drawRoundedRect(ctx, sx, statY, statW, 152, 28);
-      ctx.fillStyle = item.tint;
-      ctx.fill();
-      ctx.strokeStyle = borderSubtle;
-      ctx.lineWidth = 2;
-      ctx.stroke();
-
-      ctx.fillStyle = inkMuted;
-      ctx.font = `700 20px ${BODY_FONT}`;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'top';
-      ctx.fillText(item.label, sx + 24, statY + 26);
-
-      ctx.fillStyle = item.ink;
-      ctx.font = `800 42px ${DISPLAY_FONT}`;
-      ctx.fillText(item.value, sx + 24, statY + 72);
-    });
-
-    const mapCardY = 668;
-    const mapCardH = 660;
-    drawRoundedRect(ctx, SAFE_X, mapCardY, CONTENT_W, mapCardH, 40);
-    ctx.fillStyle = bgSurfaceAlt;
-    ctx.fill();
-    ctx.strokeStyle = borderSubtle;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-
-    ctx.fillStyle = inkMuted;
-    ctx.font = `700 24px ${BODY_FONT}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText('MUSCLE HEATMAP', SAFE_X + 42, mapCardY + 38);
-
-    drawCanvasMuscleHeatmap(
-      ctx,
-      opts.checkpoint.muscleIntensity,
-      primary,
-      bgSurface,
-      inkMuted,
-      inkPrimary,
-      CANVAS_W / 2,
-      mapCardY + 94,
-      1.02,
-      gender,
-    );
-
-    ctx.fillStyle = inkPrimary;
-    ctx.font = `700 34px ${DISPLAY_FONT}`;
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    drawWrappedText(
-      ctx,
-      `${opts.checkpoint.title} · ${punchyCaption}`,
-      SAFE_X,
-      1380,
-      CONTENT_W,
-      46,
-      2,
-    );
-
-    if (eventPrepTagText) {
-      drawTagRule(ctx, SAFE_X, 1492, eventPrepTagText, accentSoft, accent, 24, 24, 52);
-    }
-
-    drawHonestFooter(ctx, opts, inkMuted, primary);
-    return;
-  }
-
-  // Default Template 1: 'editorial'
-  ctx.fillStyle = inkPrimary;
-  ctx.font = `800 78px ${DISPLAY_FONT}`;
+  // 3. Strava-Style Upper Overlay Band:
+  //    Left Column: Split Title + 2x2 Floating Metrics
+  //    Right Side: Transparent Glowing Anatomical Front/Back Body Vector
+  ctx.save();
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
-  ctx.fillText(`SESSION #${opts.checkpoint.checkpointNumber}`, SAFE_X, 340);
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.75)';
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = '#FBBF24';
+  ctx.font = `800 24px ${BODY_FONT}`;
+  ctx.fillText(`SESSION #${opts.checkpoint.checkpointNumber}`, SAFE_X, 272);
 
-  let nextY = 446;
-  if (eventPrepTagText) {
-    drawTagRule(ctx, SAFE_X, nextY, eventPrepTagText, accentSoft, accent, 24, 24, 52);
-    nextY += 80;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = `800 64px ${DISPLAY_FONT}`;
+  ctx.fillText(truncateText(ctx, opts.checkpoint.title, 540), SAFE_X, 308);
+  ctx.restore();
+
+  // 2x2 Strava-inspired transparent metric grid (left side)
+  const col1X = SAFE_X;
+  const col2X = SAFE_X + 258;
+  drawStatBlock(ctx, col1X, 418, 'Sets Done', `${completedSets} sets`);
+  drawStatBlock(ctx, col2X, 418, 'Exercises', `${opts.checkpoint.exercises.length} lifts`);
+
+  drawStatBlock(ctx, col1X, 536, 'Focus', focusValue);
+  if (!opts.hideExactWeights && totalVolumeKg > 0) {
+    drawStatBlock(ctx, col2X, 536, 'Volume', `${totalVolumeKg.toLocaleString()} kg`, '#FBBF24');
   } else {
-    drawTagRule(
-      ctx,
-      SAFE_X,
-      nextY,
-      `${opts.profile.name} · ${opts.profile.weeklyRhythm}d/wk`,
-      primarySoft,
-      primary,
-      24,
-      24,
-      52,
-    );
-    nextY += 80;
+    drawStatBlock(ctx, col2X, 536, 'Sessions', `${opts.totalCheckpoints} total`, '#FBBF24');
   }
 
-  const cardY = Math.max(560, nextY + 20);
-  const cardH = 684;
-  drawRoundedRect(ctx, SAFE_X, cardY, CONTENT_W, cardH, 44);
-  ctx.fillStyle = bgSurfaceAlt;
-  ctx.fill();
-  ctx.strokeStyle = borderSubtle;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-
-  ctx.fillStyle = inkPrimary;
-  ctx.font = `800 36px ${DISPLAY_FONT}`;
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'top';
-  ctx.fillText(opts.checkpoint.title, SAFE_X + 44, cardY + 38);
-
-  const exerciseCount = opts.checkpoint.exercises.length;
-  ctx.fillStyle = inkMuted;
-  ctx.font = `700 24px ${BODY_FONT}`;
-  ctx.textAlign = 'right';
-  ctx.fillText(
-    `${exerciseCount} lifts · ${completedSets} sets`,
-    SAFE_X + CONTENT_W - 44,
-    cardY + 46,
-  );
-
-  drawCanvasMuscleHeatmap(
+  // Right side: Transparent Glowing Anatomical Front + Back Map
+  drawFloatingAnatomyPair(
     ctx,
     opts.checkpoint.muscleIntensity,
-    primary,
-    bgSurface,
-    inkMuted,
-    inkPrimary,
-    CANVAS_W / 2,
-    cardY + 114,
-    1.04,
+    CANVAS_W - SAFE_X - 188,
+    308,
+    376,
+    102,
     gender,
+    true,
   );
 
-  const milestoneY = cardY + cardH + 54;
-  ctx.fillStyle = inkPrimary;
-  ctx.font = `800 38px ${DISPLAY_FONT}`;
-  ctx.textAlign = 'left';
+  // 4. Floating Split Breakdown (Bottom-Left above signature — zero box chrome!)
+  const splitRows = opts.checkpoint.exercises.slice(0, 4);
+  const listBottomY = 1676;
+  const rowStep = 50;
+  const listStartY = listBottomY - splitRows.length * rowStep - 44;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.82)';
+  ctx.shadowBlur = 14;
   ctx.textBaseline = 'top';
-  const afterMilestoneY = drawWrappedText(ctx, punchyCaption, SAFE_X, milestoneY, CONTENT_W, 50, 2);
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.68)';
+  ctx.font = `700 20px ${BODY_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.fillText('SPLIT BREAKDOWN', SAFE_X, listStartY);
+
+  // Subtle translucent hairline
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.fillRect(SAFE_X, listStartY + 30, CONTENT_W, 2);
+
+  splitRows.forEach((ex, idx) => {
+    const ry = listStartY + 46 + idx * rowStep;
+    const doneSets = ex.sets.filter((s) => s.completed);
+    const activeSets = doneSets.length > 0 ? doneSets : ex.sets;
+    const topSet = activeSets.reduce((best, s) => (s.kg > best.kg ? s : best), activeSets[0]);
+
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `700 28px ${DISPLAY_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(truncateText(ctx, ex.name, 620), SAFE_X, ry);
+
+    const rightStat =
+      !opts.hideExactWeights && topSet && topSet.kg > 0
+        ? `${activeSets.length} sets · ${topSet.kg} kg x ${topSet.reps}`
+        : `${activeSets.length} x ${topSet?.reps ?? 10}`;
+    ctx.fillStyle = '#FBBF24';
+    ctx.font = `700 26px ${BODY_FONT}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(rightStat, CANVAS_W - SAFE_X, ry + 2);
+  });
 
   if (!opts.hideExactWeights && opts.checkpoint.prHighlight) {
-    drawTagRule(
-      ctx,
-      SAFE_X,
-      afterMilestoneY + 18,
-      `NEW PR · ${opts.checkpoint.prHighlight}`,
-      accentSoft,
-      accent,
-      24,
-      24,
-      52,
-    );
-  } else if (opts.checkpoint.partnerTag) {
-    drawTagRule(
-      ctx,
-      SAFE_X,
-      afterMilestoneY + 18,
-      `Lifted with ${opts.checkpoint.partnerTag}`,
-      primarySoft,
-      primary,
-      24,
-      24,
-      52,
-    );
+    ctx.fillStyle = '#FBBF24';
+    ctx.font = `800 24px ${BODY_FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText(`NEW PR · ${opts.checkpoint.prHighlight}`, SAFE_X, listStartY - 42);
   }
+  ctx.restore();
 
-  drawHonestFooter(ctx, opts, inkMuted, primary);
+  // 5. Minimal Floating Bottom Signature
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+  ctx.shadowBlur = 12;
+  ctx.textBaseline = 'middle';
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
+  ctx.font = `700 24px ${BODY_FONT}`;
+  ctx.textAlign = 'left';
+  ctx.fillText(
+    opts.checkpoint.partnerTag ? `with ${opts.checkpoint.partnerTag}` : `Logged on ${BRAND_NAME}`,
+    SAFE_X,
+    1768,
+  );
+
+  ctx.fillStyle = '#FBBF24';
+  ctx.font = `800 24px ${BODY_FONT}`;
+  ctx.textAlign = 'right';
+  ctx.fillText(handle, CANVAS_W - SAFE_X, 1768);
+  ctx.restore();
 }
 
 export async function exportStoryCardBlob(opts: StoryCardOptions): Promise<Blob> {

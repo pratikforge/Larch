@@ -9,11 +9,12 @@ import {
   Copy,
   Disc,
   FileSpreadsheet,
-  Flag,
   Link2,
   Loader2,
+  Maximize2,
   MessageSquareText,
   Mic,
+  Minimize2,
   Minus,
   Plus,
   Repeat2,
@@ -50,12 +51,11 @@ import {
 } from '../../lib/proLifter';
 import { validateMagicBytes } from '../../lib/sanitizer';
 import {
-  dictateGymNote,
   importTrainerSplit,
   parseWorkoutTranscript,
   transcribeAudio,
 } from '../../lib/sarvamClient';
-import { SAMPLE_VOICE_CLIPS } from '../../lib/seedData';
+import { SAMPLE_VOICE_CLIPS, SEED_CLUB_PROFILES } from '../../lib/seedData';
 import {
   aggregateMuscleIntensity,
   computeRelativeMilestone,
@@ -82,9 +82,6 @@ export interface LogTabProps {
   openSplitImportOnMount?: boolean;
   onConsumeOpenSplitImport?: () => void;
 }
-
-const SAMPLE_SPOKEN_REFLECTION =
-  'uhh felt kinda heavy on set 3 of incline press tbh but like we still showed up and locked it in';
 
 const LAYOUT_MODES: Array<{ id: WorkoutLayoutMode; label: string }> = [
   { id: 'cards', label: 'Cards' },
@@ -314,9 +311,11 @@ export const LogTab: React.FC<LogTabProps> = ({
   const [templateMenuOpen, setTemplateMenuOpen] = useState(false);
   const templateMenuRef = useRef<HTMLDivElement | null>(null);
   const [dismissedNudges, setDismissedNudges] = useState<Record<string, boolean>>({});
+  const [manuallyExpandedIds, setManuallyExpandedIds] = useState<Record<string, boolean>>({});
   const [voicePanelOpen, setVoicePanelOpen] = useState(false);
+  const [assistantPlusOpen, setAssistantPlusOpen] = useState(false);
+  const [partnerSuggestionsOpen, setPartnerSuggestionsOpen] = useState(false);
   const weekStrip = useMemo(() => buildCurrentWeekStrip(), []);
-  const [tagEventPrep, setTagEventPrep] = useState(Boolean(profile.activeEventPrep));
   const [exercises, setExercises] = useState<ExerciseBlock[]>(() =>
     persistedLogDraft && persistedLogDraft.profileId === profile.id
       ? persistedLogDraft.exercises
@@ -497,16 +496,25 @@ export const LogTab: React.FC<LogTabProps> = ({
   const [splitError, setSplitError] = useState<string | null>(null);
   const splitFileInputRef = useRef<HTMLInputElement | null>(null);
 
-  // Local Photo + Partner Tag + Human Note + Sarvam Dictate
+  // Local Photo + Partner Tag + Human Note
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [partnerTag, setPartnerTag] = useState('');
   const [humanNote, setHumanNote] = useState('');
-  const [dictateLoading, setDictateLoading] = useState(false);
-  const [dictateStatus, setDictateStatus] = useState<string | null>(null);
   const [finishing, setFinishing] = useState(false);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const filteredPartnerSuggestions = useMemo(() => {
+    const q = partnerTag.trim().replace(/^@+/, '').toLowerCase();
+    if (!q) return SEED_CLUB_PROFILES;
+    return SEED_CLUB_PROFILES.filter(
+      (m) =>
+        m.name.toLowerCase().includes(q) ||
+        m.handle.toLowerCase().replace(/^@+/, '').includes(q) ||
+        m.city.toLowerCase().includes(q),
+    );
+  }, [partnerTag]);
 
   useEffect(() => {
     return () => {
@@ -720,28 +728,6 @@ export const LogTab: React.FC<LogTabProps> = ({
       setSplitError('Could not process that image. Try a clearer photo or sample chart.');
     } finally {
       setSplitLoading(false);
-    }
-  };
-
-  const handleDictateNote = async (useSamplePreset: boolean) => {
-    if (dictateLoading) return;
-    setDictateLoading(true);
-    setDictateStatus(null);
-    try {
-      const rawText = useSamplePreset
-        ? SAMPLE_SPOKEN_REFLECTION
-        : humanNote.trim() || SAMPLE_SPOKEN_REFLECTION;
-      const res = await dictateGymNote({
-        rawText,
-        languageCode: activeLanguage,
-      });
-      setHumanNote(res.cleanNote.slice(0, 140));
-      setDictateStatus(`Polished with Sarvam Dictate · ${res.latencyMs}ms`);
-      void triggerHaptic('light');
-    } catch {
-      setDictateStatus('Could not polish note right now. You can edit directly.');
-    } finally {
-      setDictateLoading(false);
     }
   };
 
@@ -1201,8 +1187,8 @@ export const LogTab: React.FC<LogTabProps> = ({
         relativeMilestone,
         prHighlight: topSet.kg > 0 ? `${topSet.name} ${topSet.kg}kg x ${topSet.reps}` : undefined,
         partnerTag: cleanedPartner ? `@${cleanedPartner}` : undefined,
-        eventPrepId: tagEventPrep ? profile.activeEventPrep?.id : undefined,
-        eventPrepLabel: tagEventPrep ? profile.activeEventPrep?.name : undefined,
+        eventPrepId: undefined,
+        eventPrepLabel: undefined,
         humanNote: humanNote.trim() || undefined,
         sharedVisibility: 'private',
         createdAt: Date.now(),
@@ -1433,23 +1419,6 @@ export const LogTab: React.FC<LogTabProps> = ({
               className="min-h-[44px] flex-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 font-display text-[15px] font-bold text-[var(--ink-primary)]"
             />
           )}
-
-          {profile.activeEventPrep && (
-            <button
-              type="button"
-              onClick={() => setTagEventPrep((prev) => !prev)}
-              aria-pressed={tagEventPrep}
-              className="flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border px-3 text-[12px] font-bold transition-colors"
-              style={{
-                backgroundColor: tagEventPrep ? 'var(--brand-accent-soft)' : 'var(--bg-surface)',
-                borderColor: tagEventPrep ? 'var(--brand-accent)' : 'var(--border-subtle)',
-                color: tagEventPrep ? 'var(--brand-accent)' : 'var(--ink-muted)',
-              }}
-            >
-              <Flag size={14} />
-              <span>{profile.activeEventPrep.name.split(' ')[0]}</span>
-            </button>
-          )}
         </div>
       </header>
 
@@ -1600,111 +1569,6 @@ export const LogTab: React.FC<LogTabProps> = ({
         </div>
       </section>
 
-      {/* On-Demand Voice & Split Import Drawer (Saaras -> Sarvam 105B + Document AI) */}
-      {(voicePanelOpen || voicePhase !== 'idle' || Boolean(voiceMessage)) && (
-        <section
-          aria-label="Hands-Free Voice Logger"
-          className="flex flex-col gap-3 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
-          style={{ boxShadow: 'var(--shadow-card)' }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="font-display text-[15px] leading-snug font-bold text-[var(--ink-primary)]">
-                {copy.handsFreeVoiceLog}
-              </h2>
-              <p className="text-[11.5px] font-medium text-[var(--ink-muted)]">
-                Speak sets in {activeLanguage} or scan a trainer split sheet.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setVoicePanelOpen(false)}
-              className="text-[12px] font-bold text-[var(--ink-muted)]"
-            >
-              Hide
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={handleToggleRecording}
-              disabled={voicePhase === 'transcribing' || voicePhase === 'parsing'}
-              className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-[12.5px] font-bold"
-              style={{
-                backgroundColor:
-                  voicePhase === 'recording' ? 'var(--brand-accent)' : 'var(--brand-primary)',
-                color: 'var(--brand-primary-ink)',
-              }}
-            >
-              {voicePhase === 'recording' ? (
-                <>
-                  <Square size={14} />
-                  <span>{copy.stopRecordingBtn}</span>
-                </>
-              ) : voicePhase === 'transcribing' || voicePhase === 'parsing' ? (
-                <>
-                  <Loader2 size={14} className="animate-spin" />
-                  <span>{copy.savingBtn}</span>
-                </>
-              ) : (
-                <>
-                  <Mic size={15} />
-                  <span>{copy.speakYourSetsBtn}</span>
-                </>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setSplitError(null);
-                setSplitModalOpen(true);
-              }}
-              className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] leading-tight font-bold text-[var(--ink-primary)]"
-            >
-              <FileSpreadsheet size={14} className="shrink-0" />
-              <span className="truncate">{copy.importTrainerSheetBtn}</span>
-            </button>
-          </div>
-
-          {/* 1-Click Judge Demo Chips */}
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[10.5px] font-bold tracking-wide text-[var(--ink-muted)] uppercase">
-              {copy.quickDemoSamples}
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {SAMPLE_VOICE_CLIPS.map((clip) => (
-                <button
-                  key={clip.id}
-                  type="button"
-                  disabled={voicePhase === 'transcribing' || voicePhase === 'parsing'}
-                  onClick={() => handleSampleVoiceClip(clip)}
-                  className="larch-flow-btn flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11.5px] font-bold text-[var(--ink-primary)]"
-                >
-                  <Mic size={12} className="text-[var(--brand-primary)]" />
-                  <span>Sample: {clip.label}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {voiceMessage && (
-            <p
-              aria-live="polite"
-              className="rounded-xl px-3 py-2 text-[12px] font-semibold"
-              style={{
-                backgroundColor:
-                  voicePhase === 'error' ? 'var(--state-warning-bg)' : 'var(--brand-primary-soft)',
-                color: voicePhase === 'error' ? 'var(--state-warning-ink)' : 'var(--brand-primary)',
-              }}
-            >
-              {voiceMessage}
-            </p>
-          )}
-        </section>
-      )}
-
       {/* Undo Deleted Set Banner */}
       {deletedSetUndo && (
         <div
@@ -1769,7 +1633,61 @@ export const LogTab: React.FC<LogTabProps> = ({
               ? 10
               : equipmentProfile.barWeightKg;
 
+          const allSetsDone =
+            exercise.sets.length > 0 && exercise.sets.every((s) => s.completed);
+          const isCollapsedCompleted = allSetsDone && !manuallyExpandedIds[exercise.id];
+          const topCompletedSet = allSetsDone
+            ? exercise.sets.reduce((best, s) => (s.kg > best.kg ? s : best), exercise.sets[0])
+            : null;
+
           let workingCounter = 0;
+
+          if (isCollapsedCompleted) {
+            return (
+              <div
+                key={exercise.id}
+                ref={(el) => {
+                  exerciseCardRefs.current[exercise.id] = el;
+                }}
+                className="flex items-center justify-between gap-3 rounded-[18px] border border-[var(--state-success-ink)]/30 bg-[var(--bg-surface-alt)] px-3.5 py-3 transition-all"
+                style={{ boxShadow: 'var(--shadow-card)' }}
+              >
+                <div className="flex min-w-0 flex-1 items-center gap-3">
+                  <div
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                    style={{
+                      backgroundColor: 'var(--state-success-bg)',
+                      color: 'var(--state-success-ink)',
+                    }}
+                  >
+                    <Check size={22} strokeWidth={2.8} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <h3 className="truncate font-display text-[15px] font-bold text-[var(--ink-primary)]">
+                      {exercise.name}
+                    </h3>
+                    <p className="num-tabular mt-0.5 text-[11.5px] font-semibold text-[var(--state-success-ink)]">
+                      {exercise.sets.length} sets done
+                      {topCompletedSet && topCompletedSet.kg > 0
+                        ? ` · Top ${topCompletedSet.kg} kg x ${topCompletedSet.reps}`
+                        : ''}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setManuallyExpandedIds((prev) => ({ ...prev, [exercise.id]: true }))
+                  }
+                  aria-label={`Expand ${exercise.name}`}
+                  title="Expand sets"
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-primary)]"
+                >
+                  <Maximize2 size={14} />
+                </button>
+              </div>
+            );
+          }
 
           return (
             <div
@@ -1798,15 +1716,6 @@ export const LogTab: React.FC<LogTabProps> = ({
                     )}
                   </div>
 
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-[var(--ink-muted)]">
-                    <span className="capitalize">{exercise.muscleGroups.join(' · ')}</span>
-                    {exercise.equipment && (
-                      <span className="text-[10px] font-bold tracking-wide text-[var(--ink-primary)] uppercase">
-                        · {exercise.equipment}
-                      </span>
-                    )}
-                  </div>
-
                   {/* Last time / Best set real history line */}
                   {!isCompact && (hist?.lastSetsSummary || hist?.bestSetLabel) && (
                     <p className="num-tabular mt-1 text-[11px] font-semibold text-[var(--ink-muted)]">
@@ -1817,14 +1726,29 @@ export const LogTab: React.FC<LogTabProps> = ({
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => removeExercise(exercise.id)}
-                  aria-label={`Remove ${exercise.name}`}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)]"
-                >
-                  <Trash2 size={15} />
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  {allSetsDone && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setManuallyExpandedIds((prev) => ({ ...prev, [exercise.id]: false }))
+                      }
+                      aria-label={`Collapse ${exercise.name}`}
+                      title="Minimize completed exercise"
+                      className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--state-success-ink)] hover:bg-[var(--state-success-bg)]"
+                    >
+                      <Minimize2 size={14} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => removeExercise(exercise.id)}
+                    aria-label={`Remove ${exercise.name}`}
+                    className="flex h-9 w-9 items-center justify-center rounded-full text-[var(--ink-muted)]"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
               </div>
 
               {/* Linear Progression Nudge */}
@@ -2351,64 +2275,222 @@ export const LogTab: React.FC<LogTabProps> = ({
         )}
 
         <div className="grid grid-cols-1 gap-2.5">
-          <label className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3">
-            <UserPlus size={15} className="shrink-0 text-[var(--ink-muted)]" />
-            <input
-              type="text"
-              value={partnerTag}
-              onChange={(e) => setPartnerTag(e.target.value)}
-              maxLength={30}
-              placeholder="with @Partner (optional)"
-              aria-label="Training partner tag"
-              className="min-h-[44px] w-full bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
-            />
-          </label>
+          {/* Live Follower Autocomplete Partner Tag */}
+          <div className="relative">
+            <label className="flex items-center gap-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3">
+              <UserPlus size={15} className="shrink-0 text-[var(--ink-muted)]" />
+              <input
+                type="text"
+                value={partnerTag}
+                onFocus={() => setPartnerSuggestionsOpen(true)}
+                onBlur={() => {
+                  window.setTimeout(() => setPartnerSuggestionsOpen(false), 160);
+                }}
+                onChange={(e) => {
+                  setPartnerTag(e.target.value);
+                  setPartnerSuggestionsOpen(true);
+                }}
+                maxLength={30}
+                placeholder="with @Partner (optional)"
+                aria-label="Training partner tag"
+                aria-autocomplete="list"
+                className="min-h-[44px] w-full bg-transparent text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+              />
+              {partnerTag && (
+                <button
+                  type="button"
+                  aria-label="Clear partner tag"
+                  onClick={() => setPartnerTag('')}
+                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--ink-muted)]"
+                >
+                  <X size={13} />
+                </button>
+              )}
+            </label>
 
-          <div className="flex flex-col gap-2">
-            <input
-              type="text"
-              value={humanNote}
-              onChange={(e) => setHumanNote(e.target.value)}
-              maxLength={140}
-              placeholder="One-line note for future you (optional)"
-              aria-label="Workout note"
-              className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={dictateLoading}
-                onClick={() => void handleDictateNote(false)}
-                className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[var(--brand-primary-soft)] px-3.5 text-[12px] font-bold text-[var(--brand-primary)]"
+            {partnerSuggestionsOpen && filteredPartnerSuggestions.length > 0 && (
+              <div
+                role="listbox"
+                aria-label="Follower suggestions"
+                className="absolute right-0 bottom-full left-0 z-30 mb-1.5 max-h-48 overflow-y-auto rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-1.5"
+                style={{ boxShadow: 'var(--shadow-float)' }}
               >
-                {dictateLoading ? (
-                  <Loader2 size={14} className="animate-spin" />
-                ) : (
-                  <Check size={14} />
-                )}
-                <span>{copy.cleanWithDictateBtn}</span>
-              </button>
-              <button
-                type="button"
-                disabled={dictateLoading}
-                onClick={() => void handleDictateNote(true)}
-                className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-muted)]"
-              >
-                <Mic size={13} className="text-[var(--brand-primary)]" />
-                <span>Try Spoken Reflection</span>
-              </button>
-            </div>
-            {dictateStatus && (
-              <p
-                aria-live="polite"
-                className="text-[11px] font-semibold text-[var(--brand-primary)]"
-              >
-                {dictateStatus}
-              </p>
+                {filteredPartnerSuggestions.map((follower) => (
+                  <button
+                    key={follower.id}
+                    type="button"
+                    role="option"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      setPartnerTag(follower.handle);
+                      setPartnerSuggestionsOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[var(--bg-surface)]"
+                  >
+                    {follower.avatarUrl ? (
+                      <img
+                        src={follower.avatarUrl}
+                        alt={follower.name}
+                        className="h-7 w-7 shrink-0 rounded-full object-cover object-top"
+                      />
+                    ) : (
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary-soft)] text-[11px] font-bold text-[var(--brand-primary)]">
+                        {follower.initials}
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[13px] font-bold text-[var(--ink-primary)]">
+                        {follower.name}
+                      </p>
+                      <p className="truncate text-[11px] font-semibold text-[var(--ink-muted)]">
+                        {follower.handle} · {follower.city}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
             )}
           </div>
+
+          <input
+            type="text"
+            value={humanNote}
+            onChange={(e) => setHumanNote(e.target.value)}
+            maxLength={140}
+            placeholder="One-line note for future you (optional)"
+            aria-label="Workout note"
+            className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+          />
         </div>
       </section>
+
+      {/* Gemini/Google Assistant-Style Floating Bottom "Speak to Log" Overlay */}
+      {voicePanelOpen && (
+        <div
+          role="dialog"
+          aria-label="Speak to Log Assistant"
+          className="fixed inset-0 z-50 flex flex-col justify-end"
+        >
+          <button
+            type="button"
+            aria-label="Close voice assistant"
+            onClick={() => {
+              setAssistantPlusOpen(false);
+              setVoicePanelOpen(false);
+            }}
+            className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
+          />
+
+          <div className="relative z-10 mx-auto flex w-full max-w-[390px] flex-col items-start gap-2.5 px-3 pb-4">
+            {/* Optional Quick Actions Menu from '+' */}
+            {assistantPlusOpen && (
+              <div className="w-full rounded-[22px] border border-white/12 bg-[#161310]/95 p-2 text-white shadow-2xl backdrop-blur-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAssistantPlusOpen(false);
+                    setVoicePanelOpen(false);
+                    setSplitError(null);
+                    setSplitModalOpen(true);
+                  }}
+                  className="flex min-h-[42px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-[13px] font-bold text-white/95 hover:bg-white/10"
+                >
+                  <FileSpreadsheet size={15} className="text-[#F59E0B]" />
+                  <span>Scan Trainer Split Sheet (Document AI)</span>
+                </button>
+                {SAMPLE_VOICE_CLIPS.map((clip) => (
+                  <button
+                    key={clip.id}
+                    type="button"
+                    disabled={voicePhase === 'transcribing' || voicePhase === 'parsing'}
+                    onClick={() => {
+                      setAssistantPlusOpen(false);
+                      void handleSampleVoiceClip(clip);
+                    }}
+                    className="flex min-h-[40px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-[12.5px] font-semibold text-white/85 hover:bg-white/10"
+                  >
+                    <Mic size={14} className="text-[#F59E0B]" />
+                    <span className="truncate">Try: {clip.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Floating Prompt Label Above Main Dock ("Speak to Log") */}
+            <button
+              type="button"
+              onClick={handleToggleRecording}
+              className="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-white/12 bg-[#1D1813]/92 px-4 text-[13px] font-semibold text-white/95 shadow-lg backdrop-blur-xl"
+            >
+              <Mic size={14} className="text-[#F59E0B]" />
+              <span>
+                {voicePhase === 'recording'
+                  ? 'Listening... tap mic to finish'
+                  : voicePhase === 'transcribing' || voicePhase === 'parsing'
+                    ? 'Parsing your sets...'
+                    : voiceMessage || 'Speak to Log'}
+              </span>
+            </button>
+
+            {/* Main Dark Glass Assistant Capsule Dock */}
+            <div className="flex h-[62px] w-full items-center justify-between gap-3 rounded-[31px] border border-white/14 bg-[#181410]/95 px-2.5 shadow-[0_18px_48px_rgba(0,0,0,0.68)] backdrop-blur-xl">
+              {/* Left '+' Trigger */}
+              <button
+                type="button"
+                aria-label="More voice and scan options"
+                onClick={() => setAssistantPlusOpen((prev) => !prev)}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white/90 transition-colors hover:bg-white/10"
+              >
+                <Plus
+                  size={22}
+                  strokeWidth={1.8}
+                  className={`transition-transform duration-200 ${assistantPlusOpen ? 'rotate-45' : ''}`}
+                />
+              </button>
+
+              {/* Center Live Animated Equalizer Waveform Bars */}
+              <div
+                aria-hidden="true"
+                className="flex h-8 flex-1 items-center justify-center gap-[5px]"
+              >
+                {[10, 18, 24, 15, 28, 20, 26, 14, 22, 16, 10].map((barH, idx) => (
+                  <span
+                    key={idx}
+                    className={`w-[3px] rounded-[2px] bg-white/90 ${
+                      voicePhase === 'recording' ||
+                      voicePhase === 'transcribing' ||
+                      voicePhase === 'parsing'
+                        ? 'larch-wave-bar'
+                        : 'opacity-70 transition-all duration-300'
+                    }`}
+                    style={{
+                      height: `${barH}px`,
+                      animationDelay: `${idx * 85}ms`,
+                    }}
+                  />
+                ))}
+              </div>
+
+              {/* Right Circular Red Mic Action */}
+              <button
+                type="button"
+                onClick={handleToggleRecording}
+                disabled={voicePhase === 'transcribing' || voicePhase === 'parsing'}
+                aria-label={voicePhase === 'recording' ? 'Stop listening' : 'Start voice logging'}
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#B91C1C] text-white shadow-md transition-transform active:scale-95 disabled:opacity-60"
+              >
+                {voicePhase === 'recording' ? (
+                  <Square size={16} fill="currentColor" />
+                ) : voicePhase === 'transcribing' || voicePhase === 'parsing' ? (
+                  <Loader2 size={18} className="animate-spin" />
+                ) : (
+                  <Mic size={19} strokeWidth={2.2} />
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Sticky Finish CTA (fCore FlowButton) */}
       <FlowButton
