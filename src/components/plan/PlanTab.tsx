@@ -131,6 +131,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
     return jsDay === 0 ? 6 : jsDay - 1;
   });
   const [swappingBundleId, setSwappingBundleId] = useState<string | null>(null);
+  const [starterPlansOpen, setStarterPlansOpen] = useState(false);
   const [coworkPlan, setCoworkPlan] = useState<CoworkPlanResponse | null>(null);
   const [coworkLoading, setCoworkLoading] = useState(false);
 
@@ -479,15 +480,19 @@ export const PlanTab: React.FC<PlanTabProps> = ({
             ))}
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <FlowButton
-              variant="primary"
+          <div className="mt-4 flex items-center gap-2">
+            <button
+              type="button"
               onClick={() => onStartRoutine(upNextRoutine)}
-              className="min-h-[46px] flex-1"
+              className="larch-flow-btn inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 text-[13.5px] font-extrabold transition-colors"
+              style={{
+                backgroundColor: 'var(--brand-primary)',
+                color: 'var(--brand-primary-ink)',
+              }}
             >
-              <Play size={14} fill="currentColor" strokeWidth={2.2} />
+              <Play size={14} fill="currentColor" strokeWidth={2.2} className="shrink-0" />
               <span>Start Next</span>
-            </FlowButton>
+            </button>
 
             <button
               type="button"
@@ -499,15 +504,14 @@ export const PlanTab: React.FC<PlanTabProps> = ({
             </button>
 
             {sortedRoutines.length > 1 && (
-              <FlowButton
-                variant="outline"
-                size="sm"
+              <button
+                type="button"
                 onClick={() => void handleSkipNext()}
-                className="min-h-[46px]"
+                className="larch-flow-btn inline-flex min-h-[46px] shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-3.5 text-[12.5px] font-bold text-[var(--ink-primary)]"
               >
-                <SkipForward size={14} />
+                <SkipForward size={14} className="shrink-0" />
                 <span>Next</span>
-              </FlowButton>
+              </button>
             )}
           </div>
         </section>
@@ -736,58 +740,70 @@ export const PlanTab: React.FC<PlanTabProps> = ({
         </div>
       </section>
 
-      {/* Starter Plans Picker (4 Bundles) */}
-      <section aria-label="Starter plans" className="flex flex-col gap-3">
-        <div>
-          <h2 className="font-display text-[16px] font-extrabold text-[var(--ink-primary)]">
-            Starter Plans
-          </h2>
-          <p className="text-[12.5px] font-medium text-[var(--ink-muted)]">
-            Swap your routine set in one tap. Your logged checkpoints stay intact.
-          </p>
-        </div>
+      {/* Starter Plans Picker (Collapsible to keep Plan clean on mobile) */}
+      <section aria-label="Starter plans" className="flex flex-col gap-2.5">
+        <button
+          type="button"
+          aria-expanded={starterPlansOpen}
+          onClick={() => setStarterPlansOpen((prev) => !prev)}
+          className="flex min-h-[48px] w-full items-center justify-between gap-2 rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-4 py-3 text-left transition-colors"
+        >
+          <div className="min-w-0">
+            <h2 className="font-display text-[15px] font-extrabold text-[var(--ink-primary)]">
+              Browse Starter Splits
+            </h2>
+            <p className="text-[12px] font-medium text-[var(--ink-muted)]">
+              {STARTER_PLAN_BUNDLES.length} ready templates · Swap anytime
+            </p>
+          </div>
+          <span className="shrink-0 text-[12px] font-bold text-[var(--brand-primary)]">
+            {starterPlansOpen ? 'Hide' : 'Show'}
+          </span>
+        </button>
 
-        <div className="grid grid-cols-1 gap-2.5">
-          {STARTER_PLAN_BUNDLES.map((bundle) => {
-            const isSelected = activeBundleId === bundle.id;
-            const isBusy = swappingBundleId === bundle.id;
-            return (
-              <button
-                key={bundle.id}
-                type="button"
-                disabled={isBusy}
-                aria-pressed={isSelected}
-                onClick={() => void handleSelectBundle(bundle.id)}
-                className="larch-flow-btn flex min-h-[82px] flex-col justify-between rounded-[18px] border p-3.5 text-left"
-                style={{
-                  backgroundColor: isSelected
-                    ? 'var(--brand-primary-soft)'
-                    : 'var(--bg-surface-alt)',
-                  borderColor: isSelected ? 'var(--brand-primary)' : 'var(--border-subtle)',
-                  borderWidth: isSelected ? '2px' : '1px',
-                }}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <span className="font-display text-[14.5px] font-extrabold text-[var(--ink-primary)]">
-                    {bundle.name}
+        {starterPlansOpen && (
+          <div className="grid grid-cols-1 gap-2.5">
+            {STARTER_PLAN_BUNDLES.map((bundle) => {
+              const isSelected = activeBundleId === bundle.id;
+              const isBusy = swappingBundleId === bundle.id;
+              return (
+                <button
+                  key={bundle.id}
+                  type="button"
+                  disabled={isBusy}
+                  aria-pressed={isSelected}
+                  onClick={() => void handleSelectBundle(bundle.id)}
+                  className="larch-flow-btn flex min-h-[82px] flex-col justify-between rounded-[18px] border p-3.5 text-left"
+                  style={{
+                    backgroundColor: isSelected
+                      ? 'var(--brand-primary-soft)'
+                      : 'var(--bg-surface-alt)',
+                    borderColor: isSelected ? 'var(--brand-primary)' : 'var(--border-subtle)',
+                    borderWidth: isSelected ? '2px' : '1px',
+                  }}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-display text-[14.5px] font-extrabold text-[var(--ink-primary)]">
+                      {bundle.name}
+                    </span>
+                    {isSelected ? (
+                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]">
+                        <Check size={12} strokeWidth={2.8} />
+                      </span>
+                    ) : (
+                      <span className="num-tabular shrink-0 text-[11.5px] font-bold text-[var(--ink-muted)]">
+                        {bundle.daysPerWeek}d
+                      </span>
+                    )}
+                  </div>
+                  <span className="mt-1.5 text-[12px] leading-snug font-medium text-[var(--ink-muted)]">
+                    {bundle.subtitle}
                   </span>
-                  {isSelected ? (
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]">
-                      <Check size={12} strokeWidth={2.8} />
-                    </span>
-                  ) : (
-                    <span className="num-tabular shrink-0 text-[11.5px] font-bold text-[var(--ink-muted)]">
-                      {bundle.daysPerWeek}d
-                    </span>
-                  )}
-                </div>
-                <span className="mt-1.5 text-[12px] leading-snug font-medium text-[var(--ink-muted)]">
-                  {bundle.subtitle}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* Weekly Coach (Cleanly Spaced, Structured Exercise Rows) */}

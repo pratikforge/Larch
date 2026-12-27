@@ -38,7 +38,7 @@ describe('Tier 3: Larch Core UI Flows, Overlays & Privacy', () => {
     expect(screen.getByRole('button', { name: /Explore Journey/i })).toBeInTheDocument();
   });
 
-  it('opens Tab 2 Log from Today glowing node and enforces private weights + on-device photo privacy copy', async () => {
+  it('opens Tab 2 Log from Today glowing node with 7-day split strip, 1-tap template switcher, compact Voice trigger, and on-device photo privacy', async () => {
     render(<App />);
     const demoBtn = await screen.findByRole('button', { name: /Preview Demo Account/i });
     await act(async () => {
@@ -48,7 +48,9 @@ describe('Tier 3: Larch Core UI Flows, Overlays & Privacy', () => {
     await act(async () => {
       fireEvent.click(todayBtn);
     });
-    expect(await screen.findByText(/Remember, you only fool yourself/i)).toBeInTheDocument();
+    expect(await screen.findByRole('combobox', { name: /Choose workout template/i })).toBeInTheDocument();
+    expect(screen.getByLabelText(/Weekly split calendar/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Remember, you only fool yourself/i)).not.toBeInTheDocument();
     expect(screen.getByText(/Stored only on your device/i)).toBeInTheDocument();
   });
 
@@ -68,13 +70,23 @@ describe('Tier 3: Larch Core UI Flows, Overlays & Privacy', () => {
       expect(screen.getByRole('tab', { name: /Profile/i })).toBeInTheDocument();
     });
 
-    // Discover tab -> Search box present
+    // Discover tab -> Search box present + empty-search recovery card (Stranger Test fix)
     await act(async () => {
       fireEvent.click(screen.getByRole('tab', { name: /Discover/i }));
     });
-    expect(
-      await screen.findByRole('searchbox', { name: /Discover lifters and splits/i }),
-    ).toBeInTheDocument();
+    const searchInput = await screen.findByRole('searchbox', {
+      name: /Discover lifters and splits/i,
+    });
+    expect(searchInput).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.change(searchInput, { target: { value: 'Saket' } });
+    });
+    expect(await screen.findByText(/No Larch profile for/i)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Invite to Larch/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Import their split/i })).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Show suggested lifters/i }));
+    });
 
     // Profile tab inside Connect -> Dashboard & Workouts visible
     await act(async () => {

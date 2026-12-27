@@ -12,7 +12,6 @@ import {
   Flag,
   Link2,
   Loader2,
-  Lock,
   MessageSquareText,
   Mic,
   Minus,
@@ -73,6 +72,7 @@ import { PlateCalculatorSheet } from './PlateCalculatorSheet';
 export interface LogTabProps {
   profile: UserProfile;
   checkpoints: WorkoutCheckpoint[];
+  routines?: WorkoutRoutine[];
   customExercises?: CatalogExercise[];
   onSaveCustomExercise?: (ex: CatalogExercise) => Promise<void>;
   onFinishCheckpoint: (cp: WorkoutCheckpoint, photoFile?: File | null) => Promise<void>;
@@ -81,6 +81,8 @@ export interface LogTabProps {
   onConsumeCoworkSession?: () => void;
   pendingRoutine?: WorkoutRoutine | null;
   onConsumeRoutine?: () => void;
+  openSplitImportOnMount?: boolean;
+  onConsumeOpenSplitImport?: () => void;
 }
 
 const SAMPLE_SPOKEN_REFLECTION =
@@ -273,9 +275,30 @@ interface DeletedSetUndoState {
   setEntry: SetEntry;
 }
 
+const WEEKDAY_SHORT_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const;
+
+function buildCurrentWeekStrip(): Array<{ idx: number; label: string; dayNum: number; isToday: boolean }> {
+  const now = new Date();
+  const jsDay = now.getDay();
+  const todayIdx = jsDay === 0 ? 6 : jsDay - 1;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - todayIdx);
+  return WEEKDAY_SHORT_LABELS.map((label, idx) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + idx);
+    return {
+      idx,
+      label,
+      dayNum: d.getDate(),
+      isToday: idx === todayIdx,
+    };
+  });
+}
+
 export const LogTab: React.FC<LogTabProps> = ({
   profile,
   checkpoints,
+  routines = [],
   customExercises = [],
   onSaveCustomExercise,
   onFinishCheckpoint,
@@ -284,6 +307,8 @@ export const LogTab: React.FC<LogTabProps> = ({
   onConsumeCoworkSession,
   pendingRoutine,
   onConsumeRoutine,
+  openSplitImportOnMount,
+  onConsumeOpenSplitImport,
 }) => {
   const activeLanguage = normalizeLanguageCode(profile.voiceLanguage);
   const copy = getCopy(activeLanguage);
@@ -293,6 +318,9 @@ export const LogTab: React.FC<LogTabProps> = ({
       ? persistedLogDraft.title
       : defaultTitle,
   );
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>('custom');
+  const [voicePanelOpen, setVoicePanelOpen] = useState(false);
+  const weekStrip = useMemo(() => buildCurrentWeekStrip(), []);
   const [tagEventPrep, setTagEventPrep] = useState(Boolean(profile.activeEventPrep));
   const [exercises, setExercises] = useState<ExerciseBlock[]>(() =>
     persistedLogDraft && persistedLogDraft.profileId === profile.id
@@ -376,13 +404,9 @@ export const LogTab: React.FC<LogTabProps> = ({
     onConsumeCoworkSession?.();
   }, [pendingCoworkSession, onConsumeCoworkSession, checkpoints]);
 
-  useEffect(() => {
-    if (!pendingRoutine || lastConsumedRoutineRef.current === pendingRoutine) {
-      return;
-    }
-    lastConsumedRoutineRef.current = pendingRoutine;
+  const applyRoutineTemplate = (routine: WorkoutRoutine) => {
     const stamp = Date.now();
-    const mapped: ExerciseBlock[] = pendingRoutine.exercises.map((ex, idx) => {
+    const mapped: ExerciseBlock[] = routine.exercises.map((ex, idx) => {
       const numericReps = Number.parseInt(ex.targetReps, 10);
       const reps = Number.isFinite(numericReps) && numericReps > 0 ? numericReps : 10;
       const setCount = Math.max(1, ex.targetSets || 3);
@@ -418,11 +442,29 @@ export const LogTab: React.FC<LogTabProps> = ({
         }),
       };
     });
-    setTitle(pendingRoutine.name);
+    setTitle(routine.name);
+    setSelectedTemplateId(routine.id);
     setExercises(mapped);
     setFocusedExIdx(0);
+    void triggerHaptic('light');
+  };
+
+  useEffect(() => {
+    if (!pendingRoutine || lastConsumedRoutineRef.current === pendingRoutine) {
+      return;
+    }
+    lastConsumedRoutineRef.current = pendingRoutine;
+    applyRoutineTemplate(pendingRoutine);
     onConsumeRoutine?.();
   }, [pendingRoutine, onConsumeRoutine, checkpoints]);
+
+  useEffect(() => {
+    if (openSplitImportOnMount) {
+      setSplitError(null);
+      setSplitModalOpen(true);
+      onConsumeOpenSplitImport?.();
+    }
+  }, [openSplitImportOnMount, onConsumeOpenSplitImport]);
 
   // Readiness Check (Sarvam Prism)
   const [readinessOpen, setReadinessOpen] = useState(false);
@@ -1213,53 +1255,151 @@ export const LogTab: React.FC<LogTabProps> = ({
 
   return (
     <div className="flex flex-col gap-4 px-5 pt-4 pb-8">
-      {/* Header: Today's Checkpoint + Calm No-Timer Subtitle + Voice Partner / Readiness */}
-      <header className="flex flex-col gap-3">
-        <div>
-          <h1 className="font-display text-[24px] leading-tight font-bold tracking-[-0.025em] text-[var(--ink-primary)]">
-            {copy.logTitle}
-          </h1>
-          <p className="mt-0.5 text-[12px] font-semibold text-[var(--ink-muted)]">
-            {copy.logSubtitle}
-          </p>
-        </div>
+      {/* Header: Compact Calendar Strip + 1-Tap Template Switcher + Single Voice Trigger */}
+      <header className="flex flex-col gap-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h1 className="font-display text-[22px] leading-tight font-bold tracking-[-0.025em] text-[var(--ink-primary)]">
+              {copy.logTitle}
+            </h1>
+          </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          {onOpenVoicePartner && (
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={onOpenVoicePartner}
-              aria-label={copy.voicePartnerBtn}
-              className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2.5 py-2 text-center text-[12px] leading-tight font-bold text-[var(--ink-primary)]"
+              onClick={() => setVoicePanelOpen((prev) => !prev)}
+              aria-expanded={voicePanelOpen}
+              aria-label={copy.speakYourSetsBtn}
+              className="larch-flow-btn inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-3 text-[12px] font-bold transition-colors"
+              style={{
+                backgroundColor:
+                  voicePanelOpen || voicePhase === 'recording'
+                    ? 'var(--brand-primary)'
+                    : 'var(--bg-surface-alt)',
+                color:
+                  voicePanelOpen || voicePhase === 'recording'
+                    ? 'var(--brand-primary-ink)'
+                    : 'var(--ink-primary)',
+                border: '1px solid var(--border-subtle)',
+              }}
             >
-              <MessageSquareText size={15} className="shrink-0 text-[var(--brand-primary)]" />
-              <span className="min-w-0 break-words">{copy.voicePartnerShort}</span>
+              <Mic size={14} className="shrink-0" />
+              <span>Voice</span>
             </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setReadinessOpen((prev) => !prev)}
-            aria-expanded={readinessOpen}
-            className={`larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-2.5 py-2 text-center text-[12px] leading-tight font-bold text-[var(--brand-primary)] ${
-              onOpenVoicePartner ? '' : 'col-span-2'
-            }`}
-          >
-            <Activity size={15} className="shrink-0" />
-            <span className="min-w-0 break-words">{copy.readinessCheckBtn}</span>
-          </button>
+
+            <button
+              type="button"
+              onClick={() => setReadinessOpen((prev) => !prev)}
+              aria-expanded={readinessOpen}
+              aria-label={copy.readinessCheckBtn}
+              title={copy.readinessCheckBtn}
+              className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)] transition-colors"
+              style={
+                readinessOpen
+                  ? {
+                      backgroundColor: 'var(--brand-primary-soft)',
+                      borderColor: 'var(--brand-primary)',
+                      color: 'var(--brand-primary)',
+                    }
+                  : undefined
+              }
+            >
+              <Activity size={15} />
+            </button>
+
+            {onOpenVoicePartner && (
+              <button
+                type="button"
+                onClick={onOpenVoicePartner}
+                aria-label={copy.voicePartnerBtn}
+                title={copy.voicePartnerBtn}
+                className="flex h-[38px] w-[38px] items-center justify-center rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] text-[var(--ink-primary)]"
+              >
+                <MessageSquareText size={15} />
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Workout Title Input + optional Event Prep tag */}
+        {/* Compact 7-Day Split Calendar Strip */}
+        <div
+          aria-label="Weekly split calendar"
+          className="grid grid-cols-7 gap-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-1.5"
+        >
+          {weekStrip.map((d) => {
+            const assignedRoutine =
+              routines.find((r) => r.weekday === d.idx) ??
+              (routines.length > 0 && d.idx < routines.length ? routines[d.idx] : undefined);
+            const shortSplit = assignedRoutine
+              ? assignedRoutine.name.split(' ')[0].slice(0, 4)
+              : 'Rest';
+            const isSelectedRoutine = assignedRoutine && selectedTemplateId === assignedRoutine.id;
+            return (
+              <button
+                key={d.label}
+                type="button"
+                disabled={!assignedRoutine}
+                onClick={() => {
+                  if (assignedRoutine) applyRoutineTemplate(assignedRoutine);
+                }}
+                className="flex flex-col items-center justify-center rounded-xl py-1.5 transition-colors disabled:opacity-60"
+                style={{
+                  backgroundColor: d.isToday
+                    ? 'var(--brand-primary)'
+                    : isSelectedRoutine
+                      ? 'var(--brand-primary-soft)'
+                      : 'transparent',
+                  color: d.isToday ? 'var(--brand-primary-ink)' : 'var(--ink-primary)',
+                }}
+              >
+                <span className="text-[9.5px] font-bold uppercase opacity-80">{d.label}</span>
+                <span className="num-tabular text-[12px] leading-tight font-extrabold">
+                  {d.dayNum}
+                </span>
+                <span className="mt-0.5 max-w-full truncate px-0.5 text-[9px] font-bold opacity-85">
+                  {shortSplit}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* 1-Tap Workout Template Switcher + Optional Custom Title */}
         <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            maxLength={48}
-            aria-label="Workout title"
-            placeholder="Upper Push"
-            className="min-h-[44px] flex-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 font-display text-[15px] font-bold text-[var(--ink-primary)]"
-          />
+          {routines.length > 0 ? (
+            <select
+              aria-label="Choose workout template"
+              value={selectedTemplateId}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                if (nextId === 'custom') {
+                  setSelectedTemplateId('custom');
+                  return;
+                }
+                const picked = routines.find((r) => r.id === nextId);
+                if (picked) applyRoutineTemplate(picked);
+              }}
+              className="min-h-[44px] flex-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 font-display text-[14.5px] font-bold text-[var(--ink-primary)]"
+            >
+              <option value="custom">Custom · {title || 'Free Session'}</option>
+              {routines.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({r.exercises.length} exercises)
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              maxLength={48}
+              aria-label="Workout title"
+              placeholder="Upper Push"
+              className="min-h-[44px] flex-1 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-3.5 font-display text-[15px] font-bold text-[var(--ink-primary)]"
+            />
+          )}
+
           {profile.activeEventPrep && (
             <button
               type="button"
@@ -1487,106 +1627,110 @@ export const LogTab: React.FC<LogTabProps> = ({
         </section>
       )}
 
-      {/* Hands-Free Voice Logger Card (Saaras -> Sarvam 105B) + Document AI Import */}
-      <section
-        aria-label="Hands-Free Voice Logger"
-        className="flex flex-col gap-3 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
-        style={{ boxShadow: 'var(--shadow-card)' }}
-      >
-        <div className="flex flex-col gap-2">
-          <div className="flex items-baseline justify-between gap-2">
-            <h2 className="font-display text-[16px] leading-snug font-bold text-[var(--ink-primary)]">
-              {copy.handsFreeVoiceLog}
-            </h2>
-            <span className="shrink-0 text-[12px] font-semibold text-[var(--ink-muted)]">
-              {activeLanguage}
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setSplitError(null);
-              setSplitModalOpen(true);
-            }}
-            className="larch-flow-btn flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 py-2 text-[12px] leading-tight font-bold text-[var(--ink-primary)]"
-          >
-            <FileSpreadsheet size={15} className="shrink-0" />
-            <span className="break-words">{copy.importTrainerSheetBtn}</span>
-          </button>
-        </div>
-
-        <button
-          type="button"
-          onClick={handleToggleRecording}
-          disabled={voicePhase === 'transcribing' || voicePhase === 'parsing'}
-          className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
-          style={{
-            backgroundColor:
-              voicePhase === 'recording' ? 'var(--brand-accent)' : 'var(--brand-primary)',
-            color: 'var(--brand-primary-ink)',
-          }}
+      {/* On-Demand Voice & Split Import Drawer (Saaras -> Sarvam 105B + Document AI) */}
+      {(voicePanelOpen || voicePhase !== 'idle' || Boolean(voiceMessage)) && (
+        <section
+          aria-label="Hands-Free Voice Logger"
+          className="flex flex-col gap-3 rounded-[20px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4"
+          style={{ boxShadow: 'var(--shadow-card)' }}
         >
-          {voicePhase === 'recording' ? (
-            <>
-              <Square size={16} />
-              <span>{copy.stopRecordingBtn}</span>
-            </>
-          ) : voicePhase === 'transcribing' || voicePhase === 'parsing' ? (
-            <>
-              <Loader2 size={16} className="animate-spin" />
-              <span>{copy.savingBtn}</span>
-            </>
-          ) : (
-            <>
-              <Mic size={17} />
-              <span>{copy.speakYourSetsBtn}</span>
-            </>
-          )}
-        </button>
-
-        {/* 1-Click Judge Demo Chips */}
-        <div className="flex flex-col gap-1.5">
-          <span className="text-[11px] font-bold tracking-wide text-[var(--ink-muted)] uppercase">
-            {copy.quickDemoSamples}
-          </span>
-          <div className="flex flex-wrap gap-1.5">
-            {SAMPLE_VOICE_CLIPS.map((clip) => (
-              <button
-                key={clip.id}
-                type="button"
-                disabled={voicePhase === 'transcribing' || voicePhase === 'parsing'}
-                onClick={() => handleSampleVoiceClip(clip)}
-                className="larch-flow-btn flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] font-bold text-[var(--ink-primary)]"
-              >
-                <Mic size={13} className="text-[var(--brand-primary)]" />
-                <span>Sample: {clip.label}</span>
-              </button>
-            ))}
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-[15px] leading-snug font-bold text-[var(--ink-primary)]">
+                {copy.handsFreeVoiceLog}
+              </h2>
+              <p className="text-[11.5px] font-medium text-[var(--ink-muted)]">
+                Speak sets in {activeLanguage} or scan a trainer split sheet.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setVoicePanelOpen(false)}
+              className="text-[12px] font-bold text-[var(--ink-muted)]"
+            >
+              Hide
+            </button>
           </div>
-        </div>
 
-        {voiceMessage && (
-          <p
-            aria-live="polite"
-            className="rounded-xl px-3 py-2 text-[12px] font-semibold"
-            style={{
-              backgroundColor:
-                voicePhase === 'error' ? 'var(--state-warning-bg)' : 'var(--brand-primary-soft)',
-              color: voicePhase === 'error' ? 'var(--state-warning-ink)' : 'var(--brand-primary)',
-            }}
-          >
-            {voiceMessage}
-          </p>
-        )}
-      </section>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={handleToggleRecording}
+              disabled={voicePhase === 'transcribing' || voicePhase === 'parsing'}
+              className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3 text-[12.5px] font-bold"
+              style={{
+                backgroundColor:
+                  voicePhase === 'recording' ? 'var(--brand-accent)' : 'var(--brand-primary)',
+                color: 'var(--brand-primary-ink)',
+              }}
+            >
+              {voicePhase === 'recording' ? (
+                <>
+                  <Square size={14} />
+                  <span>{copy.stopRecordingBtn}</span>
+                </>
+              ) : voicePhase === 'transcribing' || voicePhase === 'parsing' ? (
+                <>
+                  <Loader2 size={14} className="animate-spin" />
+                  <span>{copy.savingBtn}</span>
+                </>
+              ) : (
+                <>
+                  <Mic size={15} />
+                  <span>{copy.speakYourSetsBtn}</span>
+                </>
+              )}
+            </button>
 
-      {/* Quiet Private-Weights Honesty Strip */}
-      <div className="flex items-center gap-2.5 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2.5">
-        <Lock size={15} className="shrink-0 text-[var(--ink-muted)]" />
-        <p className="text-[12px] font-bold text-[var(--ink-primary)]">
-          {copy.privateWeightsNote}
-        </p>
-      </div>
+            <button
+              type="button"
+              onClick={() => {
+                setSplitError(null);
+                setSplitModalOpen(true);
+              }}
+              className="larch-flow-btn flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3 text-[12px] leading-tight font-bold text-[var(--ink-primary)]"
+            >
+              <FileSpreadsheet size={14} className="shrink-0" />
+              <span className="truncate">{copy.importTrainerSheetBtn}</span>
+            </button>
+          </div>
+
+          {/* 1-Click Judge Demo Chips */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[10.5px] font-bold tracking-wide text-[var(--ink-muted)] uppercase">
+              {copy.quickDemoSamples}
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {SAMPLE_VOICE_CLIPS.map((clip) => (
+                <button
+                  key={clip.id}
+                  type="button"
+                  disabled={voicePhase === 'transcribing' || voicePhase === 'parsing'}
+                  onClick={() => handleSampleVoiceClip(clip)}
+                  className="larch-flow-btn flex min-h-[38px] items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11.5px] font-bold text-[var(--ink-primary)]"
+                >
+                  <Mic size={12} className="text-[var(--brand-primary)]" />
+                  <span>Sample: {clip.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {voiceMessage && (
+            <p
+              aria-live="polite"
+              className="rounded-xl px-3 py-2 text-[12px] font-semibold"
+              style={{
+                backgroundColor:
+                  voicePhase === 'error' ? 'var(--state-warning-bg)' : 'var(--brand-primary-soft)',
+                color: voicePhase === 'error' ? 'var(--state-warning-ink)' : 'var(--brand-primary)',
+              }}
+            >
+              {voiceMessage}
+            </p>
+          )}
+        </section>
+      )}
 
       {/* Undo Deleted Set Banner */}
       {deletedSetUndo && (
@@ -1757,7 +1901,10 @@ export const LogTab: React.FC<LogTabProps> = ({
                         exerciseId: exercise.id,
                         setId: targetSet.id,
                         initialKg: targetSet.kg,
-                        barWeightKg: exBarWeight,
+                        barWeightKg:
+                          !isBarbellEquipment(exercise.equipment) || targetSet.kg < 20
+                            ? 0
+                            : exBarWeight,
                       });
                     }}
                     className="flex min-h-[34px] items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 text-[11px] font-bold text-[var(--ink-primary)]"
