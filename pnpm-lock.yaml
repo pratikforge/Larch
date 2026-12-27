@@ -38,6 +38,9 @@ importers:
       '@fontsource/barlow-condensed':
         specifier: ^5.3.1
         version: 5.3.1
+      '@sarvam/managed-agents':
+        specifier: ^0.2.0
+        version: 0.2.0
       '@supabase/supabase-js':
         specifier: 2.121.0
         version: 2.121.0
@@ -462,6 +465,10 @@ packages:
 
   '@rolldown/pluginutils@1.1.2':
     resolution: {integrity: sha512-9r1cDtD0TxNBF9lVoW3Xj29xy+K+6581w4SN++wpqCDp+PG7i6hL1iU6H3pxy0ULkApALahn4s8uvN/AsKAIWA==}
+
+  '@sarvam/managed-agents@0.2.0':
+    resolution: {integrity: sha512-JGSJP6fobSzKr5GOj01rFoDCWfcUPnXNRYN1yIkPAua3geStRxJBfmQ27KbnhnYyaFTwE6WUte/gtsQnfiYFEg==}
+    engines: {node: '>=18'}
 
   '@supabase/auth-js@2.121.0':
     resolution: {integrity: sha512-NFOwPDrGJ+ojtTh2MAph3XRalBpwgCIg39owOxJL/MJGp0MN1SKO//J8N0XVmyA1rzc+xnKBM/NwW8RXdXG8Cw==}
@@ -1917,6 +1924,8 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.2': {}
+
+  '@sarvam/managed-agents@0.2.0': {}
 
   '@supabase/auth-js@2.121.0':
     dependencies:

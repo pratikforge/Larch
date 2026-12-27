@@ -8,13 +8,14 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "lint": "oxlint src api tests && node scripts/lint-no-pills.mjs",
+    "lint": "oxlint src api tests && node scripts/lint-no-pills.mjs && node scripts/lint-no-generic-icons.mjs",
     "test:all": "vitest run",
     "test:perf": "vitest run tests/performance",
     "test:unit": "vitest run tests/unit",
     "test:integration": "vitest run tests/integration",
     "test:security": "vitest run tests/security",
-    "cap:sync": "pnpm build && npx cap sync android"
+    "test:lean": "node scripts/run-lean-verify.mjs",
+    "cap:sync": "pnpm build && npx cap sync android && node scripts/cap-sync-android.mjs"
   },
   "dependencies": {
     "@capacitor/android": "6.2.4",
@@ -27,6 +28,7 @@
     "@fontsource-variable/plus-jakarta-sans": "5.3.1",
     "@fontsource/anton": "^5.3.1",
     "@fontsource/barlow-condensed": "^5.3.1",
+    "@sarvam/managed-agents": "^0.2.0",
     "@supabase/supabase-js": "2.121.0",
     "dexie": "4.4.7",
     "gsap": "^3.15.1",

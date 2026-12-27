@@ -7,6 +7,9 @@
 node_modules/
 dist/
 .vercel/
+formal/LarchProofs/.lake/
+graphify-out/
+.idea/
 
 # Mobile native build caches
 android/.gradle/

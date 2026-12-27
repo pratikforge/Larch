@@ -4,9 +4,61 @@ import {
   SlidingWindowRateLimiter,
 } from '../../src/lib/sanitizer.js';
 
-export const textRateLimiter = new SlidingWindowRateLimiter(20, 60_000);
-export const mediaRateLimiter = new SlidingWindowRateLimiter(8, 60_000);
-export const coworkRateLimiter = new SlidingWindowRateLimiter(4, 60_000);
+export const textRateLimiter = new SlidingWindowRateLimiter(12, 60_000);
+export const mediaRateLimiter = new SlidingWindowRateLimiter(6, 60_000);
+export const coworkRateLimiter = new SlidingWindowRateLimiter(3, 60_000);
+
+const DEFAULT_DAILY_LIVE_CAP = 60;
+let dailyLiveWindowUtc = '';
+let dailyLiveCallsUsed = 0;
+
+function currentUtcDay(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+export function getDailyLiveBudgetCap(): number {
+  if (typeof process === 'undefined') return DEFAULT_DAILY_LIVE_CAP;
+  const parsed = Number(process.env.SARVAM_DAILY_LIVE_CAP);
+  if (Number.isFinite(parsed) && parsed >= 0) {
+    return Math.floor(parsed);
+  }
+  return DEFAULT_DAILY_LIVE_CAP;
+}
+
+export function consumeDailyLiveBudget(cap = getDailyLiveBudgetCap()): boolean {
+  const today = currentUtcDay();
+  if (dailyLiveWindowUtc !== today) {
+    dailyLiveWindowUtc = today;
+    dailyLiveCallsUsed = 0;
+  }
+  if (dailyLiveCallsUsed >= cap) {
+    return false;
+  }
+  dailyLiveCallsUsed += 1;
+  return true;
+}
+
+export function getDailyLiveBudgetSnapshot(): {
+  utcDay: string;
+  used: number;
+  cap: number;
+  remaining: number;
+} {
+  const today = currentUtcDay();
+  const cap = getDailyLiveBudgetCap();
+  const used = dailyLiveWindowUtc === today ? dailyLiveCallsUsed : 0;
+  return {
+    utcDay: today,
+    used,
+    cap,
+    remaining: Math.max(0, cap - used),
+  };
+}
+
+export function resetDailyLiveBudgetForTests(): void {
+  dailyLiveWindowUtc = '';
+  dailyLiveCallsUsed = 0;
+}
 
 export function buildCorsHeaders(origin: string | null): Headers {
   const headers = new Headers({
@@ -20,7 +72,7 @@ export function buildCorsHeaders(origin: string | null): Headers {
 
   if (origin && isAllowedOrigin(origin)) {
     headers.set('Access-Control-Allow-Origin', origin);
-    headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
+    headers.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     headers.set('Access-Control-Allow-Headers', 'Content-Type');
   }
 
@@ -167,7 +219,13 @@ export function getSarvamApiKey(): string | null {
   }
   const raw = process.env.SARVAM_API_KEY?.trim() ?? '';
   const key = raw.replace(/^["']|["']$/g, '').trim();
-  return key.length > 0 ? key : null;
+  if (key.length === 0) {
+    return null;
+  }
+  if (!consumeDailyLiveBudget()) {
+    return null;
+  }
+  return key;
 }
 
 export async function fetchWithTimeout(

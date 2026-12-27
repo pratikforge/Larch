@@ -1,3 +1,4 @@
+import { SarvamManagedAgents, MANAGED_AGENTS_BASE_URL } from '@sarvam/managed-agents';
 import {
   CoworkPlanRequestSchema,
   CoworkPlanResponseSchema,
@@ -14,14 +15,13 @@ import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
   coworkRateLimiter,
-  fetchWithTimeout,
   getSarvamApiKey,
   handleOptionsRequest,
   jsonResponse,
   readBoundedJson,
 } from './_shared.js';
 
-const COWORK_BASE_URL = 'https://chat.sarvamclaw.sarvam.ai';
+const COWORK_BASE_URL = MANAGED_AGENTS_BASE_URL || 'https://chat.sarvamclaw.sarvam.ai';
 const COWORK_AGENT_NAME = 'larch-weekly-coach';
 const COWORK_AGENT_INSTRUCTIONS = [
   'You are Larch Weekly Cowork Coach, a calm daylight gym habit partner.',
@@ -222,82 +222,79 @@ function parseCoworkJson(rawText: string): {
   }
 }
 
-async function resolveDeployedCoworkAgentId(headers: Record<string, string>): Promise<string | null> {
+async function resolveDeployedCoworkAgent(
+  sarvam: SarvamManagedAgents,
+): Promise<{ id: string; sessions: { create: (params?: { title?: string }) => Promise<{ id: string; turns: { stream: (params: { input: string }) => Promise<AsyncIterable<unknown>> } }> } } | null> {
   const envAgentId =
     typeof process !== 'undefined' ? process.env.SARVAM_COWORK_AGENT_ID?.trim() : undefined;
-  if (envAgentId && /^[a-zA-Z0-9_-]{8,80}$/.test(envAgentId)) {
-    return envAgentId;
-  }
-  if (cachedAgentId) {
-    return cachedAgentId;
+  const targetId =
+    envAgentId && /^[a-zA-Z0-9_-]{8,80}$/.test(envAgentId)
+      ? envAgentId
+      : cachedAgentId;
+
+  if (targetId) {
+    try {
+      const existing = await sarvam.agents.get(targetId);
+      cachedAgentId = existing.id;
+      return existing as unknown as {
+        id: string;
+        sessions: {
+          create: (params?: { title?: string }) => Promise<{
+            id: string;
+            turns: { stream: (params: { input: string }) => Promise<AsyncIterable<unknown>> };
+          }>;
+        };
+      };
+    } catch {
+      cachedAgentId = null;
+    }
   }
 
-  const listRes = await fetchWithTimeout(
-    `${COWORK_BASE_URL}/v2/agents?limit=20&offset=0`,
-    { method: 'GET', headers },
-    8_000,
-  );
-  if (!listRes.ok) return null;
-  const listJson = (await listRes.json()) as {
-    data?: Array<{ id?: string; name?: string; deployState?: string; versionState?: string }>;
+  const listPage = await sarvam.agents.list({ limit: 20, offset: 0 });
+  const existingSummary = (listPage.data ?? []).find((a) => a.name === COWORK_AGENT_NAME);
+
+  let agent = existingSummary
+    ? await sarvam.agents.get(existingSummary.id)
+    : await sarvam.agents.create({
+        name: COWORK_AGENT_NAME,
+        instructions: COWORK_AGENT_INSTRUCTIONS,
+      });
+
+  if (!agent?.id) return null;
+
+  const stateRecord = agent as unknown as {
+    deployState?: string;
+    versionState?: string;
+    versions?: { save: (params: { note?: string }) => Promise<{ version?: number }> };
+    deploy?: (params: { version?: number }) => Promise<unknown>;
   };
 
-  let agent = (listJson.data ?? []).find((a) => a.name === COWORK_AGENT_NAME);
-  if (!agent) {
-    const createRes = await fetchWithTimeout(
-      `${COWORK_BASE_URL}/v2/agents`,
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          name: COWORK_AGENT_NAME,
-          instructions: COWORK_AGENT_INSTRUCTIONS,
-        }),
-      },
-      8_000,
-    );
-    if (!createRes.ok) return null;
-    agent = (await createRes.json()) as {
-      id?: string;
-      name?: string;
-      deployState?: string;
-      versionState?: string;
-    };
-  }
-
-  const agentId = agent?.id;
-  if (!agentId) return null;
-
-  if (agent.deployState !== 'deployed' && agent.versionState !== 'live') {
-    const verRes = await fetchWithTimeout(
-      `${COWORK_BASE_URL}/v2/agents/${encodeURIComponent(agentId)}/versions`,
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ label: 'v1', notes: 'Larch Weekly Cowork Coach' }),
-      },
-      8_000,
-    );
+  if (stateRecord.deployState !== 'deployed' && stateRecord.versionState !== 'live') {
     let versionNum = 1;
-    if (verRes.ok) {
-      const verJson = (await verRes.json()) as { version?: number };
-      if (typeof verJson.version === 'number') versionNum = verJson.version;
+    if (stateRecord.versions?.save) {
+      const saved = await stateRecord.versions.save({ note: 'Larch Weekly Cowork Coach' });
+      if (typeof saved?.version === 'number') {
+        versionNum = saved.version;
+      }
     }
-
-    const deployRes = await fetchWithTimeout(
-      `${COWORK_BASE_URL}/v2/agents/${encodeURIComponent(agentId)}/deploy`,
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ version: versionNum }),
-      },
-      8_000,
-    );
-    if (!deployRes.ok) return null;
+    if (stateRecord.deploy) {
+      await stateRecord.deploy({ version: versionNum });
+    } else {
+      await sarvam.agents.deploy(agent.id, { version: versionNum });
+    }
+    agent = await sarvam.agents.get(agent.id);
   }
 
-  cachedAgentId = agentId;
-  return agentId;
+  cachedAgentId = agent.id;
+  return agent as unknown as {
+    id: string;
+    sessions: {
+      create: (params?: { title?: string }) => Promise<{
+        id: string;
+        turns: { stream: (params: { input: string }) => Promise<AsyncIterable<unknown>> };
+      }>;
+    };
+  };
 }
 
 export async function OPTIONS(request: Request): Promise<Response> {
@@ -353,35 +350,24 @@ export async function POST(request: Request): Promise<Response> {
     return jsonResponse(fallback, 200, guard.origin, guard.rateHeaders);
   }
 
-  const headers: Record<string, string> = {
-    Authorization: `Bearer ${apiKey}`,
-    'X-Panja-Origin': 'managed_agents',
-    'Content-Type': 'application/json',
-  };
+  const sarvam = new SarvamManagedAgents({
+    apiKey,
+    baseURL: COWORK_BASE_URL,
+    timeout: 26_000,
+    maxRetries: 1,
+  });
 
   try {
-    const agentId = await resolveDeployedCoworkAgentId(headers);
-    if (!agentId) {
+    const agent = await resolveDeployedCoworkAgent(sarvam);
+    if (!agent) {
       throw new Error('Cowork agent unavailable');
     }
+    const agentId = agent.id;
 
-    const convRes = await fetchWithTimeout(
-      `${COWORK_BASE_URL}/v1/conversations`,
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          agentId,
-          title: `Larch Weekly Coach (${req.languageCode})`,
-        }),
-      },
-      8_000,
-    );
-    if (!convRes.ok) {
-      throw new Error(`Conversation HTTP ${convRes.status}`);
-    }
-    const convJson = (await convRes.json()) as { id?: string };
-    const sessionId = convJson.id;
+    const session = await agent.sessions.create({
+      title: `Larch Weekly Coach (${req.languageCode})`,
+    });
+    const sessionId = session.id;
     if (!sessionId) {
       throw new Error('Missing Cowork session ID');
     }
@@ -405,34 +391,23 @@ export async function POST(request: Request): Promise<Response> {
       'Return ONLY the compact JSON object.',
     ].join('\n');
 
-    const msgId =
-      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
-        ? crypto.randomUUID()
-        : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-
-    const turnRes = await fetchWithTimeout(
-      `${COWORK_BASE_URL}/v1/responses`,
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          id: sessionId,
-          message: {
-            id: msgId,
-            role: 'user',
-            parts: [{ type: 'text', text: promptText }],
-          },
-        }),
-      },
-      26_000,
-    );
-
-    if (!turnRes.ok) {
-      throw new Error(`Cowork turn HTTP ${turnRes.status}`);
+    const stream = await session.turns.stream({ input: promptText });
+    const streamChunks: string[] = [];
+    for await (const rawEvt of stream) {
+      if (typeof rawEvt === 'string') {
+        streamChunks.push(extractTextFromSse(rawEvt) || rawEvt);
+        continue;
+      }
+      if (!rawEvt || typeof rawEvt !== 'object') continue;
+      const evt = rawEvt as { type?: string; delta?: string; text?: string };
+      if (evt.type === 'text-delta' && typeof evt.delta === 'string') {
+        streamChunks.push(evt.delta);
+      } else if (evt.type === 'text' && typeof evt.text === 'string') {
+        streamChunks.push(evt.text);
+      }
     }
 
-    const rawBody = await turnRes.text();
-    const assistantText = extractTextFromSse(rawBody) || rawBody;
+    const assistantText = streamChunks.join('').trim();
     const rawJson = parseCoworkJson(assistantText);
     if (!rawJson || !Array.isArray(rawJson.sessions) || rawJson.sessions.length === 0) {
       throw new Error('Unparseable Cowork response');

@@ -1,0 +1,10 @@
+name = "LarchProofs"
+version = "0.1.0"
+defaultTargets = ["LarchProofs", "larch-verify"]
+
+[[lean_lib]]
+name = "LarchProofs"
+
+[[lean_exe]]
+name = "larch-verify"
+root = "Main"
