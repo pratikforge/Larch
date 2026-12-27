@@ -112,11 +112,11 @@
         },
         {
           "key": "Content-Disposition",
-          "value": "attachment; filename=\"Larch-v1.0.apk\""
+          "value": "attachment; filename=\"Larch-v1.1.0.apk\""
         },
         {
           "key": "Cache-Control",
-          "value": "public, max-age=3600"
+          "value": "public, max-age=300"
         }
       ]
     }
@@ -124,7 +124,12 @@
   "redirects": [
     {
       "source": "/downloads/Larch-v1.0.apk",
-      "destination": "https://github.com/pratikforge/Larch/releases/download/v1.0.0/Larch-v1.0.apk",
+      "destination": "https://github.com/pratikforge/Larch/releases/download/v1.1.0/Larch-v1.1.0.apk",
+      "permanent": false
+    },
+    {
+      "source": "/downloads/Larch-v1.1.0.apk",
+      "destination": "https://github.com/pratikforge/Larch/releases/download/v1.1.0/Larch-v1.1.0.apk",
       "permanent": false
     }
   ],
