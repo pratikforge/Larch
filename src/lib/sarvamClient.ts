@@ -23,6 +23,7 @@ import { resolveApiBaseUrl } from './nativeBridge';
 import { sanitizeUserText } from './sanitizer';
 import { recordSarvamCall } from './sarvamTelemetry';
 import { SAMPLE_TRAINER_SPLIT, SAMPLE_VOICE_CLIPS } from './seedData';
+import { lookupOfflineSeedTranslation } from './seedTranslations';
 import { BoundedLruCache, parseWorkoutFallback } from './workoutLogic';
 
 const readinessCache = new BoundedLruCache<ReadinessResponse>(32, 10 * 60_000);
@@ -514,7 +515,7 @@ export async function translateText(req: TranslateRequest): Promise<TranslateRes
   }
 
   const startedAt = performance.now();
-  const { signal, cleanup } = beginAction('translate', 12_000);
+  const { signal, cleanup } = beginAction(`translate:${cacheKey}`, 12_000);
   try {
     const res = await fetch(apiUrl('/api/sarvam/translate'), {
       method: 'POST',
@@ -542,11 +543,13 @@ export async function translateText(req: TranslateRequest): Promise<TranslateRes
     return data;
   } catch {
     const detectedSource = req.sourceLanguageCode === 'auto' ? 'en-IN' : req.sourceLanguageCode;
+    const seedHit = lookupOfflineSeedTranslation(cleanInput, req.targetLanguageCode);
     const fb: TranslateResponse = {
       translatedText:
-        req.targetLanguageCode === detectedSource
+        seedHit ??
+        (req.targetLanguageCode === detectedSource
           ? cleanInput
-          : `[${req.targetLanguageCode}] ${cleanInput}`,
+          : `[${req.targetLanguageCode}] ${cleanInput}`),
       detectedSourceLanguage: detectedSource,
       targetLanguageCode: req.targetLanguageCode,
       modelUsed: 'mayura:v1-offline',

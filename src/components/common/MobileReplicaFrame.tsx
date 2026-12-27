@@ -150,11 +150,11 @@ export const MobileReplicaFrame: React.FC<MobileReplicaFrameProps> = ({
               }}
             >
               {/* Authentic Mobile Status Bar + Dynamic Island */}
-              <div className="flex h-[36px] shrink-0 items-center justify-between bg-[var(--bg-canvas)] px-6 text-[12px] font-bold text-[var(--ink-primary)] select-none">
+              <div className="relative flex h-[36px] shrink-0 items-center justify-between bg-[var(--bg-canvas)] px-6 text-[12px] font-bold text-[var(--ink-primary)] select-none">
                 <span className="num-tabular tracking-tight">9:41</span>
                 <span
                   aria-hidden="true"
-                  className="h-[22px] w-[104px] rounded-[11px] bg-[#000000]"
+                  className="pointer-events-none absolute top-1/2 left-1/2 h-[22px] w-[104px] -translate-x-1/2 -translate-y-1/2 rounded-[11px] bg-[#000000]"
                 />
                 <span className="inline-flex items-center gap-1.5 text-[var(--ink-primary)]">
                   <Signal size={13} strokeWidth={2.4} />

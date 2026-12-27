@@ -236,6 +236,7 @@ export interface ClubPost {
   partnerTag?: string;
   eventPrepStamp?: string;
   humanNote: string;
+  noteLanguageCode?: SupportedLanguageCode;
   respectCount: number;
   respectedByMe: boolean;
   respectFriends: string[];
