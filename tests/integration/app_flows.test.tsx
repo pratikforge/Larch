@@ -152,9 +152,15 @@ describe('Tier 3: Larch Core UI Flows, Overlays & Privacy', () => {
       fireEvent.click(screen.getAllByRole('button', { name: /Edit Day/i })[0]);
     });
     const exSearch = await screen.findByRole('searchbox', { name: /Search exercises to add/i });
+    exSearch.focus();
+    await act(async () => {
+      fireEvent.change(exSearch, { target: { value: 'Z' } });
+    });
+    expect(document.activeElement).toBe(exSearch);
     await act(async () => {
       fireEvent.change(exSearch, { target: { value: 'Zercher Sled Drag' } });
     });
+    expect(document.activeElement).toBe(exSearch);
     const addOwnBtn = await screen.findByRole('button', { name: /Add Your Own/i });
     await act(async () => {
       fireEvent.click(addOwnBtn);

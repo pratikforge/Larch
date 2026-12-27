@@ -9,6 +9,7 @@ import type {
   TranslateResponse,
 } from '../../src/contracts/types.js';
 import { sanitizeUserText } from '../../src/lib/sanitizer.js';
+import { lookupOfflineSeedTranslation } from '../../src/lib/seedTranslations.js';
 import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
@@ -42,10 +43,12 @@ function buildOfflineTranslation(
   startedAt: number,
 ): TranslateResponse {
   const detectedSource = req.sourceLanguageCode === 'auto' ? 'en-IN' : req.sourceLanguageCode;
+  const seedHit = lookupOfflineSeedTranslation(input, req.targetLanguageCode);
   const translatedText =
-    req.targetLanguageCode === detectedSource
+    seedHit ??
+    (req.targetLanguageCode === detectedSource
       ? input
-      : `[${LANGUAGE_LABELS[req.targetLanguageCode]}] ${input}`.slice(0, 1200);
+      : `[${LANGUAGE_LABELS[req.targetLanguageCode]}] ${input}`.slice(0, 1200));
 
   return TranslateResponseSchema.parse({
     translatedText,

@@ -20,6 +20,8 @@ import { INDIAN_LANGUAGE_CODES } from '../../src/contracts/types';
 import { LANGUAGE_OPTIONS, getCopy, normalizeLanguageCode } from '../../src/lib/i18n';
 import { createClubRepository } from '../../src/lib/clubRepository';
 import { resetLocalDatabase } from '../../src/lib/db';
+import { SEED_CLUB_POSTS } from '../../src/lib/seedData';
+import { lookupOfflineSeedTranslation } from '../../src/lib/seedTranslations';
 import themesJson from '../../public/themes/themes.json';
 
 describe('Tier 2: Domain Logic, Schemas & Supabase Fallback', () => {
@@ -184,5 +186,21 @@ describe('Tier 2: Domain Logic, Schemas & Supabase Fallback', () => {
         fallbackUsed: false,
       }),
     ).not.toThrow();
+  });
+
+  it('seeds Connect feed posts in authentic regional Indian languages with clean offline English translations', () => {
+    const languages = new Set(SEED_CLUB_POSTS.map((p) => p.noteLanguageCode));
+    expect(languages.has('ml-IN')).toBe(true);
+    expect(languages.has('mr-IN')).toBe(true);
+    expect(languages.has('ta-IN')).toBe(true);
+    expect(languages.has('hi-IN')).toBe(true);
+    expect(languages.has('te-IN')).toBe(true);
+
+    for (const post of SEED_CLUB_POSTS) {
+      const translated = lookupOfflineSeedTranslation(post.humanNote, 'en-IN');
+      expect(translated).toBeTruthy();
+      expect(translated).not.toContain('[');
+      expect(translated).not.toBe(post.humanNote);
+    }
   });
 });

@@ -199,10 +199,10 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate, onGoBack
               >
                 <div className="relative h-full w-full overflow-hidden rounded-t-[35px] bg-[var(--bg-canvas)] sm:rounded-t-[39px]">
                   {/* Phone Status Bar + Dynamic Island */}
-                  <div className="flex h-[32px] items-center justify-between bg-[var(--bg-canvas)] px-5 text-[11px] font-bold text-[var(--ink-primary)] select-none sm:h-[34px]">
+                  <div className="relative flex h-[32px] items-center justify-between bg-[var(--bg-canvas)] px-5 text-[11px] font-bold text-[var(--ink-primary)] select-none sm:h-[34px]">
                     <span className="num-tabular">9:41</span>
                     <span
-                      className="h-[15px] w-[70px] rounded-[8px] bg-[#000000] sm:h-[16px] sm:w-[76px]"
+                      className="pointer-events-none absolute top-1/2 left-1/2 h-[15px] w-[70px] -translate-x-1/2 -translate-y-1/2 rounded-[8px] bg-[#000000] sm:h-[16px] sm:w-[76px]"
                       aria-hidden="true"
                     />
                     <span className="inline-flex items-center gap-1.5">

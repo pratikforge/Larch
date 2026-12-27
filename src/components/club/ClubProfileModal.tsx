@@ -5,17 +5,27 @@ import {
   ChevronUp,
   CopyPlus,
   Flag,
+  Languages,
+  Loader2,
   MapPin,
   UserCheck,
   UserPlus,
 } from 'lucide-react';
-import type { ClubMemberProfile, ClubPost, WorkoutRoutine } from '../../contracts/types';
+import type {
+  ClubMemberProfile,
+  ClubPost,
+  SupportedLanguageCode,
+  WorkoutRoutine,
+} from '../../contracts/types';
+import { getLanguageOption } from '../../lib/i18n';
+import { translateText } from '../../lib/sarvamClient';
 import { ModalShell } from '../common/ModalShell';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
 
 export interface ClubProfileModalProps {
   member: ClubMemberProfile;
   memberPosts: ClubPost[];
+  userLanguage?: SupportedLanguageCode;
   isFollowing: boolean;
   onToggleFollow: (memberId: string) => void;
   onAdoptSplit?: (routines: WorkoutRoutine[], authorName: string) => Promise<void>;
@@ -25,6 +35,7 @@ export interface ClubProfileModalProps {
 export const ClubProfileModal: React.FC<ClubProfileModalProps> = ({
   member,
   memberPosts,
+  userLanguage = 'en-IN',
   isFollowing,
   onToggleFollow,
   onAdoptSplit,
@@ -33,6 +44,37 @@ export const ClubProfileModal: React.FC<ClubProfileModalProps> = ({
   const [expandedDayIdx, setExpandedDayIdx] = useState<number>(0);
   const [adopting, setAdopting] = useState(false);
   const [adopted, setAdopted] = useState(false);
+  const [translatedNotes, setTranslatedNotes] = useState<Record<string, string>>({});
+  const [showingTranslated, setShowingTranslated] = useState<Record<string, boolean>>({});
+  const [translatingId, setTranslatingId] = useState<string | null>(null);
+
+  const handleToggleTranslate = async (post: ClubPost) => {
+    if (showingTranslated[post.id]) {
+      setShowingTranslated((prev) => ({ ...prev, [post.id]: false }));
+      return;
+    }
+    const postLang = post.noteLanguageCode ?? 'en-IN';
+    const targetLang: SupportedLanguageCode =
+      postLang !== userLanguage ? userLanguage : userLanguage === 'en-IN' ? 'hi-IN' : 'en-IN';
+    const key = `${post.id}:${targetLang}`;
+    if (translatedNotes[key]) {
+      setShowingTranslated((prev) => ({ ...prev, [post.id]: true }));
+      return;
+    }
+    setTranslatingId(post.id);
+    try {
+      const res = await translateText({
+        input: post.humanNote,
+        sourceLanguageCode: post.noteLanguageCode ?? 'auto',
+        targetLanguageCode: targetLang,
+        mode: 'modern-colloquial',
+      });
+      setTranslatedNotes((prev) => ({ ...prev, [key]: res.translatedText }));
+      setShowingTranslated((prev) => ({ ...prev, [post.id]: true }));
+    } finally {
+      setTranslatingId(null);
+    }
+  };
 
   const handleAdopt = async () => {
     if (!member.sharedSplitDays || !onAdoptSplit || adopting) return;
@@ -261,23 +303,59 @@ export const ClubProfileModal: React.FC<ClubProfileModalProps> = ({
               Recent Activity
             </h3>
             <div className="divide-y divide-[var(--border-subtle)] overflow-hidden rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)]">
-              {memberPosts.map((post) => (
-                <div key={post.id} className="px-4 py-3">
-                  <div className="flex items-baseline justify-between gap-2">
-                    <p className="truncate font-display text-[14px] font-bold text-[var(--ink-primary)]">
-                      {post.title}
-                    </p>
-                    <span className="num-tabular shrink-0 text-[12px] font-extrabold text-[var(--brand-primary)]">
-                      #{post.checkpointNumber}
-                    </span>
+              {memberPosts.map((post) => {
+                const postLang = post.noteLanguageCode ?? 'en-IN';
+                const targetLang: SupportedLanguageCode =
+                  postLang !== userLanguage
+                    ? userLanguage
+                    : userLanguage === 'en-IN'
+                      ? 'hi-IN'
+                      : 'en-IN';
+                const key = `${post.id}:${targetLang}`;
+                const isTranslated = Boolean(showingTranslated[post.id] && translatedNotes[key]);
+                const noteText = isTranslated ? translatedNotes[key] : post.humanNote;
+                const sourceOpt = post.noteLanguageCode
+                  ? getLanguageOption(post.noteLanguageCode)
+                  : null;
+                return (
+                  <div key={post.id} className="px-4 py-3">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <p className="truncate font-display text-[14px] font-bold text-[var(--ink-primary)]">
+                        {post.title}
+                      </p>
+                      <span className="num-tabular shrink-0 text-[12px] font-extrabold text-[var(--brand-primary)]">
+                        #{post.checkpointNumber}
+                      </span>
+                    </div>
+                    {noteText && (
+                      <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--ink-muted)]">
+                        {noteText}
+                      </p>
+                    )}
+                    {post.humanNote && (
+                      <button
+                        type="button"
+                        disabled={translatingId === post.id}
+                        onClick={() => void handleToggleTranslate(post)}
+                        className="mt-1.5 inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                      >
+                        {translatingId === post.id ? (
+                          <Loader2 size={11} className="animate-spin" />
+                        ) : (
+                          <Languages size={12} />
+                        )}
+                        <span>
+                          {isTranslated
+                            ? 'Show original'
+                            : sourceOpt && sourceOpt.code !== userLanguage
+                              ? `Translate · ${sourceOpt.englishLabel}`
+                              : 'Translate'}
+                        </span>
+                      </button>
+                    )}
                   </div>
-                  {post.humanNote && (
-                    <p className="mt-1 text-[12.5px] leading-relaxed text-[var(--ink-muted)]">
-                      {post.humanNote}
-                    </p>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
         )}

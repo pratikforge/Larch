@@ -33,7 +33,7 @@ import type {
   WorkoutCheckpoint,
   WorkoutRoutine,
 } from '../../contracts/types';
-import { normalizeLanguageCode } from '../../lib/i18n';
+import { getLanguageOption, normalizeLanguageCode } from '../../lib/i18n';
 import { translateText } from '../../lib/sarvamClient';
 import { SEED_CLUB_PROFILES } from '../../lib/seedData';
 import { computeTotalVolume } from '../../lib/workoutLogic';
@@ -187,11 +187,17 @@ export const ClubTab: React.FC<ClubTabProps> = ({
   const [friendNameInput, setFriendNameInput] = useState('');
   const [inviteFeedback, setInviteFeedback] = useState<string | null>(null);
 
-  // Translation uses the user's Settings language (defaults to Hindi when app language is English)
-  const translateTargetLang = useMemo<SupportedLanguageCode>(() => {
-    const normalized = normalizeLanguageCode(profile.voiceLanguage);
-    return normalized === 'en-IN' ? 'hi-IN' : normalized;
-  }, [profile.voiceLanguage]);
+  // Translate each post into the user's Settings language (or fall back to Hindi/English if already matching)
+  const userLang = useMemo<SupportedLanguageCode>(
+    () => normalizeLanguageCode(profile.voiceLanguage),
+    [profile.voiceLanguage],
+  );
+
+  const getPostTargetLang = (post: ClubPost): SupportedLanguageCode => {
+    const postLang = post.noteLanguageCode ?? 'en-IN';
+    if (postLang !== userLang) return userLang;
+    return userLang === 'en-IN' ? 'hi-IN' : 'en-IN';
+  };
 
   const [translatedPosts, setTranslatedPosts] = useState<
     Record<string, { humanNote: string; relativeMilestone: string }>
@@ -533,7 +539,8 @@ export const ClubTab: React.FC<ClubTabProps> = ({
   };
 
   const handleToggleTranslatePost = async (post: ClubPost) => {
-    const cacheKey = `${post.id}:${translateTargetLang}`;
+    const targetLang = getPostTargetLang(post);
+    const cacheKey = `${post.id}:${targetLang}`;
     if (showingTranslated[post.id]) {
       setShowingTranslated((prev) => ({ ...prev, [post.id]: false }));
       return;
@@ -546,28 +553,21 @@ export const ClubTab: React.FC<ClubTabProps> = ({
 
     setTranslatingPostId(post.id);
     try {
-      const [noteRes, milestoneRes] = await Promise.all([
-        post.humanNote
-          ? translateText({
-              input: post.humanNote,
-              sourceLanguageCode: 'auto',
-              targetLanguageCode: translateTargetLang,
-              mode: 'modern-colloquial',
-            })
-          : Promise.resolve(null),
-        translateText({
-          input: post.relativeMilestone,
-          sourceLanguageCode: 'auto',
-          targetLanguageCode: translateTargetLang,
-          mode: 'modern-colloquial',
-        }),
-      ]);
+      const sourceLang = post.noteLanguageCode ?? 'auto';
+      const noteRes = post.humanNote
+        ? await translateText({
+            input: post.humanNote,
+            sourceLanguageCode: sourceLang,
+            targetLanguageCode: targetLang,
+            mode: 'modern-colloquial',
+          })
+        : null;
 
       setTranslatedPosts((prev) => ({
         ...prev,
         [cacheKey]: {
           humanNote: noteRes?.translatedText ?? post.humanNote,
-          relativeMilestone: milestoneRes.translatedText,
+          relativeMilestone: post.relativeMilestone,
         },
       }));
       setShowingTranslated((prev) => ({ ...prev, [post.id]: true }));
@@ -578,11 +578,16 @@ export const ClubTab: React.FC<ClubTabProps> = ({
 
   const renderPostCard = (post: ClubPost, isDiscoverCard: boolean) => {
     const isCommentsOpen = expandedCommentsPostId === post.id;
-    const translateCacheKey = `${post.id}:${translateTargetLang}`;
+    const targetLang = getPostTargetLang(post);
+    const translateCacheKey = `${post.id}:${targetLang}`;
     const translatedEntry = translatedPosts[translateCacheKey];
     const isTranslatedView = Boolean(showingTranslated[post.id] && translatedEntry);
     const isTranslating = translatingPostId === post.id;
     const displayedNote = isTranslatedView ? translatedEntry.humanNote : post.humanNote;
+    const sourceLangOpt = post.noteLanguageCode
+      ? getLanguageOption(post.noteLanguageCode)
+      : null;
+    const targetLangOpt = getLanguageOption(targetLang);
     const matchedMember = findMemberByName(post.authorName);
     const isFollowingAuthor = matchedMember ? Boolean(followingIds[matchedMember.id]) : false;
     const discoverPhoto = isDiscoverCard ? DISCOVER_PHOTOS[post.authorName] : undefined;
@@ -671,9 +676,16 @@ export const ClubTab: React.FC<ClubTabProps> = ({
             {post.title}
           </h3>
           {displayedNote && (
-            <p className="mt-1 line-clamp-2 text-[13.5px] leading-relaxed font-medium text-[var(--ink-muted)]">
-              {displayedNote}
-            </p>
+            <div className="mt-1">
+              <p className="line-clamp-3 text-[13.5px] leading-relaxed font-medium text-[var(--ink-muted)]">
+                {displayedNote}
+              </p>
+              {isTranslatedView && sourceLangOpt && sourceLangOpt.code !== targetLang && (
+                <p className="mt-0.5 text-[11px] font-semibold text-[var(--brand-primary)]">
+                  Translated from {sourceLangOpt.englishLabel}
+                </p>
+              )}
+            </div>
           )}
         </div>
 
@@ -797,7 +809,11 @@ export const ClubTab: React.FC<ClubTabProps> = ({
             type="button"
             disabled={isTranslating}
             onClick={() => void handleToggleTranslatePost(post)}
-            aria-label={isTranslatedView ? 'Show original' : 'Translate'}
+            aria-label={
+              isTranslatedView
+                ? 'Show original'
+                : `Translate to ${targetLangOpt.englishLabel}`
+            }
             className="inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-[12px] font-bold text-[var(--brand-primary)] hover:bg-[var(--brand-primary-soft)] cursor-pointer"
           >
             {isTranslating ? (
@@ -805,7 +821,13 @@ export const ClubTab: React.FC<ClubTabProps> = ({
             ) : (
               <Languages size={14} />
             )}
-            <span>{isTranslatedView ? 'Original' : 'Translate'}</span>
+            <span>
+              {isTranslatedView
+                ? 'Original'
+                : sourceLangOpt && sourceLangOpt.code !== userLang
+                  ? `Translate · ${sourceLangOpt.englishLabel}`
+                  : 'Translate'}
+            </span>
           </button>
         </div>
 
@@ -1838,6 +1860,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
         <ClubProfileModal
           member={selectedMember}
           memberPosts={selectedMemberPosts}
+          userLanguage={userLang}
           isFollowing={Boolean(followingIds[selectedMember.id])}
           onToggleFollow={handleToggleFollow}
           onAdoptSplit={onAdoptSplit}

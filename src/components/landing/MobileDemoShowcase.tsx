@@ -61,10 +61,10 @@ export const LiveDemoPhone: React.FC<LiveDemoPhoneProps> = ({
           className="relative flex flex-col overflow-hidden rounded-[36px] bg-[var(--bg-canvas)]"
           style={{ width: '283px', height: '614px' }}
         >
-          <div className="flex h-[28px] shrink-0 items-center justify-between bg-[var(--bg-canvas)] px-4 text-[10px] font-bold text-[var(--ink-muted)]">
+          <div className="relative flex h-[28px] shrink-0 items-center justify-between bg-[var(--bg-canvas)] px-4 text-[10px] font-bold text-[var(--ink-muted)]">
             <span className="num-tabular">9:41</span>
             <span
-              className="h-[15px] w-[68px] rounded-[8px] bg-[#000000]"
+              className="pointer-events-none absolute top-1/2 left-1/2 h-[15px] w-[68px] -translate-x-1/2 -translate-y-1/2 rounded-[8px] bg-[#000000]"
               aria-hidden="true"
             />
             <span>5G</span>

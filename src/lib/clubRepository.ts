@@ -166,6 +166,25 @@ async function ensureLocalClubSeeded(): Promise<void> {
 
   if (postCount === 0) {
     await larchDb.clubPosts.bulkPut(SEED_CLUB_POSTS);
+  } else {
+    // Upgrade legacy English-only seeded posts in place while keeping respects/comments intact
+    const existingSeeded = await larchDb.clubPosts.bulkGet(
+      SEED_CLUB_POSTS.map((p) => p.id),
+    );
+    const updates: ClubPost[] = [];
+    SEED_CLUB_POSTS.forEach((seedPost, idx) => {
+      const current = existingSeeded[idx];
+      if (current && !current.noteLanguageCode && seedPost.noteLanguageCode) {
+        updates.push({
+          ...current,
+          humanNote: seedPost.humanNote,
+          noteLanguageCode: seedPost.noteLanguageCode,
+        });
+      }
+    });
+    if (updates.length > 0) {
+      await larchDb.clubPosts.bulkPut(updates);
+    }
   }
   if (friendCount === 0) {
     await larchDb.friends.bulkPut(SEED_MUTUAL_FRIENDS);
