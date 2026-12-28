@@ -7,10 +7,28 @@
 - **Live Web App:** [https://larch-phi.vercel.app](https://larch-phi.vercel.app)
 - **Live Interactive Demo:** [https://larch-phi.vercel.app/demo](https://larch-phi.vercel.app/demo)
 - **Direct Android APK & QR Download:** [https://larch-phi.vercel.app/download](https://larch-phi.vercel.app/download) (also attached to GitHub Releases `v1.1.0`)
-- **Demo Video (Live Sarvam Integration):** [https://youtu.be/y6b3HzFojAw](https://youtu.be/y6b3HzFojAw)
+- **Keynote Demo Video (Live Sarvam Integration, Voiced with Sarvam TTS Girish):** [https://youtu.be/UNhgWubwHMw](https://youtu.be/UNhgWubwHMw)
 - **Unassisted Real-User Gym Test (Android APK):** [https://youtu.be/KDeyXMMu8VU](https://youtu.be/KDeyXMMu8VU)
 
 Larch is a mobile-first gym habit companion, multilingual voice logger, and mutual-friends lifting community built for **Track 02 (Hit the Gym)** of the **Sarvam AI Year-End Hackathon**. Named after the mountain conifer that sheds its needles to survive winter and grows fresh golden needles every spring, Larch is built around **resting without quitting**: calm daylight and obsidian-amber craft, hands-free logging across **10 Indian languages + English**, permanent personal checkpoints that never reset, on-device visual privacy, and real-friends accountability.
+
+## Product Showcase
+
+| Flagship Editorial Site & Live Gym Trail | 9:16 Story Card with Glowing Muscle Anatomy |
+|---|---|
+| ![Flagship Gym Trail](docs/screenshots/01-flagship-gym-trail.jpg) | ![9:16 Story Card Anatomy](docs/screenshots/02-story-card-anatomy.jpg) |
+
+| Connect Feed Live Mayura Translation (Malayalam -> English) | Direct Android APK (`v1.1.0`) & Scannable QR |
+|---|---|
+| ![Connect Live Mayura Translation](docs/screenshots/03-connect-mayura-translate.jpg) | ![Download Larch Mobile APK QR](docs/screenshots/04-download-apk-qr.jpg) |
+
+## Real Gym-Floor User Test -> Shipped v1.1.0 Iteration
+
+Before shipping `v1.1.0`, we handed the compiled Android APK to a real gym-goer on the gym floor with zero prior explanation ([unassisted 3m21s recording](https://youtu.be/KDeyXMMu8VU)) and shipped four direct product fixes from his friction points:
+1. **Removed Plan Clutter:** Collapsed starter splits by default and separated `Rotation | Fixed Week | Specials` so beginners are never overwhelmed on first open.
+2. **Replaced Clunky Voice Cards with a Floating `Speak to Log` Dock:** Swapped heavy inline voice forms for a single compact assistant dock triggered from the top-right `Voice` button, plus an inline reflection mic powered by Sarvam Dictate.
+3. **Added 7-Day Split Calendar & Custom Template Popover:** Added an interactive calendar strip and clean split switcher directly inside `Log` so lifters can switch days without rebuilding routines.
+4. **Searchable 1,326+ Catalog with Inline `Add Your Own`:** Eliminated hardcoded quick-pick chips in favor of full-catalog search with instant custom lift creation persisted to IndexedDB, plus zero-match Discover invite/import recovery.
 
 ---
 
@@ -31,7 +49,7 @@ flowchart TD
     end
 
     subgraph EdgeAPI["Vercel Serverless Boundary (api/sarvam/*)"]
-        GUARD["Zod Strict + Origin Allowlist + Rate Limiter + 60/Day Cap + LRU Cache"]
+        GUARD["Zod Strict + Origin Allowlist + Rate Limiter + 250/Day Cap + LRU Cache"]
         FALLBACK["Deterministic Offline Fallback (Zero Key Exposure)"]
     end
 
@@ -83,17 +101,17 @@ flowchart TD
 
 ## All 11 Sarvam AI Integrations (Server-Side Only)
 
-Every Sarvam API call runs inside Web Standard serverless routes (`api/sarvam/*`) with strict Zod `.strict()` validation, CORS allowlist, magic-byte upload checks, per-IP sliding-window rate limiting, a configurable daily live budget cap (`SARVAM_DAILY_LIVE_CAP`, default `60/day`), bounded LRU response caching, and deterministic offline fallback. `SARVAM_API_KEY` never enters client JavaScript.
+Every Sarvam API call runs inside Web Standard serverless routes (`api/sarvam/*`) with strict Zod `.strict()` validation, CORS allowlist, magic-byte upload checks, per-IP sliding-window rate limiting, a configurable daily live budget cap (`SARVAM_DAILY_LIVE_CAP`, default `250/day`), bounded LRU response caching, and deterministic offline fallback. `SARVAM_API_KEY` never enters client JavaScript.
 
 | # | Sarvam Product | Server Route & UI Caller | SDK / API Used | Verified Live Prod | Role in Larch |
 |---|---|---|---|---|---|
 | 1 | **Sarvam 105B** | `POST /api/sarvam/parse-workout` (`LogTab.tsx`) | `sarvam-105b-conversations` (`/v2/chat/completions`) | `944ms` (live) | Parses Hinglish/Indic gym logs into structured exercises, sets, target muscles, and weight-free milestones |
-| 2 | **Sarvam Prism** | `POST /api/sarvam/readiness` (`api/sarvam/readiness.ts`) | `sarvam-prism` (`/v2/systemone`) | `726ms` (live) | Calibrated pre-session readiness triage (`push`, `steady`, `go_easy`) with confidence scores |
+| 2 | **Sarvam Prism** | `POST /api/sarvam/readiness` (`PlanTab.tsx`) | `sarvam-prism` (`/v2/systemone`) | `726ms` (live) | System-1 weekly pacing triage (`push`, `steady`, `go_easy`) paired directly with Cowork Weekly Coach inside `Specials` |
 | 3 | **Saaras** | `POST /api/sarvam/transcribe` (`LogTab.tsx`) | `saaras:v4` (`/speech-to-text`, `mode=codemix`) | `1,384ms` (live) | Hands-free gym voice transcription in 10 Indian languages + gym `keyterms` + post-ASR homophone guard |
 | 4 | **Bulbul** | `POST /api/sarvam/cheer` (`SettingsDrawer.tsx`, `FinishCelebrationSheet.tsx`) | `bulbul:v3` / configurable `SARVAM_TTS_MODEL` (`/text-to-speech`, tested with Sarvam's latest TTS model) | `1,893ms` (live) | Expressive multilingual partner milestone voice cheers across all 10 Indian languages |
 | 5 | **Document AI** | `POST /api/sarvam/import-split` (`Stage2PersonalizeSheet.tsx`, `LogTab.tsx`) | `sarvam-vision-v1` (`/doc-ai/v1/job/parse`) | `2,889ms` (live) | Parses printed or handwritten trainer split sheets (multipart `image`/`file`) into selectable workout days |
 | 6 | **Mayura / Sarvam Translate** | `POST /api/sarvam/translate` (`ClubTab.tsx`, `ClubProfileModal.tsx`) | `mayura:v1` / `sarvam-translate:v1` (`/translate` + `/text-lid`) | `734ms` (live) | 1-tap Connect feed and profile reflection translation across Malayalam, Marathi, Tamil, Hindi, Telugu, and all 10 Indian languages + English |
-| 7 | **Dictate** | `POST /api/sarvam/dictate` (`api/sarvam/dictate.ts`) | `/v2/dictate` (`mode=codemix`, `preset=clean`, gym vocabulary) | `1,791ms` (live) | Cleans raw spoken post-workout reflections into crisp, punctuated checkpoint notes with post-ASR guard |
+| 7 | **Dictate** | `POST /api/sarvam/dictate` (`LogTab.tsx`) | `/v2/dictate` (`mode=codemix`, `preset=clean`, gym vocabulary) | `1,791ms` (live) | Inline reflection microphone inside `Log` that cleans raw spoken workout notes into crisp punctuated reflections with post-ASR guard |
 | 8 | **Token Factory** | `POST /api/sarvam/journey-wrap` (`DeepJourneyView.tsx`) | `gemma4` (`/v2/chat/completions`, `deepseekv4.1-flash-1017` fallback) | `1,167ms` (live) | Synthesizes editorial checkpoint journey wraps and Event Prep pacing cues |
 | 9 | **Content Studio** | `POST /api/sarvam/content-studio` (`ContentStudioModal.tsx`, `SettingsDrawer.tsx`) | `/dubbing/jobs` (`voice_cloning: true`, `od-IN -> or-IN`), `/voices`, `/voices/clone` | `722ms` (live) | Multilingual milestone audio dubbing jobs and consented personal partner voice cheers |
 | 10 | **Voice Agents (Samvaad)** | `GET / POST /api/sarvam/voice-agent` (`VoicePartnerModal.tsx`) | Samvaad App Runtime (`https://apps.sarvam.ai/api/app-runtime` signed WebSocket bootstrap + `https://apps.sarvam.ai/api/app-authoring` via `X-API-Key`) + `Saaras v4` + `/v2/responses` + `Bulbul` | `4,666ms` (live) | Hands-free spoken 1-to-1 "Larch Partner" post-workout check-in dialogue in all 10 Indian languages |
@@ -147,7 +165,7 @@ git config core.hooksPath .githooks
 ```bash
 cp .env.example .env.local
 ```
-Set `SARVAM_API_KEY` in `.env.local` (gitignored, never committed). Optional `SARVAM_DAILY_LIVE_CAP` (default `60`), Samvaad (`SARVAM_ORG_ID`, `SARVAM_WORKSPACE_ID`, `SARVAM_VOICE_AGENT_APP_ID`), Cowork (`SARVAM_COWORK_AGENT_ID`), and Supabase (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) variables are supported; if omitted, Larch runs offline-first with realistic seeded friends and checkpoints automatically.
+Set `SARVAM_API_KEY` in `.env.local` (gitignored, never committed). Optional `SARVAM_DAILY_LIVE_CAP` (default `250`), Samvaad (`SARVAM_ORG_ID`, `SARVAM_WORKSPACE_ID`, `SARVAM_VOICE_AGENT_APP_ID`), Cowork (`SARVAM_COWORK_AGENT_ID`), and Supabase (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`) variables are supported; if omitted, Larch runs offline-first with realistic seeded friends and checkpoints automatically.
 
 ### 4. Start Local Dev Server (Flagship Site + Demo + Local `/api/sarvam/*` Proxy)
 ```bash

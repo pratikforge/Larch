@@ -8,7 +8,7 @@ export const textRateLimiter = new SlidingWindowRateLimiter(12, 60_000);
 export const mediaRateLimiter = new SlidingWindowRateLimiter(6, 60_000);
 export const coworkRateLimiter = new SlidingWindowRateLimiter(3, 60_000);
 
-const DEFAULT_DAILY_LIVE_CAP = 60;
+const DEFAULT_DAILY_LIVE_CAP = 250;
 let dailyLiveWindowUtc = '';
 let dailyLiveCallsUsed = 0;
 

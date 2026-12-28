@@ -26,6 +26,7 @@ import {
   type MuscleGroup,
   type MuscleIntensityMap,
   type PlanMode,
+  type ReadinessResponse,
   type RoutineExerciseSpec,
   type UserProfile,
   type WorkoutCheckpoint,
@@ -37,7 +38,7 @@ import {
   loadExerciseCatalog,
   searchExerciseCatalog,
 } from '../../lib/proLifter';
-import { fetchCoworkWeeklyPlan } from '../../lib/sarvamClient';
+import { fetchCoworkWeeklyPlan, fetchReadiness } from '../../lib/sarvamClient';
 import { computeDaysOut, createEmptyMuscleMap } from '../../lib/workoutLogic';
 import { ModalShell } from '../common/ModalShell';
 import { MuscleHeatmap } from '../common/MuscleHeatmap';
@@ -180,6 +181,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
   const [swappingBundleId, setSwappingBundleId] = useState<string | null>(null);
   const [starterPlansOpen, setStarterPlansOpen] = useState(false);
   const [coworkPlan, setCoworkPlan] = useState<CoworkPlanResponse | null>(null);
+  const [prismPacing, setPrismPacing] = useState<ReadinessResponse | null>(null);
   const [coworkLoading, setCoworkLoading] = useState(false);
 
   // Customization modals
@@ -329,16 +331,26 @@ export const PlanTab: React.FC<PlanTabProps> = ({
   const handleAskCowork = async () => {
     setCoworkLoading(true);
     try {
-      const res = await fetchCoworkWeeklyPlan({
-        userName: profile.name,
-        totalCheckpoints: checkpoints.length,
-        weeklyDone,
-        weeklyRhythm: profile.weeklyRhythm,
-        topMuscles,
-        eventPrepName: profile.activeEventPrep?.name,
-        daysOut,
-        languageCode: activeLanguage,
-      });
+      const loadRatio = profile.weeklyRhythm > 0 ? weeklyDone / profile.weeklyRhythm : 0;
+      const [pacingRes, res] = await Promise.all([
+        fetchReadiness({
+          energy: loadRatio >= 1 ? 'medium' : 'high',
+          soreness: loadRatio >= 1 ? 'mild' : 'fresh',
+          sleep: 'good',
+          sessionsThisWeek: weeklyDone,
+        }),
+        fetchCoworkWeeklyPlan({
+          userName: profile.name,
+          totalCheckpoints: checkpoints.length,
+          weeklyDone,
+          weeklyRhythm: profile.weeklyRhythm,
+          topMuscles,
+          eventPrepName: profile.activeEventPrep?.name,
+          daysOut,
+          languageCode: activeLanguage,
+        }),
+      ]);
+      setPrismPacing(pacingRes);
       setCoworkPlan(res);
     } finally {
       setCoworkLoading(false);
@@ -1183,6 +1195,15 @@ export const PlanTab: React.FC<PlanTabProps> = ({
               <p className="mt-1.5 text-[13px] leading-[1.55] font-medium text-[var(--ink-muted)]">
                 {coworkPlan.encouragement}
               </p>
+              {prismPacing && (
+                <p className="mt-2 border-t border-[var(--border-subtle)] pt-2 text-[11.5px] font-semibold text-[var(--ink-muted)]">
+                  <span className="font-mono text-[10.5px] font-bold tracking-[0.06em] text-[var(--brand-primary)] uppercase">
+                    Pacing ({prismPacing.decision.replace('_', ' ')})
+                  </span>
+                  {' · '}
+                  {prismPacing.partnerNote}
+                </p>
+              )}
             </div>
 
             <div className="flex flex-col gap-3">
