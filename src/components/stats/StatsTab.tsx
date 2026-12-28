@@ -235,7 +235,8 @@ export const StatsTab: React.FC<StatsTabProps> = ({
         weeklyRhythm: profile.weeklyRhythm,
         topMuscles,
         eventPrepName: profile.activeEventPrep?.name,
-        daysOut: daysOut ?? undefined,
+        daysOut:
+          typeof daysOut === 'number' ? Math.min(1000, Math.max(0, daysOut)) : undefined,
         languageCode: activeLanguage,
       });
       setCoworkData(res);

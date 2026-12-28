@@ -83,10 +83,18 @@ public class MainActivity extends BridgeActivity {
                     runOnUiThread(() -> {
                         if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.RECORD_AUDIO)
                             == PackageManager.PERMISSION_GRANTED) {
-                            request.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                            try {
+                                request.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                            } catch (IllegalStateException ignored) {
+                                // Request already canceled by WebView lifecycle
+                            }
                         } else {
                             if (pendingWebAudioRequest != null) {
-                                pendingWebAudioRequest.deny();
+                                try {
+                                    pendingWebAudioRequest.deny();
+                                } catch (IllegalStateException ignored) {
+                                    // Previous request already closed
+                                }
                             }
                             pendingWebAudioRequest = request;
                             ActivityCompat.requestPermissions(
@@ -96,6 +104,16 @@ public class MainActivity extends BridgeActivity {
                             );
                         }
                     });
+                }
+
+                @Override
+                public void onPermissionRequestCanceled(final PermissionRequest request) {
+                    runOnUiThread(() -> {
+                        if (pendingWebAudioRequest == request) {
+                            pendingWebAudioRequest = null;
+                        }
+                    });
+                    super.onPermissionRequestCanceled(request);
                 }
             });
         }
@@ -122,6 +140,12 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onDestroy() {
+        pendingWebAudioRequest = null;
+        super.onDestroy();
+    }
+
+    @Override
     public void onRequestPermissionsResult(
         int requestCode,
         @NonNull String[] permissions,
@@ -131,10 +155,14 @@ public class MainActivity extends BridgeActivity {
         if (requestCode == REQ_RECORD_AUDIO && pendingWebAudioRequest != null) {
             PermissionRequest req = pendingWebAudioRequest;
             pendingWebAudioRequest = null;
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                req.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
-            } else {
-                req.deny();
+            try {
+                if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    req.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+                } else {
+                    req.deny();
+                }
+            } catch (IllegalStateException ignored) {
+                // WebView already canceled this permission request
             }
         }
     }
