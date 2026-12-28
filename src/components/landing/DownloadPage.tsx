@@ -11,7 +11,7 @@ export interface DownloadPageProps {
 
 const GITHUB_URL = 'https://github.com/pratikforge/Larch';
 const ANDROID_APK_HREF = '/downloads/Larch-v1.0.apk';
-const ANDROID_APK_FILENAME = 'Larch-v1.1.0.apk';
+const ANDROID_APK_FILENAME = 'Larch-v1.1.1.apk';
 
 const AndroidMark: React.FC<{ className?: string }> = ({ className = '' }) => (
   <svg
