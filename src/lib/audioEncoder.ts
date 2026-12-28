@@ -1,0 +1,525 @@
+/**
+ * Cross-browser microphone capture and 16 kHz mono 16-bit PCM WAV encoder.
+ * Produces RIFF/WAVE audio universally accepted by Sarvam Saaras v4 and Dictate v2,
+ * avoiding browser MediaRecorder container/MIME mismatches (e.g. audio/webm;codecs=opus).
+ */
+
+export interface DetectedAudioFormat {
+  mimeType: string;
+  ext: string;
+}
+
+export interface VoiceCaptureResult {
+  blob: Blob;
+  durationMs: number;
+  peakRms: number;
+  hasAudio: boolean;
+  mimeType: string;
+}
+
+export interface VoiceCaptureOptions {
+  maxDurationMs?: number;
+  targetSampleRate?: number;
+  onLevel?: (level: number) => void;
+  onTick?: (elapsedSeconds: number) => void;
+  onAutoStop?: (result: VoiceCaptureResult) => void;
+}
+
+export interface VoiceCaptureSession {
+  stop: () => Promise<VoiceCaptureResult>;
+  cancel: () => void;
+}
+
+const DEFAULT_TARGET_SAMPLE_RATE = 16_000;
+const MIN_PEAK_RMS_FOR_SPEECH = 0.003;
+const MIN_DURATION_MS = 250;
+
+/**
+ * Strips MIME parameters such as `;codecs=opus` so upstream APIs receive a clean base type.
+ */
+export function stripMimeParams(mime: string | null | undefined): string {
+  if (!mime) return '';
+  return mime.split(';')[0].trim().toLowerCase();
+}
+
+function matchesAscii(bytes: Uint8Array, offset: number, text: string): boolean {
+  if (bytes.length < offset + text.length) return false;
+  for (let i = 0; i < text.length; i += 1) {
+    if (bytes[offset + i] !== text.charCodeAt(i)) return false;
+  }
+  return true;
+}
+
+/**
+ * Derives authoritative canonical MIME type and file extension from verified audio magic bytes.
+ */
+export function detectAudioFormatFromBytes(bytes: Uint8Array): DetectedAudioFormat | null {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 3) {
+    return null;
+  }
+  // WAV: RIFF....WAVE
+  if (matchesAscii(bytes, 0, 'RIFF') && matchesAscii(bytes, 8, 'WAVE')) {
+    return { mimeType: 'audio/wav', ext: 'wav' };
+  }
+  // WebM / Matroska: 1A 45 DF A3
+  if (
+    bytes.length >= 4 &&
+    bytes[0] === 0x1a &&
+    bytes[1] === 0x45 &&
+    bytes[2] === 0xdf &&
+    bytes[3] === 0xa3
+  ) {
+    return { mimeType: 'audio/webm', ext: 'webm' };
+  }
+  // OGG: OggS
+  if (matchesAscii(bytes, 0, 'OggS')) {
+    return { mimeType: 'audio/ogg', ext: 'ogg' };
+  }
+  // MP4 / M4A: ....ftyp
+  if (matchesAscii(bytes, 4, 'ftyp')) {
+    return { mimeType: 'audio/mp4', ext: 'm4a' };
+  }
+  // MP3: ID3 or frame sync
+  if (
+    matchesAscii(bytes, 0, 'ID3') ||
+    (bytes[0] === 0xff && (bytes[1] === 0xfb || bytes[1] === 0xf3 || bytes[1] === 0xf2))
+  ) {
+    return { mimeType: 'audio/mpeg', ext: 'mp3' };
+  }
+  return null;
+}
+
+/**
+ * Picks a matching filename extension for a Blob so FormData uploads stay aligned with its MIME.
+ */
+export function inferAudioFilename(blob: Blob, baseName = 'voice-log'): string {
+  const cleanMime = stripMimeParams(blob.type);
+  if (cleanMime.includes('wav')) return `${baseName}.wav`;
+  if (cleanMime.includes('ogg')) return `${baseName}.ogg`;
+  if (cleanMime.includes('mp4') || cleanMime.includes('m4a')) return `${baseName}.m4a`;
+  if (cleanMime.includes('mpeg') || cleanMime.includes('mp3')) return `${baseName}.mp3`;
+  return `${baseName}.webm`;
+}
+
+/**
+ * Linearly resamples mono Float32 PCM [-1, 1] from inputRate to outputRate (default 16 kHz)
+ * and quantizes to signed 16-bit PCM.
+ */
+export function resampleToPcm16(
+  input: Float32Array,
+  inputRate: number,
+  outputRate = DEFAULT_TARGET_SAMPLE_RATE,
+): Int16Array {
+  if (input.length === 0 || inputRate <= 0 || outputRate <= 0) {
+    return new Int16Array(0);
+  }
+  const ratio = inputRate / outputRate;
+  const outputLength = Math.max(1, Math.floor(input.length / ratio));
+  const pcm = new Int16Array(outputLength);
+  for (let i = 0; i < outputLength; i += 1) {
+    const index = i * ratio;
+    const before = Math.floor(index);
+    const after = Math.min(before + 1, input.length - 1);
+    const weight = index - before;
+    const interpolated = input[before] * (1 - weight) + input[after] * weight;
+    const clamped = Math.max(-1, Math.min(1, interpolated));
+    pcm[i] = clamped < 0 ? Math.round(clamped * 0x8000) : Math.round(clamped * 0x7fff);
+  }
+  return pcm;
+}
+
+function writeAscii(view: DataView, offset: number, text: string): void {
+  for (let i = 0; i < text.length; i += 1) {
+    view.setUint8(offset + i, text.charCodeAt(i));
+  }
+}
+
+/**
+ * Wraps signed 16-bit mono PCM samples into a standards-compliant RIFF/WAVE Blob.
+ */
+export function encodePcm16Wav(
+  samples: Int16Array,
+  sampleRate = DEFAULT_TARGET_SAMPLE_RATE,
+): Blob {
+  const numChannels = 1;
+  const bitsPerSample = 16;
+  const byteRate = (sampleRate * numChannels * bitsPerSample) / 8;
+  const blockAlign = (numChannels * bitsPerSample) / 8;
+  const dataByteLength = samples.length * 2;
+
+  const buffer = new ArrayBuffer(44 + dataByteLength);
+  const view = new DataView(buffer);
+
+  writeAscii(view, 0, 'RIFF');
+  view.setUint32(4, 36 + dataByteLength, true);
+  writeAscii(view, 8, 'WAVE');
+  writeAscii(view, 12, 'fmt ');
+  view.setUint32(16, 16, true); // PCM fmt chunk size
+  view.setUint16(20, 1, true); // AudioFormat = 1 (PCM)
+  view.setUint16(22, numChannels, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, byteRate, true);
+  view.setUint16(32, blockAlign, true);
+  view.setUint16(34, bitsPerSample, true);
+  writeAscii(view, 36, 'data');
+  view.setUint32(40, dataByteLength, true);
+
+  let offset = 44;
+  for (let i = 0; i < samples.length; i += 1) {
+    view.setInt16(offset, samples[i], true);
+    offset += 2;
+  }
+
+  return new Blob([buffer], { type: 'audio/wav' });
+}
+
+function mergeFloat32Chunks(chunks: Float32Array[]): Float32Array {
+  let total = 0;
+  for (const chunk of chunks) {
+    total += chunk.length;
+  }
+  const merged = new Float32Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    merged.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return merged;
+}
+
+function getAudioContextCtor(): (typeof AudioContext) | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as {
+    AudioContext?: typeof AudioContext;
+    webkitAudioContext?: typeof AudioContext;
+  };
+  return win.AudioContext ?? win.webkitAudioContext ?? null;
+}
+
+/**
+ * Attempts to decode an arbitrary audio Blob (WebM, MP4, OGG) into a clean 16 kHz mono WAV.
+ * Falls back cleanly to a parameter-stripped Blob if Web Audio decoding is unavailable.
+ */
+export async function decodeBlobToWav16k(
+  blob: Blob,
+  targetSampleRate = DEFAULT_TARGET_SAMPLE_RATE,
+): Promise<Blob> {
+  const cleanMime = stripMimeParams(blob.type);
+  if (cleanMime === 'audio/wav') {
+    return blob;
+  }
+  const AudioCtx = getAudioContextCtor();
+  if (!AudioCtx || typeof blob.arrayBuffer !== 'function') {
+    return cleanMime && cleanMime !== blob.type ? new Blob([blob], { type: cleanMime }) : blob;
+  }
+
+  const ctx = new AudioCtx();
+  try {
+    const rawBuffer = await blob.arrayBuffer();
+    const decoded = await ctx.decodeAudioData(rawBuffer.slice(0));
+    const channelCount = decoded.numberOfChannels;
+    const frameCount = decoded.length;
+    const mono = new Float32Array(frameCount);
+
+    for (let ch = 0; ch < channelCount; ch += 1) {
+      const data = decoded.getChannelData(ch);
+      for (let i = 0; i < frameCount; i += 1) {
+        mono[i] += data[i] / channelCount;
+      }
+    }
+
+    const pcm16 = resampleToPcm16(mono, decoded.sampleRate, targetSampleRate);
+    return encodePcm16Wav(pcm16, targetSampleRate);
+  } catch {
+    return cleanMime && cleanMime !== blob.type ? new Blob([blob], { type: cleanMime }) : blob;
+  } finally {
+    void ctx.close().catch(() => {});
+  }
+}
+
+function pickSupportedRecorderMime(): string | undefined {
+  if (typeof MediaRecorder === 'undefined' || typeof MediaRecorder.isTypeSupported !== 'function') {
+    return undefined;
+  }
+  const candidates = [
+    'audio/webm;codecs=opus',
+    'audio/webm',
+    'audio/mp4',
+    'audio/ogg;codecs=opus',
+    'audio/ogg',
+  ];
+  for (const mime of candidates) {
+    if (MediaRecorder.isTypeSupported(mime)) {
+      return mime;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Starts a cross-browser voice capture session that outputs a clean 16 kHz mono WAV Blob
+ * and emits real-time RMS audio levels for responsive equalizer bars.
+ */
+export async function createVoiceCaptureSession(
+  options: VoiceCaptureOptions = {},
+): Promise<VoiceCaptureSession> {
+  if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+    const err = new Error('Microphone unavailable in this browser.');
+    err.name = 'NotSupportedError';
+    throw err;
+  }
+
+  const maxDurationMs = options.maxDurationMs ?? 30_000;
+  const targetSampleRate = options.targetSampleRate ?? DEFAULT_TARGET_SAMPLE_RATE;
+
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+    },
+  });
+
+  const startedAt = Date.now();
+  let finished = false;
+  let peakRms = 0;
+
+  let maxTimer: number | null = null;
+  let tickTimer: number | null = null;
+
+  const stopTracks = () => {
+    stream.getTracks().forEach((track) => track.stop());
+  };
+
+  const clearTimers = () => {
+    if (maxTimer !== null) {
+      window.clearTimeout(maxTimer);
+      maxTimer = null;
+    }
+    if (tickTimer !== null) {
+      window.clearInterval(tickTimer);
+      tickTimer = null;
+    }
+  };
+
+  if (options.onTick && typeof window !== 'undefined') {
+    options.onTick(0);
+    tickTimer = window.setInterval(() => {
+      options.onTick?.(Math.floor((Date.now() - startedAt) / 1000));
+    }, 500);
+  }
+
+  // Primary path: Web Audio API direct PCM16 -> 16 kHz mono WAV capture (universal across browsers)
+  const AudioCtx = getAudioContextCtor();
+  if (AudioCtx) {
+    try {
+      const audioCtx = new AudioCtx();
+      if (audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+      }
+      const source = audioCtx.createMediaStreamSource(stream);
+      const analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 512;
+
+      const processor = audioCtx.createScriptProcessor(4096, 1, 1);
+      const silentGain = audioCtx.createGain();
+      silentGain.gain.value = 0;
+
+      const pcmChunks: Float32Array[] = [];
+      const timeDomain = new Float32Array(analyser.fftSize);
+
+      processor.onaudioprocess = (event: AudioProcessingEvent) => {
+        if (finished) return;
+        const inputData = event.inputBuffer.getChannelData(0);
+        const copy = new Float32Array(inputData.length);
+        copy.set(inputData);
+        pcmChunks.push(copy);
+
+        // Compute RMS loudness for real-time meter and silence detection
+        let sumSq = 0;
+        for (let i = 0; i < copy.length; i += 1) {
+          sumSq += copy[i] * copy[i];
+        }
+        const rms = Math.sqrt(sumSq / Math.max(1, copy.length));
+        if (rms > peakRms) peakRms = rms;
+
+        if (options.onLevel) {
+          analyser.getFloatTimeDomainData(timeDomain);
+          let meterSum = 0;
+          for (let i = 0; i < timeDomain.length; i += 1) {
+            meterSum += timeDomain[i] * timeDomain[i];
+          }
+          const meterRms = Math.sqrt(meterSum / Math.max(1, timeDomain.length));
+          const normalized = Math.min(1, Math.max(rms, meterRms) * 6.5);
+          options.onLevel(normalized);
+        }
+      };
+
+      source.connect(analyser);
+      source.connect(processor);
+      processor.connect(silentGain);
+      silentGain.connect(audioCtx.destination);
+
+      const teardownAudio = () => {
+        clearTimers();
+        try {
+          processor.onaudioprocess = null;
+          processor.disconnect();
+          analyser.disconnect();
+          source.disconnect();
+          silentGain.disconnect();
+        } catch {
+          // Safe teardown
+        }
+        stopTracks();
+        void audioCtx.close().catch(() => {});
+        options.onLevel?.(0);
+      };
+
+      const stop = async (): Promise<VoiceCaptureResult> => {
+        if (finished) {
+          return {
+            blob: encodePcm16Wav(new Int16Array(0), targetSampleRate),
+            durationMs: 0,
+            peakRms: 0,
+            hasAudio: false,
+            mimeType: 'audio/wav',
+          };
+        }
+        finished = true;
+        const durationMs = Math.max(0, Date.now() - startedAt);
+        const inputSampleRate = audioCtx.sampleRate || 48_000;
+        teardownAudio();
+
+        const merged = mergeFloat32Chunks(pcmChunks);
+        const pcm16 = resampleToPcm16(merged, inputSampleRate, targetSampleRate);
+        const wavBlob = encodePcm16Wav(pcm16, targetSampleRate);
+        const hasAudio =
+          pcm16.length > 0 && durationMs >= MIN_DURATION_MS && peakRms >= MIN_PEAK_RMS_FOR_SPEECH;
+
+        return {
+          blob: wavBlob,
+          durationMs,
+          peakRms,
+          hasAudio,
+          mimeType: 'audio/wav',
+        };
+      };
+
+      const cancel = () => {
+        if (finished) return;
+        finished = true;
+        pcmChunks.length = 0;
+        teardownAudio();
+      };
+
+      if (typeof window !== 'undefined' && maxDurationMs > 0) {
+        maxTimer = window.setTimeout(() => {
+          if (!finished) {
+            void stop().then((res) => options.onAutoStop?.(res));
+          }
+        }, maxDurationMs);
+      }
+
+      return { stop, cancel };
+    } catch {
+      // Fall through cleanly to MediaRecorder fallback if AudioContext setup fails
+    }
+  }
+
+  // Fallback path: MediaRecorder (with proper timeslice + clean MIME / WAV decoding)
+  if (typeof MediaRecorder === 'undefined') {
+    clearTimers();
+    stopTracks();
+    const err = new Error('Audio recording is not supported in this browser.');
+    err.name = 'NotSupportedError';
+    throw err;
+  }
+
+  const preferredMime = pickSupportedRecorderMime();
+  const recorder = preferredMime
+    ? new MediaRecorder(stream, { mimeType: preferredMime })
+    : new MediaRecorder(stream);
+  const chunks: BlobPart[] = [];
+
+  recorder.ondataavailable = (event) => {
+    if (event.data && event.data.size > 0) {
+      chunks.push(event.data);
+    }
+  };
+
+  let stopPromise: Promise<VoiceCaptureResult> | null = null;
+
+  const stop = (): Promise<VoiceCaptureResult> => {
+    if (stopPromise) return stopPromise;
+    finished = true;
+    clearTimers();
+
+    stopPromise = new Promise<VoiceCaptureResult>((resolve) => {
+      recorder.onstop = async () => {
+        stopTracks();
+        const durationMs = Math.max(0, Date.now() - startedAt);
+        const rawMime = stripMimeParams(recorder.mimeType || preferredMime || 'audio/webm') || 'audio/webm';
+        const rawBlob = new Blob(chunks, { type: rawMime });
+        const wavOrCleanBlob = rawBlob.size > 0 ? await decodeBlobToWav16k(rawBlob, targetSampleRate) : rawBlob;
+        const finalMime = stripMimeParams(wavOrCleanBlob.type) || rawMime;
+        resolve({
+          blob: wavOrCleanBlob,
+          durationMs,
+          peakRms: rawBlob.size > 0 ? 0.1 : 0,
+          hasAudio: wavOrCleanBlob.size > 44 && durationMs >= MIN_DURATION_MS,
+          mimeType: finalMime,
+        });
+      };
+
+      if (recorder.state === 'recording') {
+        try {
+          recorder.requestData?.();
+        } catch {
+          // Ignore if not supported
+        }
+        recorder.stop();
+      } else {
+        stopTracks();
+        const rawMime = stripMimeParams(recorder.mimeType || preferredMime || 'audio/webm') || 'audio/webm';
+        const rawBlob = new Blob(chunks, { type: rawMime });
+        resolve({
+          blob: rawBlob,
+          durationMs: Math.max(0, Date.now() - startedAt),
+          peakRms: rawBlob.size > 0 ? 0.1 : 0,
+          hasAudio: rawBlob.size > 44,
+          mimeType: rawMime,
+        });
+      }
+    });
+
+    return stopPromise;
+  };
+
+  const cancel = () => {
+    if (finished) return;
+    finished = true;
+    clearTimers();
+    recorder.onstop = null;
+    if (recorder.state === 'recording') {
+      try {
+        recorder.stop();
+      } catch {
+        // Safe cancel
+      }
+    }
+    stopTracks();
+  };
+
+  recorder.start(250);
+
+  if (typeof window !== 'undefined' && maxDurationMs > 0) {
+    maxTimer = window.setTimeout(() => {
+      if (!finished) {
+        void stop().then((res) => options.onAutoStop?.(res));
+      }
+    }, maxDurationMs);
+  }
+
+  return { stop, cancel };
+}

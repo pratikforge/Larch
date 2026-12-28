@@ -209,7 +209,7 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
         if (streamRef.current === stream) {
           streamRef.current = null;
         }
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         setRefBlob(blob);
         setRefLabel('Recorded voice clip ready');
         setRecordingRef(false);

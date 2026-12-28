@@ -49,14 +49,14 @@ export const ClubProfileModal: React.FC<ClubProfileModalProps> = ({
   const [translatingId, setTranslatingId] = useState<string | null>(null);
 
   const handleToggleTranslate = async (post: ClubPost) => {
-    if (showingTranslated[post.id]) {
-      setShowingTranslated((prev) => ({ ...prev, [post.id]: false }));
-      return;
-    }
     const postLang = post.noteLanguageCode ?? 'en-IN';
     const targetLang: SupportedLanguageCode =
       postLang !== userLanguage ? userLanguage : userLanguage === 'en-IN' ? 'hi-IN' : 'en-IN';
     const key = `${post.id}:${targetLang}`;
+    if (showingTranslated[post.id] && translatedNotes[key]) {
+      setShowingTranslated((prev) => ({ ...prev, [post.id]: false }));
+      return;
+    }
     if (translatedNotes[key]) {
       setShowingTranslated((prev) => ({ ...prev, [post.id]: true }));
       return;

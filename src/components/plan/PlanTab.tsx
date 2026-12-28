@@ -279,7 +279,7 @@ export const PlanTab: React.FC<PlanTabProps> = ({
   const daysOut = activeEventDateISO ? computeDaysOut(activeEventDateISO) : undefined;
 
   const handleSaveSpecialGoal = async () => {
-    const cleanName = specialEventName.trim();
+    const cleanName = specialEventName.replace(/[<>]/g, '').trim();
     if (!cleanName || savingSpecial) return;
     const cleanDate =
       /^\d{4}-\d{2}-\d{2}$/.test(specialEventDate) ? specialEventDate : '2027-02-05';
@@ -346,7 +346,10 @@ export const PlanTab: React.FC<PlanTabProps> = ({
           weeklyRhythm: profile.weeklyRhythm,
           topMuscles,
           eventPrepName: profile.activeEventPrep?.name,
-          daysOut,
+          daysOut:
+            profile.activeEventPrep && typeof daysOut === 'number'
+              ? Math.min(1000, Math.max(0, daysOut))
+              : undefined,
           languageCode: activeLanguage,
         }),
       ]);

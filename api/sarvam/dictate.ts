@@ -5,6 +5,7 @@ import {
   SupportedLanguageCodeSchema,
 } from '../../src/contracts/schemas.js';
 import type { DictateNoteResponse, SupportedLanguageCode } from '../../src/contracts/types.js';
+import { detectAudioFormatFromBytes, stripMimeParams } from '../../src/lib/audioEncoder.js';
 import {
   normalizeGymTranscript,
   sanitizeUserText,
@@ -221,7 +222,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const audioFile = formData.get('audio');
+  const audioFile = formData.get('audio') ?? formData.get('file');
   if (!(audioFile instanceof Blob)) {
     return jsonResponse(
       { error: 'Missing audio file field' },
@@ -264,10 +265,14 @@ export async function POST(request: Request): Promise<Response> {
 
   const apiKey = getSarvamApiKey();
   if (apiKey) {
-    try {
-      const detectedMime =
-        audioFile.type || (bytes[0] === 0x52 && bytes[1] === 0x49 ? 'audio/wav' : 'audio/webm');
-      const ext = detectedMime.includes('wav')
+    const magicFmt = detectAudioFormatFromBytes(bytes);
+    const cleanedType = stripMimeParams(audioFile.type);
+    const detectedMime =
+      magicFmt?.mimeType ??
+      (cleanedType.startsWith('audio/') || cleanedType === 'video/webm' ? cleanedType : 'audio/wav');
+    const ext =
+      magicFmt?.ext ??
+      (detectedMime.includes('wav')
         ? 'wav'
         : detectedMime.includes('ogg')
           ? 'ogg'
@@ -275,8 +280,11 @@ export async function POST(request: Request): Promise<Response> {
             ? 'm4a'
             : detectedMime.includes('mpeg') || detectedMime.includes('mp3')
               ? 'mp3'
-              : 'webm';
+              : 'webm');
 
+    let sawValidEmptySpeech = false;
+
+    try {
       const upstreamForm = new FormData();
       upstreamForm.append(
         'file',
@@ -311,11 +319,13 @@ export async function POST(request: Request): Promise<Response> {
         };
 
         const rawText = normalizeGymTranscript(
-          String(data.raw_transcript ?? data.transcript ?? data.text ?? ''),
+          String(data.raw_transcript ?? data.transcript ?? data.text ?? '').replace(/\u2014/g, ', '),
           800,
         );
         const cleanText = normalizeGymTranscript(
-          String(data.formatted_text ?? data.clean_text ?? data.transcript ?? data.text ?? ''),
+          String(
+            data.formatted_text ?? data.clean_text ?? data.transcript ?? data.text ?? '',
+          ).replace(/\u2014/g, ', '),
           800,
         );
 
@@ -333,10 +343,89 @@ export async function POST(request: Request): Promise<Response> {
           serverCache.set(fingerprint, payload);
           return jsonResponse(payload, 200, gate.origin, gate.rateHeaders);
         }
+        sawValidEmptySpeech = true;
       }
     } catch {
-      // Fall back cleanly to local deterministic polish
+      // Fall through to Saaras STT fallback below
     }
+
+    // Secondary live fallback: Sarvam Saaras v4 STT + local filler cleanup
+    if (!sawValidEmptySpeech) {
+      try {
+        const sttForm = new FormData();
+        sttForm.append(
+          'file',
+          new Blob([new Uint8Array(bytes)], { type: detectedMime }),
+          `note.${ext}`,
+        );
+        sttForm.append('model', 'saaras:v4');
+        sttForm.append('mode', 'codemix');
+        sttForm.append('language_code', languageCode);
+
+        const sttRes = await fetchWithTimeout(
+          'https://api.sarvam.ai/speech-to-text',
+          {
+            method: 'POST',
+            headers: {
+              'api-subscription-key': apiKey,
+            },
+            body: sttForm,
+          },
+          14_000,
+        );
+
+        if (sttRes.ok) {
+          const sttData = (await sttRes.json()) as {
+            transcript?: string;
+            language_code?: string;
+          };
+          const rawText = normalizeGymTranscript(
+            String(sttData.transcript ?? '').replace(/\u2014/g, ', '),
+            800,
+          );
+          if (rawText.length >= 2) {
+            const cleanNote = normalizeGymTranscript(cleanSpokenFillers(rawText) || rawText, 800);
+            const payload = DictateNoteResponseSchema.parse({
+              rawTranscript: rawText,
+              cleanNote,
+              detectedLanguage:
+                sanitizeUserText(String(sttData.language_code ?? languageCode), 20) || languageCode,
+              modelUsed: 'saaras-v4-dictate-clean',
+              latencyMs: Math.max(1, Date.now() - startedAt),
+              cached: false,
+              fallbackUsed: false,
+            });
+            serverCache.set(fingerprint, payload);
+            return jsonResponse(payload, 200, gate.origin, gate.rateHeaders);
+          }
+          sawValidEmptySpeech = true;
+        }
+      } catch {
+        // Fall through to error response
+      }
+    }
+
+    if (sawValidEmptySpeech) {
+      return jsonResponse(
+        {
+          error: 'No speech detected in that clip. Try speaking a bit closer to the mic.',
+          code: 'NO_SPEECH',
+        },
+        422,
+        gate.origin,
+        gate.rateHeaders,
+      );
+    }
+
+    return jsonResponse(
+      {
+        error: 'Dictation service could not process that audio clip. Please try again.',
+        code: 'UPSTREAM_DICTATE_ERROR',
+      },
+      502,
+      gate.origin,
+      gate.rateHeaders,
+    );
   }
 
   const fallbackSample = SAMPLE_VOICE_CLIPS[0];

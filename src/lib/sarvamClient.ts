@@ -19,6 +19,7 @@ import type {
   VoiceAgentRequest,
   VoiceAgentResponse,
 } from '../contracts/types';
+import { inferAudioFilename } from './audioEncoder';
 import { resolveApiBaseUrl } from './nativeBridge';
 import { sanitizeUserText } from './sanitizer';
 import { recordSarvamCall } from './sarvamTelemetry';
@@ -259,7 +260,7 @@ export async function transcribeAudio(input: {
     let response: Response;
     if (input.audioBlob) {
       const form = new FormData();
-      form.append('audio', input.audioBlob, 'voice-log.webm');
+      form.append('audio', input.audioBlob, inferAudioFilename(input.audioBlob, 'voice-log'));
       if (input.languageCode) {
         form.append('languageCode', input.languageCode);
       }
@@ -277,7 +278,18 @@ export async function transcribeAudio(input: {
       });
     }
 
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (!response.ok) {
+      let serverMessage = `Voice transcription failed (HTTP ${response.status}).`;
+      try {
+        const errPayload = (await response.json()) as { error?: string };
+        if (typeof errPayload?.error === 'string' && errPayload.error.trim().length > 0) {
+          serverMessage = errPayload.error.trim();
+        }
+      } catch {
+        // Use default HTTP status message
+      }
+      throw new Error(serverMessage);
+    }
     const data: unknown = await response.json();
     if (!isTranscribeResponse(data)) throw new Error('Invalid transcribe payload');
     if (input.sampleId) {
@@ -292,7 +304,20 @@ export async function transcribeAudio(input: {
       languageCode: data.detectedLanguage,
     });
     return data;
-  } catch {
+  } catch (err) {
+    if (input.audioBlob) {
+      recordSarvamCall({
+        product: 'saaras',
+        route: '/api/sarvam/transcribe',
+        latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+        cached: false,
+        fallbackUsed: false,
+        languageCode: input.languageCode,
+      });
+      throw err instanceof Error
+        ? err
+        : new Error('Could not transcribe that audio clip. Please try again or type your sets.');
+    }
     const sample =
       SAMPLE_VOICE_CLIPS.find((c) => c.id === input.sampleId) ?? SAMPLE_VOICE_CLIPS[0];
     const fb: TranscribeResponse = {
@@ -604,7 +629,7 @@ export async function dictateGymNote(input: {
     let res: Response;
     if (input.audioBlob) {
       const form = new FormData();
-      form.append('audio', input.audioBlob, 'dictate-note.webm');
+      form.append('audio', input.audioBlob, inferAudioFilename(input.audioBlob, 'dictate-note'));
       form.append('languageCode', input.languageCode);
       res = await fetch(apiUrl('/api/sarvam/dictate'), {
         method: 'POST',
@@ -624,7 +649,18 @@ export async function dictateGymNote(input: {
       });
     }
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      let serverMessage = `Dictation failed (HTTP ${res.status}).`;
+      try {
+        const errPayload = (await res.json()) as { error?: string };
+        if (typeof errPayload?.error === 'string' && errPayload.error.trim().length > 0) {
+          serverMessage = errPayload.error.trim();
+        }
+      } catch {
+        // Use default HTTP status message
+      }
+      throw new Error(serverMessage);
+    }
     const data: unknown = await res.json();
     if (!isDictateNoteResponse(data)) throw new Error('Invalid dictate payload');
     if (cacheKey) {
@@ -639,7 +675,20 @@ export async function dictateGymNote(input: {
       languageCode: input.languageCode,
     });
     return data;
-  } catch {
+  } catch (err) {
+    if (input.audioBlob) {
+      recordSarvamCall({
+        product: 'dictate',
+        route: '/api/sarvam/dictate',
+        latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+        cached: false,
+        fallbackUsed: false,
+        languageCode: input.languageCode,
+      });
+      throw err instanceof Error
+        ? err
+        : new Error('Could not transcribe your reflection note. Please try again.');
+    }
     const sample =
       SAMPLE_VOICE_CLIPS.find((c) => c.id === input.sampleId) ?? SAMPLE_VOICE_CLIPS[0];
     const rawTranscript = sanitizeUserText(input.rawText ?? sample.transcript, 800);
@@ -846,7 +895,7 @@ export async function converseWithVoiceAgent(
     let res: Response;
     if (input.audioBlob) {
       const form = new FormData();
-      form.append('audio', input.audioBlob, 'voice-partner.webm');
+      form.append('audio', input.audioBlob, inferAudioFilename(input.audioBlob, 'voice-partner'));
       form.append('languageCode', input.languageCode);
       form.append('userName', sanitizeUserText(input.userName, 30) || 'Friend');
       form.append('checkpointCount', String(input.checkpointCount));

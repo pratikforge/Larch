@@ -541,7 +541,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
   const handleToggleTranslatePost = async (post: ClubPost) => {
     const targetLang = getPostTargetLang(post);
     const cacheKey = `${post.id}:${targetLang}`;
-    if (showingTranslated[post.id]) {
+    if (showingTranslated[post.id] && translatedPosts[cacheKey]) {
       setShowingTranslated((prev) => ({ ...prev, [post.id]: false }));
       return;
     }

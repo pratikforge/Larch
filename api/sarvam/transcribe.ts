@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { SampleIdRequestSchema, TranscribeResponseSchema } from '../../src/contracts/schemas.js';
 import type { TranscribeResponse } from '../../src/contracts/types.js';
+import { detectAudioFormatFromBytes, stripMimeParams } from '../../src/lib/audioEncoder.js';
 import {
   normalizeGymTranscript,
   sanitizeUserText,
@@ -103,7 +104,7 @@ export async function POST(request: Request): Promise<Response> {
     return jsonResponse({ error: 'Unable to read audio upload' }, 400, gate.origin, gate.rateHeaders);
   }
 
-  const audioFile = formData.get('audio');
+  const audioFile = formData.get('audio') ?? formData.get('file');
   if (!(audioFile instanceof Blob)) {
     return jsonResponse({ error: 'Missing audio file field' }, 400, gate.origin, gate.rateHeaders);
   }
@@ -122,7 +123,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const langHint = String(formData.get('languageCode') ?? 'unknown').slice(0, 12);
+  const langHint = sanitizeUserText(String(formData.get('languageCode') ?? 'unknown'), 12) || 'unknown';
   const fingerprint = `${createHash('sha256').update(bytes).digest('hex')}:${langHint}`;
   const cached = serverCache.get(fingerprint);
   if (cached) {
@@ -131,9 +132,15 @@ export async function POST(request: Request): Promise<Response> {
 
   const apiKey = getSarvamApiKey();
   if (apiKey) {
-    try {
-      const detectedMime = audioFile.type || (bytes[0] === 0x52 && bytes[1] === 0x49 ? 'audio/wav' : 'audio/webm');
-      const ext = detectedMime.includes('wav')
+    // Derive canonical MIME & extension from magic bytes first so browser `;codecs=opus` never causes HTTP 400.
+    const magicFmt = detectAudioFormatFromBytes(bytes);
+    const cleanedType = stripMimeParams(audioFile.type);
+    const detectedMime =
+      magicFmt?.mimeType ??
+      (cleanedType.startsWith('audio/') || cleanedType === 'video/webm' ? cleanedType : 'audio/wav');
+    const ext =
+      magicFmt?.ext ??
+      (detectedMime.includes('wav')
         ? 'wav'
         : detectedMime.includes('ogg')
           ? 'ogg'
@@ -141,51 +148,89 @@ export async function POST(request: Request): Promise<Response> {
             ? 'm4a'
             : detectedMime.includes('mpeg') || detectedMime.includes('mp3')
               ? 'mp3'
-              : 'webm';
-      const upstreamForm = new FormData();
-      upstreamForm.append(
-        'file',
-        new Blob([new Uint8Array(bytes)], { type: detectedMime }),
-        `workout.${ext}`,
-      );
-      upstreamForm.append('model', 'saaras:v4');
-      upstreamForm.append('mode', 'codemix');
-      upstreamForm.append('language_code', langHint || 'unknown');
-      upstreamForm.append('keyterms', JSON.stringify(GYM_KEYTERMS));
+              : 'webm');
 
-      const upstream = await fetchWithTimeout(
-        'https://api.sarvam.ai/speech-to-text',
-        {
-          method: 'POST',
-          headers: {
-            'api-subscription-key': apiKey,
-          },
-          body: upstreamForm,
-        },
-        14_000,
-      );
+    const attempts: Array<{ model: 'saaras:v4' | 'saaras:v3'; includeKeyterms: boolean }> = [
+      { model: 'saaras:v4', includeKeyterms: true },
+      { model: 'saaras:v3', includeKeyterms: false },
+    ];
 
-      if (upstream.ok) {
-        const data = (await upstream.json()) as {
-          transcript?: string;
-          language_code?: string;
-        };
-        const cleanText = normalizeGymTranscript(String(data.transcript ?? ''), 800);
-        if (cleanText.length >= 2) {
-          const payload = TranscribeResponseSchema.parse({
-            transcript: cleanText,
-            detectedLanguage: sanitizeUserText(String(data.language_code ?? 'en-IN'), 20) || 'en-IN',
-            latencyMs: Math.max(1, Date.now() - startedAt),
-            cached: false,
-            fallbackUsed: false,
-          });
-          serverCache.set(fingerprint, payload);
-          return jsonResponse(payload, 200, gate.origin, gate.rateHeaders);
+    let sawValidEmptySpeech = false;
+
+    for (const attempt of attempts) {
+      try {
+        const upstreamForm = new FormData();
+        upstreamForm.append(
+          'file',
+          new Blob([new Uint8Array(bytes)], { type: detectedMime }),
+          `workout.${ext}`,
+        );
+        upstreamForm.append('model', attempt.model);
+        upstreamForm.append('mode', 'codemix');
+        upstreamForm.append('language_code', langHint || 'unknown');
+        if (attempt.includeKeyterms) {
+          upstreamForm.append('keyterms', JSON.stringify(GYM_KEYTERMS));
         }
+
+        const upstream = await fetchWithTimeout(
+          'https://api.sarvam.ai/speech-to-text',
+          {
+            method: 'POST',
+            headers: {
+              'api-subscription-key': apiKey,
+            },
+            body: upstreamForm,
+          },
+          14_000,
+        );
+
+        if (upstream.ok) {
+          const data = (await upstream.json()) as {
+            transcript?: string;
+            language_code?: string;
+          };
+          const cleanText = normalizeGymTranscript(String(data.transcript ?? ''), 800);
+          if (cleanText.length >= 2) {
+            const payload = TranscribeResponseSchema.parse({
+              transcript: cleanText,
+              detectedLanguage:
+                sanitizeUserText(String(data.language_code ?? langHint ?? 'en-IN'), 20) || 'en-IN',
+              latencyMs: Math.max(1, Date.now() - startedAt),
+              cached: false,
+              fallbackUsed: false,
+            });
+            serverCache.set(fingerprint, payload);
+            return jsonResponse(payload, 200, gate.origin, gate.rateHeaders);
+          }
+          sawValidEmptySpeech = true;
+          break;
+        }
+      } catch {
+        // Try next model fallback cleanly
       }
-    } catch {
-      // Fall back cleanly to sample transcript
     }
+
+    if (sawValidEmptySpeech) {
+      return jsonResponse(
+        {
+          error: 'No speech detected in that clip. Speak clearly closer to the mic or type your sets.',
+          code: 'NO_SPEECH',
+        },
+        422,
+        gate.origin,
+        gate.rateHeaders,
+      );
+    }
+
+    return jsonResponse(
+      {
+        error: 'Voice transcription service could not process that audio. Try again or type your sets.',
+        code: 'UPSTREAM_STT_ERROR',
+      },
+      502,
+      gate.origin,
+      gate.rateHeaders,
+    );
   }
 
   const fallbackClip = SAMPLE_VOICE_CLIPS[0];

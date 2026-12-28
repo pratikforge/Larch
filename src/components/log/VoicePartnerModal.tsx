@@ -5,6 +5,11 @@ import type {
   UserProfile,
   VoiceAgentTurn,
 } from '../../contracts/types';
+import {
+  createVoiceCaptureSession,
+  type VoiceCaptureResult,
+  type VoiceCaptureSession,
+} from '../../lib/audioEncoder';
 import { getCopy, getLanguageOption, normalizeLanguageCode } from '../../lib/i18n';
 import { converseWithVoiceAgent } from '../../lib/sarvamClient';
 import { ModalShell } from '../common/ModalShell';
@@ -50,29 +55,13 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [playingTurnId, setPlayingTurnId] = useState<string | null>(null);
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const audioChunksRef = useRef<BlobPart[]>([]);
-  const stopTimeoutRef = useRef<number | null>(null);
+  const captureSessionRef = useRef<VoiceCaptureSession | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     return () => {
-      if (stopTimeoutRef.current !== null) {
-        window.clearTimeout(stopTimeoutRef.current);
-        stopTimeoutRef.current = null;
-      }
-      if (mediaRecorderRef.current) {
-        mediaRecorderRef.current.onstop = null;
-        if (mediaRecorderRef.current.state === 'recording') {
-          mediaRecorderRef.current.stop();
-        }
-        mediaRecorderRef.current = null;
-      }
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
-      }
+      captureSessionRef.current?.cancel();
+      captureSessionRef.current = null;
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current = null;
@@ -159,60 +148,46 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
     }
   };
 
-  const handleToggleMic = async () => {
-    if (phase === 'recording') {
-      mediaRecorderRef.current?.stop();
-      if (stopTimeoutRef.current !== null) {
-        window.clearTimeout(stopTimeoutRef.current);
-        stopTimeoutRef.current = null;
-      }
+  const handleCaptureComplete = async (capture: VoiceCaptureResult) => {
+    captureSessionRef.current = null;
+    if (!capture.hasAudio) {
+      setPhase('error');
+      setStatusNote('No speech detected. Speak closer to the mic or tap a reflection prompt.');
       return;
     }
+    await sendCheckIn('', capture.blob);
+  };
 
-    if (
-      typeof navigator === 'undefined' ||
-      !navigator.mediaDevices?.getUserMedia ||
-      typeof MediaRecorder === 'undefined'
-    ) {
-      setPhase('error');
-      setStatusNote('Microphone unavailable on this device. Tap a quick reflection prompt below.');
+  const handleToggleMic = async () => {
+    if (phase === 'recording' && captureSessionRef.current) {
+      const session = captureSessionRef.current;
+      captureSessionRef.current = null;
+      const capture = await session.stop();
+      await handleCaptureComplete(capture);
       return;
     }
 
     try {
       stopAudio();
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      const recorder = new MediaRecorder(stream);
-      audioChunksRef.current = [];
-      mediaRecorderRef.current = recorder;
-
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          audioChunksRef.current.push(event.data);
-        }
-      };
-
-      recorder.onstop = () => {
-        stream.getTracks().forEach((track) => track.stop());
-        if (streamRef.current === stream) {
-          streamRef.current = null;
-        }
-        const blob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        void sendCheckIn('', blob);
-      };
-
-      recorder.start();
+      const session = await createVoiceCaptureSession({
+        maxDurationMs: 25_000,
+        onAutoStop: (capture) => {
+          void handleCaptureComplete(capture);
+        },
+      });
+      captureSessionRef.current = session;
       setPhase('recording');
       setStatusNote('Listening (up to 25s)... Tap Stop when finished.');
-      stopTimeoutRef.current = window.setTimeout(() => {
-        if (recorder.state === 'recording') {
-          recorder.stop();
-        }
-      }, 25_000);
-    } catch {
+    } catch (err) {
       setPhase('error');
-      setStatusNote('Microphone permission declined. Tap a reflection prompt or type below.');
+      const errName = err instanceof Error ? err.name : '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        setStatusNote('Microphone permission blocked. Tap a reflection prompt or type below.');
+      } else if (errName === 'NotFoundError') {
+        setStatusNote('No microphone detected. Tap a reflection prompt or type below.');
+      } else {
+        setStatusNote('Microphone unavailable on this device. Tap a quick reflection prompt below.');
+      }
     }
   };
 

@@ -19,6 +19,7 @@ import {
   Plus,
   Repeat2,
   Search,
+  Send,
   Square,
   Trash2,
   Undo2,
@@ -42,6 +43,11 @@ import {
   type WorkoutRoutine,
 } from '../../contracts/types';
 import { getCopy, normalizeLanguageCode } from '../../lib/i18n';
+import {
+  createVoiceCaptureSession,
+  type VoiceCaptureResult,
+  type VoiceCaptureSession,
+} from '../../lib/audioEncoder';
 import { triggerHaptic } from '../../lib/nativeBridge';
 import {
   DEFAULT_EQUIPMENT_PROFILE,
@@ -480,15 +486,22 @@ export const LogTab: React.FC<LogTabProps> = ({
     };
   }, [templateMenuOpen]);
 
-  // Voice Logger (Saaras -> Sarvam 105B)
+  // Voice Logger (Saaras v4 -> Sarvam 105B)
   const [voicePhase, setVoicePhase] = useState<
     'idle' | 'recording' | 'transcribing' | 'parsing' | 'error'
   >('idle');
   const [voiceMessage, setVoiceMessage] = useState<string | null>(null);
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const audioChunksRef = useRef<BlobPart[]>([]);
-  const stopTimeoutRef = useRef<number | null>(null);
+  const [voiceHeardTranscript, setVoiceHeardTranscript] = useState<string | null>(null);
+  const [voiceLevel, setVoiceLevel] = useState(0);
+  const [voiceElapsedSec, setVoiceElapsedSec] = useState(0);
+  const [voiceTextDraft, setVoiceTextDraft] = useState('');
+  const [voiceConfirmation, setVoiceConfirmation] = useState<{
+    exerciseIds: string[];
+    summary: string;
+    heardTranscript?: string;
+    latencyMs: number;
+  } | null>(null);
+  const voiceSessionRef = useRef<VoiceCaptureSession | null>(null);
 
   // Document AI Trainer Split Importer
   const [splitModalOpen, setSplitModalOpen] = useState(false);
@@ -505,17 +518,48 @@ export const LogTab: React.FC<LogTabProps> = ({
   const [humanNote, setHumanNote] = useState('');
   const [dictatingNote, setDictatingNote] = useState(false);
   const [dictateRecording, setDictateRecording] = useState(false);
-  const dictateRecorderRef = useRef<MediaRecorder | null>(null);
-  const dictateChunksRef = useRef<Blob[]>([]);
+  const [dictateStatus, setDictateStatus] = useState<string | null>(null);
+  const dictateSessionRef = useRef<VoiceCaptureSession | null>(null);
   const [finishing, setFinishing] = useState(false);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
+  const processDictateCapture = async (capture: VoiceCaptureResult) => {
+    setDictateRecording(false);
+    dictateSessionRef.current = null;
+    if (!capture.hasAudio) {
+      setDictateStatus('No speech heard. Speak closer to the mic or type your note.');
+      return;
+    }
+    setDictatingNote(true);
+    setDictateStatus(null);
+    try {
+      const res = await dictateGymNote({
+        audioBlob: capture.blob,
+        languageCode: activeLanguage,
+      });
+      if (res.cleanNote) {
+        setHumanNote(res.cleanNote.slice(0, 140));
+      }
+    } catch (err) {
+      setDictateStatus(
+        err instanceof Error
+          ? err.message
+          : 'Could not transcribe that note. Try speaking again or type it directly.',
+      );
+    } finally {
+      setDictatingNote(false);
+    }
+  };
+
   const handleDictateReflection = async () => {
     if (dictatingNote) return;
+    setDictateStatus(null);
 
-    if (dictateRecording && dictateRecorderRef.current) {
-      dictateRecorderRef.current.stop();
-      setDictateRecording(false);
+    if (dictateRecording && dictateSessionRef.current) {
+      const session = dictateSessionRef.current;
+      dictateSessionRef.current = null;
+      const capture = await session.stop();
+      await processDictateCapture(capture);
       return;
     }
 
@@ -535,50 +579,25 @@ export const LogTab: React.FC<LogTabProps> = ({
       return;
     }
 
-    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setDictatingNote(true);
-      try {
-        const res = await dictateGymNote({
-          sampleId: 'hinglish_push',
-          languageCode: activeLanguage,
-        });
-        if (res.cleanNote) {
-          setHumanNote(res.cleanNote.slice(0, 140));
-        }
-      } finally {
-        setDictatingNote(false);
-      }
-      return;
-    }
-
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
-      dictateChunksRef.current = [];
-      recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) dictateChunksRef.current.push(ev.data);
-      };
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
-        const blob = new Blob(dictateChunksRef.current, { type: 'audio/webm' });
-        setDictatingNote(true);
-        try {
-          const res = await dictateGymNote({
-            audioBlob: blob,
-            languageCode: activeLanguage,
-          });
-          if (res.cleanNote) {
-            setHumanNote(res.cleanNote.slice(0, 140));
-          }
-        } finally {
-          setDictatingNote(false);
-        }
-      };
-      dictateRecorderRef.current = recorder;
-      recorder.start();
+      const session = await createVoiceCaptureSession({
+        maxDurationMs: 25_000,
+        onAutoStop: (capture) => {
+          void processDictateCapture(capture);
+        },
+      });
+      dictateSessionRef.current = session;
       setDictateRecording(true);
-    } catch {
+    } catch (err) {
       setDictateRecording(false);
+      const errName = err instanceof Error ? err.name : '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        setDictateStatus('Microphone access blocked. Allow mic permission or type your note.');
+      } else if (errName === 'NotFoundError') {
+        setDictateStatus('No microphone detected. Type your reflection note directly.');
+      } else {
+        setDictateStatus('Microphone unavailable. Type your reflection note directly.');
+      }
     }
   };
 
@@ -595,27 +614,35 @@ export const LogTab: React.FC<LogTabProps> = ({
 
   useEffect(() => {
     return () => {
-      if (stopTimeoutRef.current !== null) {
-        window.clearTimeout(stopTimeoutRef.current);
-        stopTimeoutRef.current = null;
-      }
       if (undoTimerRef.current !== null) {
         window.clearTimeout(undoTimerRef.current);
         undoTimerRef.current = null;
       }
-      if (mediaRecorderRef.current) {
-        mediaRecorderRef.current.onstop = null;
-        if (mediaRecorderRef.current.state === 'recording') {
-          mediaRecorderRef.current.stop();
-        }
-        mediaRecorderRef.current = null;
-      }
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((track) => track.stop());
-        streamRef.current = null;
-      }
+      voiceSessionRef.current?.cancel();
+      voiceSessionRef.current = null;
+      dictateSessionRef.current?.cancel();
+      dictateSessionRef.current = null;
     };
   }, []);
+
+  useEffect(() => {
+    if (!voicePanelOpen) return;
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        voiceSessionRef.current?.cancel();
+        voiceSessionRef.current = null;
+        setVoiceLevel(0);
+        setVoiceElapsedSec(0);
+        if (voicePhase === 'recording') {
+          setVoicePhase('idle');
+        }
+        setAssistantPlusOpen(false);
+        setVoicePanelOpen(false);
+      }
+    };
+    document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [voicePanelOpen, voicePhase]);
 
   // Session HUD metrics
   const sessionMetrics = useMemo(() => {
@@ -673,16 +700,84 @@ export const LogTab: React.FC<LogTabProps> = ({
     return map;
   }, [exercises, checkpoints]);
 
-  const applyParsedDrafts = (drafts: ParsedExerciseDraft[], latencyMs: number, hint: string) => {
+  const closeVoicePanel = () => {
+    voiceSessionRef.current?.cancel();
+    voiceSessionRef.current = null;
+    setVoiceLevel(0);
+    setVoiceElapsedSec(0);
+    if (voicePhase === 'recording') {
+      setVoicePhase('idle');
+    }
+    setAssistantPlusOpen(false);
+    setVoicePanelOpen(false);
+  };
+
+  const applyParsedDrafts = (
+    drafts: ParsedExerciseDraft[],
+    latencyMs: number,
+    hint: string,
+    heardTranscript?: string,
+  ) => {
     const built = buildExercisesFromDrafts(drafts);
-    setExercises((prev) => [...prev, ...built]);
+    const addedIds = built.map((ex) => ex.id);
+    setExercises((prev) => {
+      const next = [...prev, ...built];
+      setFocusedExIdx(prev.length);
+      return next;
+    });
+    // Keep newly voice-logged exercises expanded so sets are immediately visible and editable
+    setManuallyExpandedIds((prev) => {
+      const next = { ...prev };
+      for (const id of addedIds) {
+        next[id] = true;
+      }
+      return next;
+    });
+    const summary = built
+      .map((ex) => {
+        const first = ex.sets[0];
+        return first
+          ? `${ex.name} (${ex.sets.length}x${first.reps}${first.kg > 0 ? ` @ ${first.kg}kg` : ''})`
+          : ex.name;
+      })
+      .join(', ');
+    setVoiceConfirmation({
+      exerciseIds: addedIds,
+      summary,
+      heardTranscript,
+      latencyMs,
+    });
     setVoicePhase('idle');
-    setVoiceMessage(`Added ${built.length} exercises (${latencyMs}ms). ${hint}`);
+    setVoiceLevel(0);
+    setVoiceElapsedSec(0);
+    setVoiceHeardTranscript(null);
+    setVoiceTextDraft('');
+    setVoiceMessage(`Added ${built.length} exercise${built.length === 1 ? '' : 's'} (${latencyMs}ms). ${hint}`);
+    setAssistantPlusOpen(false);
+    setVoicePanelOpen(false);
     void triggerHaptic('light');
+
+    const firstId = addedIds[0];
+    if (firstId && typeof window !== 'undefined') {
+      window.requestAnimationFrame(() => {
+        exerciseCardRefs.current[firstId]?.scrollIntoView?.({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      });
+    }
+  };
+
+  const handleUndoVoiceLog = () => {
+    if (!voiceConfirmation) return;
+    const idSet = new Set(voiceConfirmation.exerciseIds);
+    setExercises((prev) => prev.filter((ex) => !idSet.has(ex.id)));
+    setVoiceConfirmation(null);
   };
 
   const handleSampleVoiceClip = async (clip: (typeof SAMPLE_VOICE_CLIPS)[number]) => {
     setVoicePhase('parsing');
+    setVoiceHeardTranscript(clip.transcript);
     setVoiceMessage(`Parsing "${clip.label}" with Sarvam 105B...`);
     try {
       const parsed = await parseWorkoutTranscript({
@@ -690,86 +785,127 @@ export const LogTab: React.FC<LogTabProps> = ({
         languageHint: activeLanguage,
         existingExercises: exercises.map((e) => e.name),
       });
-      applyParsedDrafts(parsed.exercises, parsed.latencyMs, parsed.relativeMilestoneHint);
+      applyParsedDrafts(
+        parsed.exercises,
+        parsed.latencyMs,
+        parsed.relativeMilestoneHint,
+        clip.transcript,
+      );
     } catch {
       setVoicePhase('error');
       setVoiceMessage('Could not parse that sample cleanly. You can keep logging manually below.');
     }
   };
 
-  const handleToggleRecording = async () => {
-    if (voicePhase === 'recording') {
-      mediaRecorderRef.current?.stop();
-      if (stopTimeoutRef.current) {
-        window.clearTimeout(stopTimeoutRef.current);
-        stopTimeoutRef.current = null;
-      }
+  const handleTypedVoiceFallback = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const clean = voiceTextDraft.trim();
+    if (clean.length < 2 || voicePhase === 'transcribing' || voicePhase === 'parsing') return;
+    setVoicePhase('parsing');
+    setVoiceHeardTranscript(clean);
+    setVoiceMessage('Structuring your sets with Sarvam 105B...');
+    try {
+      const parsed = await parseWorkoutTranscript({
+        transcript: clean,
+        languageHint: activeLanguage,
+        existingExercises: exercises.map((e) => e.name),
+      });
+      applyParsedDrafts(
+        parsed.exercises,
+        parsed.latencyMs,
+        parsed.relativeMilestoneHint,
+        clean,
+      );
+    } catch {
+      setVoicePhase('error');
+      setVoiceMessage('Could not parse that text cleanly. Try e.g. "Bench press 60kg 3 sets of 8".');
+    }
+  };
+
+  const processVoiceCapture = async (capture: VoiceCaptureResult) => {
+    voiceSessionRef.current = null;
+    setVoiceLevel(0);
+    setVoiceElapsedSec(0);
+
+    if (!capture.hasAudio) {
+      setVoicePhase('error');
+      setVoiceMessage(
+        'No speech heard. Speak closer to the mic, type your sets below, or tap a sample.',
+      );
       return;
     }
 
-    if (
-      typeof navigator === 'undefined' ||
-      !navigator.mediaDevices?.getUserMedia ||
-      typeof MediaRecorder === 'undefined'
-    ) {
+    setVoicePhase('transcribing');
+    setVoiceMessage('Transcribing with Sarvam Saaras...');
+    try {
+      const tx = await transcribeAudio({
+        audioBlob: capture.blob,
+        languageCode: activeLanguage,
+      });
+      setVoiceHeardTranscript(tx.transcript);
+      setVoicePhase('parsing');
+      setVoiceMessage('Structuring your sets with Sarvam 105B...');
+      const parsed = await parseWorkoutTranscript({
+        transcript: tx.transcript,
+        languageHint: activeLanguage,
+        existingExercises: exercises.map((e) => e.name),
+      });
+      applyParsedDrafts(
+        parsed.exercises,
+        parsed.latencyMs,
+        parsed.relativeMilestoneHint,
+        tx.transcript,
+      );
+    } catch (err) {
       setVoicePhase('error');
-      setVoiceMessage('Microphone unavailable in this browser. Tap a Sample Voice chip below.');
+      setVoiceMessage(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not catch that cleanly. Try speaking again, type below, or pick a sample.',
+      );
+    }
+  };
+
+  const handleToggleRecording = async () => {
+    if (voicePhase === 'transcribing' || voicePhase === 'parsing') {
+      return;
+    }
+
+    if (voicePhase === 'recording' && voiceSessionRef.current) {
+      const session = voiceSessionRef.current;
+      voiceSessionRef.current = null;
+      const capture = await session.stop();
+      await processVoiceCapture(capture);
       return;
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      streamRef.current = stream;
-      const recorder = new MediaRecorder(stream);
-      audioChunksRef.current = [];
-      mediaRecorderRef.current = recorder;
-
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          audioChunksRef.current.push(event.data);
-        }
-      };
-
-      recorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
-        if (streamRef.current === stream) {
-          streamRef.current = null;
-        }
-        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
-        setVoicePhase('transcribing');
-        setVoiceMessage('Listening with Sarvam Saaras...');
-        try {
-          const tx = await transcribeAudio({
-            audioBlob,
-            languageCode: activeLanguage,
-          });
-          setVoicePhase('parsing');
-          setVoiceMessage(`Heard: "${tx.transcript}" · Structuring sets...`);
-          const parsed = await parseWorkoutTranscript({
-            transcript: tx.transcript,
-            languageHint: activeLanguage,
-            existingExercises: exercises.map((e) => e.name),
-          });
-          applyParsedDrafts(parsed.exercises, parsed.latencyMs, parsed.relativeMilestoneHint);
-        } catch {
-          setVoicePhase('error');
-          setVoiceMessage('Could not catch that cleanly. Edit manually or try a sample clip.');
-        }
-      };
-
-      recorder.start();
+      setVoiceHeardTranscript(null);
+      const session = await createVoiceCaptureSession({
+        maxDurationMs: 30_000,
+        onLevel: (lvl) => setVoiceLevel(lvl),
+        onTick: (sec) => setVoiceElapsedSec(sec),
+        onAutoStop: (capture) => {
+          void processVoiceCapture(capture);
+        },
+      });
+      voiceSessionRef.current = session;
       setVoicePhase('recording');
-      setVoiceMessage('Listening (up to 30s)... Speak sets naturally, then tap Stop.');
-      stopTimeoutRef.current = window.setTimeout(() => {
-        if (recorder.state === 'recording') {
-          recorder.stop();
-        }
-      }, 30_000);
-    } catch {
+      setVoiceMessage('Listening... Speak your sets naturally, then tap Stop.');
+    } catch (err) {
       setVoicePhase('error');
-      setVoiceMessage(
-        'Microphone permission declined. Tap a Sample Voice chip to try hands-free parsing.',
-      );
+      const errName = err instanceof Error ? err.name : '';
+      if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {
+        setVoiceMessage(
+          'Microphone permission blocked. Allow mic access, type your sets below, or tap a sample.',
+        );
+      } else if (errName === 'NotFoundError') {
+        setVoiceMessage('No microphone found. Type your sets below or tap a sample.');
+      } else {
+        setVoiceMessage(
+          'Microphone unavailable in this browser. Type your sets below or tap a sample.',
+        );
+      }
     }
   };
 
@@ -1646,6 +1782,49 @@ export const LogTab: React.FC<LogTabProps> = ({
         </div>
       </section>
 
+      {/* Voice Logged Confirmation Banner */}
+      {voiceConfirmation && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-col gap-2 rounded-2xl border border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] px-3.5 py-2.5"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-[12px] font-extrabold text-[var(--brand-primary)]">
+                Voice logged ({voiceConfirmation.latencyMs}ms)
+              </p>
+              <p className="mt-0.5 text-[12px] font-semibold text-[var(--ink-primary)]">
+                {voiceConfirmation.summary}
+              </p>
+              {voiceConfirmation.heardTranscript && (
+                <p className="mt-0.5 truncate text-[11px] font-medium text-[var(--ink-muted)]">
+                  Heard: &ldquo;{voiceConfirmation.heardTranscript}&rdquo;
+                </p>
+              )}
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={handleUndoVoiceLog}
+                className="flex min-h-[32px] items-center gap-1 rounded-lg bg-[var(--brand-primary)] px-2.5 text-[11px] font-bold text-white"
+              >
+                <Undo2 size={12} />
+                <span>Undo</span>
+              </button>
+              <button
+                type="button"
+                aria-label="Dismiss voice log summary"
+                onClick={() => setVoiceConfirmation(null)}
+                className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--brand-primary)]"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Undo Deleted Set Banner */}
       {deletedSetUndo && (
         <div
@@ -2472,10 +2651,19 @@ export const LogTab: React.FC<LogTabProps> = ({
               )}
             </button>
           </div>
+          {dictateStatus && (
+            <p
+              role="status"
+              aria-live="polite"
+              className="rounded-xl bg-[var(--state-warning-bg)] px-3 py-1.5 text-[11.5px] font-semibold text-[var(--state-warning-ink)]"
+            >
+              {dictateStatus}
+            </p>
+          )}
         </div>
       </section>
 
-      {/* Gemini/Google Assistant-Style Floating Bottom "Speak to Log" Overlay */}
+      {/* Speak to Log Voice Assistant Overlay */}
       {voicePanelOpen && (
         <div
           role="dialog"
@@ -2485,22 +2673,18 @@ export const LogTab: React.FC<LogTabProps> = ({
           <button
             type="button"
             aria-label="Close voice assistant"
-            onClick={() => {
-              setAssistantPlusOpen(false);
-              setVoicePanelOpen(false);
-            }}
+            onClick={closeVoicePanel}
             className="absolute inset-0 bg-black/45 backdrop-blur-[2px]"
           />
 
-          <div className="relative z-10 mx-auto flex w-full max-w-[390px] flex-col items-start gap-2.5 px-3 pb-4">
+          <div className="relative z-10 mx-auto flex w-full max-w-[390px] flex-col items-stretch gap-2.5 px-3 pb-4">
             {/* Optional Quick Actions Menu from '+' */}
             {assistantPlusOpen && (
               <div className="w-full rounded-[22px] border border-white/12 bg-[#161310]/95 p-2 text-white shadow-2xl backdrop-blur-xl">
                 <button
                   type="button"
                   onClick={() => {
-                    setAssistantPlusOpen(false);
-                    setVoicePanelOpen(false);
+                    closeVoicePanel();
                     setSplitError(null);
                     setSplitModalOpen(true);
                   }}
@@ -2527,24 +2711,86 @@ export const LogTab: React.FC<LogTabProps> = ({
               </div>
             )}
 
-            {/* Floating Prompt Label Above Main Dock ("Speak to Log") */}
-            <button
-              type="button"
-              onClick={handleToggleRecording}
-              className="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-white/12 bg-[#1D1813]/92 px-4 text-[13px] font-semibold text-white/95 shadow-lg backdrop-blur-xl"
-            >
-              <Mic size={14} className="text-[#F59E0B]" />
-              <span>
-                {voicePhase === 'recording'
-                  ? 'Listening... tap mic to finish'
-                  : voicePhase === 'transcribing' || voicePhase === 'parsing'
-                    ? 'Parsing your sets...'
-                    : voiceMessage || 'Speak to Log'}
-              </span>
-            </button>
+            {/* Status / Transcript / Quick Type & Sample Recovery Card */}
+            <div className="flex flex-col gap-2 rounded-[22px] border border-white/12 bg-[#1D1813]/95 p-3 text-white shadow-xl backdrop-blur-xl">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12.5px] font-bold text-white/95" aria-live="polite">
+                    {voicePhase === 'recording'
+                      ? `Listening (0:${String(voiceElapsedSec).padStart(2, '0')}) · Tap Stop when done`
+                      : voicePhase === 'transcribing'
+                        ? 'Transcribing with Sarvam Saaras...'
+                        : voicePhase === 'parsing'
+                          ? 'Structuring sets with Sarvam 105B...'
+                          : voiceMessage || 'Tap the red mic and speak your sets naturally'}
+                  </p>
+                  {voiceHeardTranscript && (
+                    <p className="mt-1 text-[11.5px] font-medium text-[#F59E0B]">
+                      Heard: &ldquo;{voiceHeardTranscript}&rdquo;
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  aria-label="Dismiss voice sheet"
+                  onClick={closeVoicePanel}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-white/70 hover:bg-white/10 hover:text-white"
+                >
+                  <X size={15} />
+                </button>
+              </div>
 
-            {/* Main Dark Glass Assistant Capsule Dock */}
-            <div className="flex h-[62px] w-full items-center justify-between gap-3 rounded-[31px] border border-white/14 bg-[#181410]/95 px-2.5 shadow-[0_18px_48px_rgba(0,0,0,0.68)] backdrop-blur-xl">
+              {/* Quick Type Fallback (always available when mic is blocked or noisy gym) */}
+              <form onSubmit={handleTypedVoiceFallback} className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={voiceTextDraft}
+                  onChange={(e) => setVoiceTextDraft(e.target.value)}
+                  disabled={
+                    voicePhase === 'recording' ||
+                    voicePhase === 'transcribing' ||
+                    voicePhase === 'parsing'
+                  }
+                  maxLength={280}
+                  aria-label="Type sets to log"
+                  placeholder="Or type: Bench press 60kg 3 sets of 8"
+                  className="min-h-[38px] flex-1 rounded-xl border border-white/15 bg-white/8 px-3 text-[12.5px] font-medium text-white placeholder:text-white/50 focus:border-[#F59E0B] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  aria-label="Parse typed sets"
+                  disabled={
+                    voiceTextDraft.trim().length < 2 ||
+                    voicePhase === 'recording' ||
+                    voicePhase === 'transcribing' ||
+                    voicePhase === 'parsing'
+                  }
+                  className="flex h-[38px] shrink-0 items-center justify-center gap-1 rounded-xl bg-[#F59E0B] px-3 text-[12px] font-bold text-[#14110E] disabled:opacity-45"
+                >
+                  <Send size={13} />
+                  <span>Log</span>
+                </button>
+              </form>
+
+              {/* Quick 1-Tap Demo Clips when mic errors or idle */}
+              {voicePhase === 'error' && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  {SAMPLE_VOICE_CLIPS.slice(0, 2).map((clip) => (
+                    <button
+                      key={clip.id}
+                      type="button"
+                      onClick={() => void handleSampleVoiceClip(clip)}
+                      className="rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/90 hover:bg-white/15"
+                    >
+                      Try: {clip.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Main Dark Glass Assistant Dock */}
+            <div className="flex h-[62px] w-full items-center justify-between gap-3 rounded-[22px] border border-white/14 bg-[#181410]/95 px-2.5 shadow-[0_18px_48px_rgba(0,0,0,0.68)] backdrop-blur-xl">
               {/* Left '+' Trigger */}
               <button
                 type="button"
@@ -2559,33 +2805,39 @@ export const LogTab: React.FC<LogTabProps> = ({
                 />
               </button>
 
-              {/* Center Live Animated Equalizer Waveform Bars */}
+              {/* Center Live Mic-Level Equalizer Bars */}
               <div
                 aria-hidden="true"
                 className="flex h-8 flex-1 items-center justify-center gap-[5px]"
               >
-                {[10, 18, 24, 15, 28, 20, 26, 14, 22, 16, 10].map((barH, idx) => (
-                  <span
-                    key={idx}
-                    className={`w-[3px] rounded-[2px] bg-white/90 ${
-                      voicePhase === 'recording' ||
-                      voicePhase === 'transcribing' ||
-                      voicePhase === 'parsing'
-                        ? 'larch-wave-bar'
-                        : 'opacity-70 transition-all duration-300'
-                    }`}
-                    style={{
-                      height: `${barH}px`,
-                      animationDelay: `${idx * 85}ms`,
-                    }}
-                  />
-                ))}
+                {[0.45, 0.72, 0.92, 0.65, 1, 0.8, 0.95, 0.6, 0.85, 0.68, 0.45].map((shape, idx) => {
+                  const activeBoost =
+                    voicePhase === 'recording'
+                      ? Math.max(8, Math.round((8 + voiceLevel * 24) * shape))
+                      : Math.round(10 + shape * 14);
+                  return (
+                    <span
+                      key={idx}
+                      className={`w-[3px] rounded-[2px] transition-all duration-100 ${
+                        voicePhase === 'recording'
+                          ? 'bg-[#F59E0B]'
+                          : voicePhase === 'transcribing' || voicePhase === 'parsing'
+                            ? 'larch-wave-bar bg-white/90'
+                            : 'bg-white/65'
+                      }`}
+                      style={{
+                        height: `${activeBoost}px`,
+                        animationDelay: `${idx * 85}ms`,
+                      }}
+                    />
+                  );
+                })}
               </div>
 
               {/* Right Circular Red Mic Action */}
               <button
                 type="button"
-                onClick={handleToggleRecording}
+                onClick={() => void handleToggleRecording()}
                 disabled={voicePhase === 'transcribing' || voicePhase === 'parsing'}
                 aria-label={voicePhase === 'recording' ? 'Stop listening' : 'Start voice logging'}
                 className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#B91C1C] text-white shadow-md transition-transform active:scale-95 disabled:opacity-60"

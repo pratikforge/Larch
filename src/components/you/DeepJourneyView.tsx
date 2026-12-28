@@ -399,7 +399,8 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
         weeklyRhythm: profile.weeklyRhythm,
         topMuscles,
         eventPrepName: eventPrep?.name,
-        daysOut: daysOut ?? undefined,
+        daysOut:
+          typeof daysOut === 'number' ? Math.min(1000, Math.max(0, daysOut)) : undefined,
         languageCode,
       });
       setWrapData(res);
@@ -422,7 +423,8 @@ export const DeepJourneyView: React.FC<DeepJourneyViewProps> = ({
         weeklyRhythm: profile.weeklyRhythm,
         topMuscles,
         eventPrepName: eventPrep?.name,
-        daysOut: daysOut ?? undefined,
+        daysOut:
+          typeof daysOut === 'number' ? Math.min(1000, Math.max(0, daysOut)) : undefined,
         languageCode,
       });
       setCoworkData(res);
