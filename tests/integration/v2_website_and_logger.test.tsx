@@ -101,7 +101,7 @@ describe('Tier 3: Larch Editorial Website, Download Subpage, Pro Logger & Connec
     expect(screen.getByRole('img', { name: /QR code to download Larch Android APK/i })).toBeInTheDocument();
     const androidLink = screen.getByRole('link', { name: /Download for Android/i });
     expect(androidLink).toHaveAttribute('href', '/downloads/Larch-v1.0.apk');
-    expect(androidLink).toHaveAttribute('download', 'Larch-v1.1.0.apk');
+    expect(androidLink).toHaveAttribute('download', 'Larch-v1.1.1.apk');
     expect(screen.getByRole('button', { name: /Download for iOS/i })).toBeDisabled();
     expect(screen.getAllByText(/Coming soon/i).length).toBeGreaterThanOrEqual(1);
 

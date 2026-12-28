@@ -6,7 +6,7 @@
 
 - **Live Web App:** [https://larch-phi.vercel.app](https://larch-phi.vercel.app)
 - **Live Interactive Demo:** [https://larch-phi.vercel.app/demo](https://larch-phi.vercel.app/demo)
-- **Direct Android APK & QR Download:** [https://larch-phi.vercel.app/download](https://larch-phi.vercel.app/download) (also attached to GitHub Releases `v1.1.0`)
+- **Direct Android APK & QR Download:** [https://larch-phi.vercel.app/download](https://larch-phi.vercel.app/download) (also attached to GitHub Releases `v1.1.1`)
 - **Keynote Demo Video (Live Sarvam Integration, Voiced with Sarvam TTS Girish):** [https://youtu.be/UNhgWubwHMw](https://youtu.be/UNhgWubwHMw)
 - **Unassisted Real-User Gym Test (Android APK):** [https://youtu.be/KDeyXMMu8VU](https://youtu.be/KDeyXMMu8VU)
 
@@ -18,17 +18,18 @@ Larch is a mobile-first gym habit companion, multilingual voice logger, and mutu
 |---|---|
 | ![Flagship Gym Trail](docs/screenshots/01-flagship-gym-trail.jpg) | ![9:16 Story Card Anatomy](docs/screenshots/02-story-card-anatomy.jpg) |
 
-| Connect Feed Live Mayura Translation (Malayalam -> English) | Direct Android APK (`v1.1.0`) & Scannable QR |
+| Connect Feed Live Mayura Translation (Malayalam -> English) | Direct Android APK (`v1.1.1`) & Scannable QR |
 |---|---|
 | ![Connect Live Mayura Translation](docs/screenshots/03-connect-mayura-translate.jpg) | ![Download Larch Mobile APK QR](docs/screenshots/04-download-apk-qr.jpg) |
 
-## Real Gym-Floor User Test -> Shipped v1.1.0 Iteration
+## Real Gym-Floor User Test & Day 5 Live Voice Ship (`v1.1.1`)
 
-Before shipping `v1.1.0`, we handed the compiled Android APK to a real gym-goer on the gym floor with zero prior explanation ([unassisted 3m21s recording](https://youtu.be/KDeyXMMu8VU)) and shipped four direct product fixes from his friction points:
+Before shipping `v1.1.0` and `v1.1.1`, we handed the compiled Android APK to a real gym-goer on the gym floor with zero prior explanation ([unassisted 3m21s recording](https://youtu.be/KDeyXMMu8VU)) and shipped five direct product and audio-pipeline fixes from real testing:
 1. **Removed Plan Clutter:** Collapsed starter splits by default and separated `Rotation | Fixed Week | Specials` so beginners are never overwhelmed on first open.
-2. **Replaced Clunky Voice Cards with a Floating `Speak to Log` Dock:** Swapped heavy inline voice forms for a single compact assistant dock triggered from the top-right `Voice` button, plus an inline reflection mic powered by Sarvam Dictate.
+2. **Floating `Speak to Log` Dock + Live 16 kHz PCM WAV Voice Pipeline (`681ms` E2E):** Swapped heavy inline voice forms for a compact assistant dock, replaced browser-dependent `MediaRecorder` WebM/Opus (`HTTP 400` on Saaras) with direct Web Audio API **16 kHz mono 16-bit PCM WAV** capture (`src/lib/audioEncoder.ts`) + magic-byte MIME canonicalization + RMS equalizer + Undo + typed fallback (`396ms` Saaras + `285ms` Sarvam 105B = `681ms` live E2E), plus hardened Android `MainActivity.java` `RESOURCE_AUDIO_CAPTURE` WebView mic lifecycle and an inline reflection mic powered by Sarvam Dictate.
 3. **Added 7-Day Split Calendar & Custom Template Popover:** Added an interactive calendar strip and clean split switcher directly inside `Log` so lifters can switch days without rebuilding routines.
 4. **Searchable 1,326+ Catalog with Inline `Add Your Own`:** Eliminated hardcoded quick-pick chips in favor of full-catalog search with instant custom lift creation persisted to IndexedDB, plus zero-match Discover invite/import recovery.
+5. **All 11/11 Sarvam Products Wired Directly in Active UI:** Paired System-1 `Sarvam Prism` pacing with `Sarvam Cowork` inside `Specials -> Weekly Coach`, wired inline `Sarvam Dictate` in `Log`, and fixed stale Mayura language toggles in `Connect`.
 
 ---
 
@@ -39,7 +40,7 @@ flowchart TD
     subgraph Clients["Client Surfaces (Offline-First)"]
         WEB["Flagship Site / & /download (5 Embedded Mobile Demos + APK QR)"]
         APP["Interactive App /demo (You, Plan, Log, Stats, Connect)"]
-        APK["Capacitor 6 Android App (android/ -> Larch-v1.1.0.apk)"]
+        APK["Capacitor 6 Android App (android/ -> Larch-v1.1.1.apk)"]
     end
 
     subgraph LocalCore["On-Device Privacy Core (Browser / Device)"]
@@ -67,7 +68,7 @@ flowchart TD
 
     subgraph Verify["Formal & Empirical Verification"]
         LEAN["Lean 4.37.1 (26 Theorems, 0 sorry, larch-verify 11/11)"]
-        VITEST["Vitest 5 (53/53 Parity, UI, Perf, STRIDE/OWASP Tests)"]
+        VITEST["Vitest 5 (58/58 Parity, Voice, UI, Perf, STRIDE/OWASP Tests)"]
     end
 
     WEB --> APP
@@ -85,7 +86,7 @@ flowchart TD
 
 ## Product Architecture
 
-- **Mobile-Demo-First Flagship Website (`/`), Download Page (`/download`) & Full-Bleed App (`/demo`):** Opening `/` presents a responsive editorial website with sculptural `Fraunces Variable` display typography, a symbol-only light/dark toggle (warm daylight cream + obsidian-amber dark mode), mobile navigation drawer, fCore `FlowButton` CTAs, verified-only footer hyperlinks, and **5 live deep-linked mobile demos** embedded directly in `19.5:9` phone showcases (`?embed=1&tab=you`, `tab=log` + `Plan A/B/C` toggle, `tab=stats&statsView=muscles`, `tab=club&clubView=profiles`, and `tab=club&clubView=board`). Opening `/download` provides a scannable ISO/IEC 18004 QR code and direct browser APK download (`Larch-v1.1.0.apk`, `6.5 MB`) alongside iOS Coming Soon.
+- **Mobile-Demo-First Flagship Website (`/`), Download Page (`/download`) & Full-Bleed App (`/demo`):** Opening `/` presents a responsive editorial website with sculptural `Fraunces Variable` display typography, a symbol-only light/dark toggle (warm daylight cream + obsidian-amber dark mode), mobile navigation drawer, fCore `FlowButton` CTAs, verified-only footer hyperlinks, and **5 live deep-linked mobile demos** embedded directly in `19.5:9` phone showcases (`?embed=1&tab=you`, `tab=log` + `Plan A/B/C` toggle, `tab=stats&statsView=muscles`, `tab=club&clubView=profiles`, and `tab=club&clubView=board`). Opening `/download` provides a scannable ISO/IEC 18004 QR code and direct browser APK download (`Larch-v1.1.1.apk`, `6.5 MB`) alongside iOS Coming Soon.
 - **Native Android Companion (`android/`):** Packaged with Capacitor 6 (`@capacitor/android`, `@capacitor/filesystem`, `@capacitor/haptics`, `@capacitor/share`), dynamic light/dark system bars (`MainActivity.java`), runtime microphone permission bridge, hardware back navigation, `allowBackup="false"`, HTTPS-only `network_security_config.xml`, and zero GPS permissions.
 - **100% Localized 10 Indian Languages + English (End-to-End):** Instant dropdown switching in Settings across **Hindi (`hi-IN`), Tamil (`ta-IN`), Telugu (`te-IN`), Kannada (`kn-IN`), Malayalam (`ml-IN`), Marathi (`mr-IN`), Bengali (`bn-IN`), Gujarati (`gu-IN`), Punjabi (`pa-IN`), Odia (`od-IN`)**, and **Indian English (`en-IN`)**. Native-script UI copy (`src/lib/i18n.ts`), voice logging, reflection dictation, partner cheers, Document AI split parsing, Weekly Cowork Coach plans, and 1-tap Connect feed translation all operate in the chosen language.
 - **Pro Gym-Floor Logger & Searchable 1,326+ Exercise Library:** Lazy-loaded 1,326-exercise catalog (`public/data/exercises.json`, MIT text data + 8 HYROX stations; see `NOTICE.md`) with clickable anatomical muscle filtering (MIT male & female front/back SVG geometry), zero hardcoded quick-pick chips (every picker searches the full catalog and offers inline **"Add Your Own"** creation when unmatched), 1-tap `"Machine Taken?"` swap, **Barbell Plates | Dumbbells Load Calculator**, Warm-up/Working/Drop/Failure set badges, optional RIR effort picker, Dexie `PREV` history + dismissible linear progression nudges, auto-collapsing finished exercise cards, superset linking, and 100% client-side workout CSV import.
@@ -105,13 +106,13 @@ Every Sarvam API call runs inside Web Standard serverless routes (`api/sarvam/*`
 
 | # | Sarvam Product | Server Route & UI Caller | SDK / API Used | Verified Live Prod | Role in Larch |
 |---|---|---|---|---|---|
-| 1 | **Sarvam 105B** | `POST /api/sarvam/parse-workout` (`LogTab.tsx`) | `sarvam-105b-conversations` (`/v2/chat/completions`) | `944ms` (live) | Parses Hinglish/Indic gym logs into structured exercises, sets, target muscles, and weight-free milestones |
+| 1 | **Sarvam 105B** | `POST /api/sarvam/parse-workout` (`LogTab.tsx`) | `sarvam-105b-conversations` (`/v2/chat/completions`) | `285ms` (live) | Parses Hinglish/Indic gym logs into structured exercises, sets, target muscles, and weight-free milestones |
 | 2 | **Sarvam Prism** | `POST /api/sarvam/readiness` (`PlanTab.tsx`) | `sarvam-prism` (`/v2/systemone`) | `726ms` (live) | System-1 weekly pacing triage (`push`, `steady`, `go_easy`) paired directly with Cowork Weekly Coach inside `Specials` |
-| 3 | **Saaras** | `POST /api/sarvam/transcribe` (`LogTab.tsx`) | `saaras:v4` (`/speech-to-text`, `mode=codemix`) | `1,384ms` (live) | Hands-free gym voice transcription in 10 Indian languages + gym `keyterms` + post-ASR homophone guard |
+| 3 | **Saaras** | `POST /api/sarvam/transcribe` (`LogTab.tsx`) | `saaras:v4` -> `saaras:v3` (`/speech-to-text`, `mode=codemix`, 16 kHz PCM WAV) | `396ms` (live) | Hands-free gym voice transcription in 10 Indian languages + gym `keyterms` + magic-byte MIME fix + post-ASR homophone guard |
 | 4 | **Bulbul** | `POST /api/sarvam/cheer` (`SettingsDrawer.tsx`, `App.tsx`) | `bulbul:v3` / configurable `SARVAM_TTS_MODEL` (`/text-to-speech`, tested with Sarvam's latest TTS model) | `1,893ms` (live) | Expressive multilingual partner milestone voice cheers across all 10 Indian languages |
 | 5 | **Document AI** | `POST /api/sarvam/import-split` (`LogTab.tsx`, `ClubTab.tsx`) | `sarvam-vision-v1` (`/doc-ai/v1/job/parse`) | `2,889ms` (live) | Parses printed or handwritten trainer split sheets (multipart `image`/`file`) into selectable workout days |
 | 6 | **Mayura / Sarvam Translate** | `POST /api/sarvam/translate` (`ClubTab.tsx`, `ClubProfileModal.tsx`) | `mayura:v1` / `sarvam-translate:v1` (`/translate` + `/text-lid`) | `734ms` (live) | 1-tap Connect feed and profile reflection translation across Malayalam, Marathi, Tamil, Hindi, Telugu, and all 10 Indian languages + English |
-| 7 | **Dictate** | `POST /api/sarvam/dictate` (`LogTab.tsx`) | `/v2/dictate` (`mode=codemix`, `preset=clean`, gym vocabulary) | `1,791ms` (live) | Inline reflection microphone inside `Log` that cleans raw spoken workout notes into crisp punctuated reflections with post-ASR guard |
+| 7 | **Dictate** | `POST /api/sarvam/dictate` (`LogTab.tsx`) | `/v2/dictate` (`mode=codemix`, `preset=clean`, gym vocabulary) | `814ms` (live) | Inline reflection microphone inside `Log` that cleans raw spoken workout notes into crisp punctuated reflections with post-ASR guard |
 | 8 | **Token Factory** | `POST /api/sarvam/journey-wrap` (`DeepJourneyView.tsx`) | `gemma4` (`/v2/chat/completions`, `deepseekv4.1-flash-1017` fallback) | `1,167ms` (live) | Synthesizes editorial checkpoint journey wraps and Event Prep pacing cues |
 | 9 | **Content Studio** | `POST /api/sarvam/content-studio` (`ContentStudioModal.tsx`, `SettingsDrawer.tsx`) | `/dubbing/jobs` (`voice_cloning: true`, `od-IN -> or-IN`), `/voices`, `/voices/clone` | `722ms` (live) | Multilingual milestone audio dubbing jobs and consented personal partner voice cheers |
 | 10 | **Voice Agents (Samvaad)** | `GET / POST /api/sarvam/voice-agent` (`VoicePartnerModal.tsx`) | Samvaad App Runtime (`https://apps.sarvam.ai/api/app-runtime` signed WebSocket bootstrap + `https://apps.sarvam.ai/api/app-authoring` via `X-API-Key`) + `Saaras v4` + `/v2/responses` + `Bulbul` | `4,666ms` (live) | Hands-free spoken 1-to-1 "Larch Partner" post-workout check-in dialogue in all 10 Indian languages |
@@ -121,7 +122,7 @@ Every Sarvam API call runs inside Web Standard serverless routes (`api/sarvam/*`
 
 ## Lean 4 Formal Verification & Empirical Test Suite
 
-Core mathematical and product invariants are formally proved in **Lean 4.37.1** (`formal/LarchProofs/`, **26 machine-checked theorems**, **0 `sorry`**) and paired with a compiled Lean 4 empirical codebase verifier (`lake exe larch-verify`, `11/11` live repo checks including Android security hardening, Content Studio Dubbing contracts, and post-ASR safety guards) plus our 4-tier Vitest suite (`53/53` passing across 10 files, including differential TypeScript parity, security hardening, and native Capacitor mobile tests):
+Core mathematical and product invariants are formally proved in **Lean 4.37.1** (`formal/LarchProofs/`, **26 machine-checked theorems**, **0 `sorry`**) and paired with a compiled Lean 4 empirical codebase verifier (`lake exe larch-verify`, `11/11` live repo checks including Android security hardening, Content Studio Dubbing contracts, and post-ASR safety guards) plus our 4-tier Vitest suite (`58/58` passing across 11 files, including 16 kHz WAV voice logging, differential TypeScript parity, security hardening, and native Capacitor mobile tests):
 
 - **`LarchProofs/PlateMath.lean` (5 theorems):** Machine-checked proofs that barbell plate decomposition never exceeds target load, preserves exact `achievable + remainder = target` conservation, returns an empty bar below bar weight, and matches exact 80 kg / 65 kg vectors.
 - **`LarchProofs/Epley1RM.lean` (8 theorems):** Machine-checked proofs of Epley 1RM boundary behavior (`reps = 1 => 1RM = kg`), non-negativity, `1RM >= weight`, monotonicity in both weight and reps, and the 30-rep saturation cap (`2 * kg`).
@@ -136,7 +137,7 @@ Core mathematical and product invariants are formally proved in **Lean 4.37.1** 
 ## Tech Stack
 
 - **Frontend & PWA:** Vite 8 + React 19 + TypeScript (Strict) + Tailwind CSS v4 + Self-Hosted `Fraunces Variable`, `Barlow Condensed`, `Newsreader`, `Plus Jakarta Sans`, and `Nunito`
-- **Mobile Runtime:** Capacitor 6 Android (`android/` -> downloadable `Larch-v1.1.0.apk`)
+- **Mobile Runtime:** Capacitor 6 Android (`android/` -> downloadable `Larch-v1.1.1.apk`)
 - **Offline Storage & Sync:** Dexie.js (IndexedDB `larch_local_vault`) + Optional Supabase text-only sync (`supabase/schema.sql`) with automatic silent fallback to local Dexie/seeded demo data
 - **API & SDKs:** Vercel Serverless Web Standard handlers (`api/sarvam/*`), `@sarvam/managed-agents`, `sarvamai`, and Zod v4
 - **Verification & Security:** Lean 4 (`formal/LarchProofs/`), Vitest 5 (Complexity, Logic, UI Integration, STRIDE/OWASP Security), Oxlint, custom static-capsule and anti-generic-icon lint guards, strict CSP (`script-src 'self'`), and Gitleaks CI
