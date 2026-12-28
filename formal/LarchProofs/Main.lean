@@ -95,7 +95,7 @@ def main (args : List String) : IO UInt32 := do
   let readmeLower := readme.toLower
   let readmeOk :=
     containsSubstr readme "https://larch-phi.vercel.app" &&
-    containsSubstr readme "https://youtu.be/y6b3HzFojAw" &&
+    containsSubstr readme "https://youtu.be/UNhgWubwHMw" &&
     containsSubstr readme "@sarvam/managed-agents" &&
     !containsSubstr readme "$0" &&
     !containsSubstr readmeLower "strava" &&

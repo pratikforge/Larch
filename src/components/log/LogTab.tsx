@@ -51,6 +51,7 @@ import {
 } from '../../lib/proLifter';
 import { validateMagicBytes } from '../../lib/sanitizer';
 import {
+  dictateGymNote,
   importTrainerSplit,
   parseWorkoutTranscript,
   transcribeAudio,
@@ -502,8 +503,84 @@ export const LogTab: React.FC<LogTabProps> = ({
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [partnerTag, setPartnerTag] = useState('');
   const [humanNote, setHumanNote] = useState('');
+  const [dictatingNote, setDictatingNote] = useState(false);
+  const [dictateRecording, setDictateRecording] = useState(false);
+  const dictateRecorderRef = useRef<MediaRecorder | null>(null);
+  const dictateChunksRef = useRef<Blob[]>([]);
   const [finishing, setFinishing] = useState(false);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleDictateReflection = async () => {
+    if (dictatingNote) return;
+
+    if (dictateRecording && dictateRecorderRef.current) {
+      dictateRecorderRef.current.stop();
+      setDictateRecording(false);
+      return;
+    }
+
+    if (humanNote.trim().length >= 4) {
+      setDictatingNote(true);
+      try {
+        const res = await dictateGymNote({
+          rawText: humanNote,
+          languageCode: activeLanguage,
+        });
+        if (res.cleanNote) {
+          setHumanNote(res.cleanNote.slice(0, 140));
+        }
+      } finally {
+        setDictatingNote(false);
+      }
+      return;
+    }
+
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      setDictatingNote(true);
+      try {
+        const res = await dictateGymNote({
+          sampleId: 'hinglish_push',
+          languageCode: activeLanguage,
+        });
+        if (res.cleanNote) {
+          setHumanNote(res.cleanNote.slice(0, 140));
+        }
+      } finally {
+        setDictatingNote(false);
+      }
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      dictateChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) dictateChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const blob = new Blob(dictateChunksRef.current, { type: 'audio/webm' });
+        setDictatingNote(true);
+        try {
+          const res = await dictateGymNote({
+            audioBlob: blob,
+            languageCode: activeLanguage,
+          });
+          if (res.cleanNote) {
+            setHumanNote(res.cleanNote.slice(0, 140));
+          }
+        } finally {
+          setDictatingNote(false);
+        }
+      };
+      dictateRecorderRef.current = recorder;
+      recorder.start();
+      setDictateRecording(true);
+    } catch {
+      setDictateRecording(false);
+    }
+  };
 
   const filteredPartnerSuggestions = useMemo(() => {
     const q = partnerTag.trim().replace(/^@+/, '').toLowerCase();
@@ -2352,15 +2429,49 @@ export const LogTab: React.FC<LogTabProps> = ({
             )}
           </div>
 
-          <input
-            type="text"
-            value={humanNote}
-            onChange={(e) => setHumanNote(e.target.value)}
-            maxLength={140}
-            placeholder="One-line note for future you (optional)"
-            aria-label="Workout note"
-            className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
-          />
+          <div className="relative flex items-center">
+            <input
+              type="text"
+              value={humanNote}
+              onChange={(e) => setHumanNote(e.target.value)}
+              maxLength={140}
+              placeholder="One-line note for future you (optional)"
+              aria-label="Workout note"
+              className="min-h-[44px] w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 pr-11 pl-3.5 text-[13px] font-semibold text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)]"
+            />
+            <button
+              type="button"
+              onClick={() => void handleDictateReflection()}
+              disabled={dictatingNote}
+              aria-label={
+                dictateRecording
+                  ? 'Stop reflection dictation'
+                  : humanNote.trim().length >= 4
+                    ? 'Clean workout note with Dictate'
+                    : 'Dictate workout note'
+              }
+              title={
+                dictateRecording
+                  ? 'Stop recording'
+                  : humanNote.trim().length >= 4
+                    ? 'Polish note with Sarvam Dictate'
+                    : 'Speak note with Sarvam Dictate'
+              }
+              className={`absolute right-1.5 inline-flex h-8 w-8 items-center justify-center rounded-full transition-colors cursor-pointer ${
+                dictateRecording
+                  ? 'bg-[#B91C1C] text-white'
+                  : 'text-[var(--ink-muted)] hover:bg-[var(--bg-surface-alt)] hover:text-[var(--brand-primary)]'
+              }`}
+            >
+              {dictatingNote ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : dictateRecording ? (
+                <Square size={12} fill="currentColor" />
+              ) : (
+                <Mic size={15} />
+              )}
+            </button>
+          </div>
         </div>
       </section>
 
