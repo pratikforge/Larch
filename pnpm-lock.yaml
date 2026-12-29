@@ -9,6 +9,9 @@ overrides:
   glob: '>=14.0.0'
   minimatch: '>=11.0.8'
 
+patchedDependencies:
+  '@capacitor/cli@6.2.4': 25d1d2db366c8d1e72ecf903d823eff112f97b75aa99131244862e098955e18b
+
 importers:
 
   .:
@@ -61,7 +64,7 @@ importers:
     devDependencies:
       '@capacitor/cli':
         specifier: 6.2.4
-        version: 6.2.4
+        version: 6.2.4(patch_hash=25d1d2db366c8d1e72ecf903d823eff112f97b75aa99131244862e098955e18b)
       '@tailwindcss/vite':
         specifier: 4.3.5
         version: 4.3.5(vite@8.4.6(@types/node@26.6.12)(jiti@2.7.0))
@@ -1539,7 +1542,7 @@ snapshots:
     dependencies:
       '@capacitor/core': 6.2.4
 
-  '@capacitor/cli@6.2.4':
+  '@capacitor/cli@6.2.4(patch_hash=25d1d2db366c8d1e72ecf903d823eff112f97b75aa99131244862e098955e18b)':
     dependencies:
       '@ionic/cli-framework-output': 2.2.8
       '@ionic/utils-fs': 3.1.7
