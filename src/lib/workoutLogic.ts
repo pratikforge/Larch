@@ -3,6 +3,7 @@ import {
   type ExerciseBlock,
   type MuscleGroup,
   type MuscleIntensityMap,
+  type ParsedExerciseAction,
   type ParsedExerciseDraft,
 } from '../contracts/types.js';
 import { sanitizeUserText } from './sanitizer.js';
@@ -345,53 +346,106 @@ export function parseWorkoutFallback(transcript: string): {
   const exercises: ParsedExerciseDraft[] = [];
 
   for (const segment of segments.slice(0, 10)) {
+    const lowerSeg = segment.toLowerCase();
+    const specificSetMatch = /\bset\s*(?:#|number\s*)?(\d{1,2})\b/i.exec(lowerSeg);
+    const targetSetNumber = specificSetMatch ? Number(specificSetMatch[1]) : undefined;
+    const isRemove = /\b(remove|delete|drop|clear|hata|hatao|nikal)\b/i.test(lowerSeg);
+    const removeLastSet = isRemove && /\blast\s+set\b/i.test(lowerSeg);
+    const isUpdateSet =
+      !isRemove &&
+      Boolean(targetSetNumber) &&
+      /\b(change|update|edit|replace|modify|correct|make|set|badal|kar\s*do)\b/i.test(lowerSeg);
+    const isReplace =
+      !isRemove &&
+      !isUpdateSet &&
+      /\b(change|update|edit|replace|modify|correct|overwrite|reset|instead|actually|badal\s*do|change\s*kar|kar\s*do)\b/i.test(
+        lowerSeg,
+      );
+    const isAppend =
+      !isRemove &&
+      !isUpdateSet &&
+      !isReplace &&
+      /\b(add\s+\d*\s*more|one\s+more\s+set|another\s+set|extra\s+set|ek\s+aur\s+set|plus\s+\d*\s*sets?|append)\b/i.test(
+        lowerSeg,
+      );
+    const action: ParsedExerciseAction = isRemove
+      ? 'remove'
+      : isUpdateSet
+        ? 'update_set'
+        : isReplace
+          ? 'replace'
+          : isAppend
+            ? 'append'
+            : 'log';
+
+    // Strip target "set N" token before parsing set counts so "change set 2 ... to 15 kg 10 reps" doesn't treat 2 as set count
+    const segmentForCounts = isUpdateSet || isRemove
+      ? segment.replace(/\bset\s*(?:#|number\s*)?\d{1,2}\b/gi, ' ').replace(/\blast\s+set\b/gi, ' ')
+      : segment;
+
     // Extract weight: "20 kilo", "55 kg", "60kg", "20kgs"
-    const weightMatch = /(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilo|kilos)\b/i.exec(segment);
+    const weightMatch = /(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilo|kilos)\b/i.exec(segmentForCounts);
     const isLikelyBodyweight =
-      !weightMatch && /\b(push[\s-]?ups?|pull[\s-]?ups?|chin[\s-]?ups?|plank|dips?|crunch|burpees?|sit[\s-]?ups?)\b/i.test(segment);
+      !weightMatch &&
+      /\b(push[\s-]?ups?|pull[\s-]?ups?|chin[\s-]?ups?|plank|dips?|crunch|burpees?|sit[\s-]?ups?)\b/i.test(
+        segmentForCounts,
+      );
     const kg = weightMatch
       ? Math.max(0, Math.min(600, Math.round(Number(weightMatch[1]) * 2) / 2))
       : isLikelyBodyweight
         ? 0
         : 20;
 
-    // Extract sets x reps: "3 sets of 10", "4 sets 6 reps", "10 reps 5 sets", "3x8", "3 x 10"
-    let setCount = 3;
+    // Extract sets x reps after stripping weight tokens so "2 sets of 5 kg 12 reps" never reads 5 kg as reps
+    const segmentWithoutWeight = segmentForCounts.replace(/(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilo|kilos)\b/gi, ' ');
+    let setCount = isUpdateSet ? 1 : 3;
     let reps = 10;
 
-    const setsOfMatch = /(\d{1,2})\s*sets?\s*(?:of\s*)?(\d{1,3})(?:\s*reps?)?/i.exec(segment);
-    const xMatch = /(\d{1,2})\s*[xX*]\s*(\d{1,3})/.exec(segment);
-    const separateSetsMatch = /(\d{1,2})\s*sets?\b/i.exec(segment);
-    const separateRepsMatch = /(\d{1,3})\s*reps?\b/i.exec(segment);
+    const setsOfMatch = /(\d{1,2})\s*(?:(?:more|extra|additional)\s+)?sets?\s*(?:of\s*)?(\d{1,3})(?:\s*reps?)?/i.exec(segmentWithoutWeight);
+    const xMatch = /(\d{1,2})\s*[xX*]\s*(\d{1,3})/.exec(segmentWithoutWeight);
+    const separateSetsMatch = /(\d{1,2})\s*(?:(?:more|extra|additional)\s+)?sets?\b/i.exec(segmentWithoutWeight);
+    const separateRepsMatch = /(\d{1,3})\s*reps?\b/i.exec(segmentWithoutWeight);
 
-    if (setsOfMatch) {
+    if (setsOfMatch && !isUpdateSet) {
       setCount = Math.max(1, Math.min(12, Number(setsOfMatch[1])));
       reps = Math.max(1, Math.min(200, Number(setsOfMatch[2])));
-    } else if (xMatch) {
+    } else if (xMatch && !isUpdateSet) {
       setCount = Math.max(1, Math.min(12, Number(xMatch[1])));
       reps = Math.max(1, Math.min(200, Number(xMatch[2])));
     } else if (separateSetsMatch || separateRepsMatch) {
-      setCount = separateSetsMatch ? Math.max(1, Math.min(12, Number(separateSetsMatch[1]))) : 1;
+      setCount = isUpdateSet
+        ? 1
+        : separateSetsMatch
+          ? Math.max(1, Math.min(12, Number(separateSetsMatch[1])))
+          : 1;
       reps = separateRepsMatch ? Math.max(1, Math.min(200, Number(separateRepsMatch[1]))) : 10;
     }
 
-    // Derive exercise name by stripping numeric weight/set/rep clauses
-    const strippedName = segment
+    // Derive exercise name by stripping command verbs and numeric weight/set/rep clauses
+    const strippedName = segmentForCounts
       .replace(/(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilo|kilos)\b/gi, ' ')
-      .replace(/(\d{1,2})\s*sets?\s*(?:of\s*)?(\d{1,3})(?:\s*reps?)?/gi, ' ')
+      .replace(/(\d{1,2})\s*(?:(?:more|extra|additional)\s+)?sets?\s*(?:of\s*)?(\d{1,3})(?:\s*reps?)?/gi, ' ')
       .replace(/(\d{1,2})\s*[xX*]\s*(\d{1,3})/g, ' ')
-      .replace(/(\d{1,2})\s*sets?\b/gi, ' ')
+      .replace(/(\d{1,2})\s*(?:(?:more|extra|additional)\s+)?sets?\b/gi, ' ')
       .replace(/(\d{1,3})\s*reps?\b/gi, ' ')
-      .replace(/\b(at|with|for|of|ke|ka|ki|pe|par)\b/gi, ' ');
+      .replace(
+        /\b(change|update|edit|replace|modify|correct|overwrite|reset|make|remove|delete|drop|clear|add|more|another|extra|plus|append|instead|actually|the|my|to|at|with|for|of|ke|ka|ki|ko|pe|par|kar|do|badal|hata|hatao|nikal)\b/gi,
+        ' ',
+      );
 
     const name = titleCaseExercise(strippedName);
     const muscleGroups = inferMuscleGroups(name);
-    const sets = Array.from({ length: setCount }, () => ({ kg, reps }));
+    const sets = action === 'remove' ? [] : Array.from({ length: setCount }, () => ({ kg, reps }));
 
     exercises.push({
       name,
       muscleGroups,
       sets,
+      ...(action !== 'log' ? { action } : {}),
+      ...(targetSetNumber && (action === 'update_set' || (action === 'remove' && !removeLastSet))
+        ? { targetSetNumber }
+        : {}),
+      ...(removeLastSet ? { removeLastSet: true } : {}),
     });
   }
 
@@ -424,18 +478,69 @@ function normalizeExerciseKey(name: string): string {
     .replace(/\s+/g, ' ');
 }
 
+const GENERIC_EXERCISE_TARGETS = new Set([
+  'current exercise',
+  'this exercise',
+  'last exercise',
+  'previous exercise',
+  'exercise',
+  'strength movement',
+  'set',
+]);
+
+function findMatchingExerciseIndex(
+  exercises: ExerciseBlock[],
+  draftName: string,
+  action: ParsedExerciseAction,
+): number {
+  const draftKey = normalizeExerciseKey(draftName);
+  if (!draftKey) return -1;
+
+  // 1. Exact normalized match always wins (for every action)
+  const exactIdx = exercises.findIndex((ex) => normalizeExerciseKey(ex.name) === draftKey);
+  if (exactIdx >= 0) return exactIdx;
+
+  // 2. For normal 'log', never fuzzy-match so distinct exercises (e.g. "Chest Press" vs "Dumbbell Press") stay separate
+  if (action === 'log') {
+    return -1;
+  }
+
+  // 3. For explicit edit/remove/append commands on a single-card workout with generic wording ("change set 2 to 15 kg")
+  if (GENERIC_EXERCISE_TARGETS.has(draftKey) && exercises.length === 1) {
+    return 0;
+  }
+
+  // 4. For explicit edit/remove/append commands, allow unique token-subset match
+  //    (e.g. hand-logged "Incline Dumbbell Press" targeted via "change incline press to 2 sets...")
+  const draftTokens = draftKey.split(' ').filter((t) => t.length >= 2);
+  if (draftTokens.length === 0) return -1;
+
+  const subsetMatches: number[] = [];
+  for (let i = 0; i < exercises.length; i += 1) {
+    const exTokens = new Set(normalizeExerciseKey(exercises[i].name).split(' '));
+    if (draftTokens.every((t) => exTokens.has(t))) {
+      subsetMatches.push(i);
+    }
+  }
+  return subsetMatches.length === 1 ? subsetMatches[0] : -1;
+}
+
 export interface MergeVoiceDraftsResult {
   nextExercises: ExerciseBlock[];
   touchedIds: string[];
   updatedCount: number;
   addedCount: number;
+  removedCount: number;
 }
 
 /**
- * Merges voice-parsed exercises into the active workout log:
- * - Matches existing exercises case-insensitively and fills uncompleted sets in place first,
- *   then appends any extra logged sets cleanly without creating duplicate exercise cards.
- * - Appends brand-new exercises cleanly with bodyweight mode inferred when all sets have 0 kg.
+ * Merges voice-parsed workout commands into the active workout log (voice-logged OR hand-logged):
+ * - `replace`: replaces all sets on the matched exercise card (e.g. 4 sets -> 2 sets).
+ * - `update_set`: updates a single numbered set in place on the matched exercise card.
+ * - `append`: explicitly appends new set(s) onto the matched exercise card.
+ * - `remove`: deletes a specific set, last set, or the whole matched exercise card.
+ * - `log`: creates a new card for unseen exercises; fills uncompleted planned sets on exact matches;
+ *          on an already-all-completed exact match, 1 set appends naturally while 2+ sets replaces.
  */
 export function mergeParsedDraftsIntoExercises(
   existing: ExerciseBlock[],
@@ -449,51 +554,162 @@ export function mergeParsedDraftsIntoExercises(
   const touchedIds: string[] = [];
   let updatedCount = 0;
   let addedCount = 0;
+  let removedCount = 0;
 
   for (let dIdx = 0; dIdx < drafts.length; dIdx += 1) {
     const draft = drafts[dIdx];
+    const action: ParsedExerciseAction = draft.action ?? 'log';
     const draftKey = normalizeExerciseKey(draft.name);
-    if (!draftKey || draft.sets.length === 0) continue;
+    if (!draftKey) continue;
+    if (action !== 'remove' && draft.sets.length === 0) continue;
 
-    const matchIndex = nextExercises.findIndex(
-      (ex) => normalizeExerciseKey(ex.name) === draftKey,
-    );
+    const matchIndex = findMatchingExerciseIndex(nextExercises, draft.name, action);
+
+    if (action === 'remove') {
+      if (matchIndex < 0) continue;
+      const target = nextExercises[matchIndex];
+      if (draft.removeLastSet && target.sets.length > 1) {
+        nextExercises[matchIndex] = {
+          ...target,
+          sets: target.sets.slice(0, -1).map((s, idx) => ({ ...s, setNumber: idx + 1 })),
+        };
+        if (!touchedIds.includes(target.id)) {
+          touchedIds.push(target.id);
+        }
+        updatedCount += 1;
+      } else if (
+        draft.targetSetNumber &&
+        draft.targetSetNumber >= 1 &&
+        draft.targetSetNumber <= target.sets.length &&
+        target.sets.length > 1
+      ) {
+        const filtered = target.sets
+          .filter((_, idx) => idx !== draft.targetSetNumber! - 1)
+          .map((s, idx) => ({ ...s, setNumber: idx + 1 }));
+        nextExercises[matchIndex] = {
+          ...target,
+          sets: filtered,
+        };
+        if (!touchedIds.includes(target.id)) {
+          touchedIds.push(target.id);
+        }
+        updatedCount += 1;
+      } else {
+        nextExercises.splice(matchIndex, 1);
+        removedCount += 1;
+      }
+      continue;
+    }
 
     if (matchIndex >= 0) {
       const target = nextExercises[matchIndex];
       const setsCopy = target.sets.map((s) => ({ ...s }));
-      let cursor = 0;
+      const allZeroKg = draft.sets.every((s) => s.kg === 0);
 
-      // Fill remaining uncompleted sets in order first so planned sets register cleanly
-      for (let i = 0; i < setsCopy.length && cursor < draft.sets.length; i += 1) {
-        if (!setsCopy[i].completed) {
-          setsCopy[i] = {
-            ...setsCopy[i],
-            kg: draft.sets[cursor].kg,
-            reps: draft.sets[cursor].reps,
+      if (action === 'replace') {
+        const replacedSets = draft.sets.map((s, sIdx) => ({
+          id: setsCopy[sIdx]?.id ?? `s-voice-${stamp}-${dIdx}-${sIdx}`,
+          setNumber: sIdx + 1,
+          kg: s.kg,
+          reps: s.reps,
+          completed: true,
+          prevLabel: setsCopy[sIdx]?.prevLabel ?? '-',
+        }));
+        nextExercises[matchIndex] = {
+          ...target,
+          trackingMode: allZeroKg ? 'bodyweight' : (target.trackingMode ?? 'weighted'),
+          sets: replacedSets,
+        };
+      } else if (action === 'update_set') {
+        const firstDraftSet = draft.sets[0];
+        const targetIdx = Math.max(0, (draft.targetSetNumber ?? 1) - 1);
+        if (targetIdx < setsCopy.length) {
+          setsCopy[targetIdx] = {
+            ...setsCopy[targetIdx],
+            kg: firstDraftSet.kg,
+            reps: firstDraftSet.reps,
             completed: true,
           };
-          cursor += 1;
+        } else {
+          setsCopy.push({
+            id: `s-voice-${stamp}-${dIdx}-0`,
+            setNumber: setsCopy.length + 1,
+            kg: firstDraftSet.kg,
+            reps: firstDraftSet.reps,
+            completed: true,
+            prevLabel: '-',
+          });
+        }
+        nextExercises[matchIndex] = {
+          ...target,
+          sets: setsCopy.map((s, idx) => ({ ...s, setNumber: idx + 1 })),
+        };
+      } else if (action === 'append') {
+        for (let i = 0; i < draft.sets.length; i += 1) {
+          setsCopy.push({
+            id: `s-voice-${stamp}-${dIdx}-${i}`,
+            setNumber: setsCopy.length + 1,
+            kg: draft.sets[i].kg,
+            reps: draft.sets[i].reps,
+            completed: true,
+            prevLabel: '-',
+          });
+        }
+        nextExercises[matchIndex] = {
+          ...target,
+          sets: setsCopy.map((s, idx) => ({ ...s, setNumber: idx + 1 })),
+        };
+      } else {
+        // Default `log` action on an exact-matched existing card
+        const hasUncompleted = setsCopy.some((s) => !s.completed);
+        if (!hasUncompleted && draft.sets.length >= 2) {
+          // All existing sets were already completed and user stated a full multi-set spec -> replace cleanly
+          const replacedSets = draft.sets.map((s, sIdx) => ({
+            id: setsCopy[sIdx]?.id ?? `s-voice-${stamp}-${dIdx}-${sIdx}`,
+            setNumber: sIdx + 1,
+            kg: s.kg,
+            reps: s.reps,
+            completed: true,
+            prevLabel: setsCopy[sIdx]?.prevLabel ?? '-',
+          }));
+          nextExercises[matchIndex] = {
+            ...target,
+            trackingMode: allZeroKg ? 'bodyweight' : (target.trackingMode ?? 'weighted'),
+            sets: replacedSets,
+          };
+        } else {
+          let cursor = 0;
+          // Fill remaining uncompleted sets in order first so planned sets register cleanly
+          for (let i = 0; i < setsCopy.length && cursor < draft.sets.length; i += 1) {
+            if (!setsCopy[i].completed) {
+              setsCopy[i] = {
+                ...setsCopy[i],
+                kg: draft.sets[cursor].kg,
+                reps: draft.sets[cursor].reps,
+                completed: true,
+              };
+              cursor += 1;
+            }
+          }
+          // Append any remaining sets (e.g. logging 1 extra set on a completed card, or overflow sets)
+          while (cursor < draft.sets.length) {
+            setsCopy.push({
+              id: `s-voice-${stamp}-${dIdx}-${cursor}`,
+              setNumber: setsCopy.length + 1,
+              kg: draft.sets[cursor].kg,
+              reps: draft.sets[cursor].reps,
+              completed: true,
+              prevLabel: '-',
+            });
+            cursor += 1;
+          }
+          nextExercises[matchIndex] = {
+            ...target,
+            sets: setsCopy.map((s, idx) => ({ ...s, setNumber: idx + 1 })),
+          };
         }
       }
 
-      // Append any remaining voice-logged sets beyond the planned uncompleted slots
-      while (cursor < draft.sets.length) {
-        setsCopy.push({
-          id: `s-voice-${stamp}-${dIdx}-${cursor}`,
-          setNumber: setsCopy.length + 1,
-          kg: draft.sets[cursor].kg,
-          reps: draft.sets[cursor].reps,
-          completed: true,
-          prevLabel: '-',
-        });
-        cursor += 1;
-      }
-
-      nextExercises[matchIndex] = {
-        ...target,
-        sets: setsCopy.map((s, idx) => ({ ...s, setNumber: idx + 1 })),
-      };
       if (!touchedIds.includes(target.id)) {
         touchedIds.push(target.id);
         updatedCount += 1;
@@ -525,5 +741,6 @@ export function mergeParsedDraftsIntoExercises(
     touchedIds,
     updatedCount,
     addedCount,
+    removedCount,
   };
 }

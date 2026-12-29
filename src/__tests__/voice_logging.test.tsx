@@ -583,4 +583,175 @@ describe('Voice Logging: 16kHz WAV Encoder, Sarvam STT/Dictate/Parse Routes & Lo
 
     delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
   });
+
+  it('handles every voice edit combination on both voice-logged and hand-logged exercises: replace (4->2 sets), update single set, append extra sets, remove set/exercise, and distinct new exercise', () => {
+    // 1. Hand-logged OR voice-logged Dumbbell Press with 4 completed sets of 10kg x 12
+    const handLoggedBase = [
+      {
+        id: 'ex-manual-db',
+        name: 'Dumbbell Press',
+        muscleGroups: ['chest', 'triceps'] as ('chest' | 'triceps')[],
+        trackingMode: 'weighted' as const,
+        sets: [1, 2, 3, 4].map((num) => ({
+          id: `s-manual-${num}`,
+          setNumber: num,
+          kg: 10,
+          reps: 12,
+          completed: true,
+          prevLabel: '10 x 12',
+        })),
+      },
+    ];
+
+    // 1a. Explicit replace ("change dumbbell press to 2 sets of 5 kg 12 reps") -> REPLACES 4 sets with 2 sets (NOT 6!)
+    const replaced = mergeParsedDraftsIntoExercises(handLoggedBase, [
+      {
+        name: 'Dumbbell Press',
+        action: 'replace',
+        muscleGroups: ['chest', 'triceps'],
+        sets: [
+          { kg: 5, reps: 12 },
+          { kg: 5, reps: 12 },
+        ],
+      },
+    ]);
+    expect(replaced.nextExercises).toHaveLength(1);
+    expect(replaced.nextExercises[0].sets).toHaveLength(2);
+    expect(replaced.nextExercises[0].sets[0]).toMatchObject({ setNumber: 1, kg: 5, reps: 12, completed: true, prevLabel: '10 x 12' });
+    expect(replaced.nextExercises[0].sets[1]).toMatchObject({ setNumber: 2, kg: 5, reps: 12, completed: true });
+
+    // 1b. Re-stating a multi-set spec on an already-all-completed card (even with action='log') replaces cleanly instead of appending
+    const restated = mergeParsedDraftsIntoExercises(handLoggedBase, [
+      {
+        name: 'Dumbbell Press',
+        muscleGroups: ['chest', 'triceps'],
+        sets: [
+          { kg: 5, reps: 12 },
+          { kg: 5, reps: 12 },
+        ],
+      },
+    ]);
+    expect(restated.nextExercises[0].sets).toHaveLength(2);
+    expect(restated.nextExercises[0].sets.every((s) => s.kg === 5 && s.reps === 12)).toBe(true);
+
+    // 2. Single-set update ("change set 2 of dumbbell press to 15 kg 10 reps") -> edits ONLY set 2
+    const updatedOne = mergeParsedDraftsIntoExercises(handLoggedBase, [
+      {
+        name: 'Dumbbell Press',
+        action: 'update_set',
+        targetSetNumber: 2,
+        muscleGroups: ['chest', 'triceps'],
+        sets: [{ kg: 15, reps: 10 }],
+      },
+    ]);
+    expect(updatedOne.nextExercises[0].sets).toHaveLength(4);
+    expect(updatedOne.nextExercises[0].sets[0]).toMatchObject({ kg: 10, reps: 12 });
+    expect(updatedOne.nextExercises[0].sets[1]).toMatchObject({ kg: 15, reps: 10, completed: true });
+    expect(updatedOne.nextExercises[0].sets[2]).toMatchObject({ kg: 10, reps: 12 });
+
+    // 3. Explicit append ("add 2 more sets of dumbbell press 5 kg 12 reps") -> appends sets 5 & 6
+    const appended = mergeParsedDraftsIntoExercises(handLoggedBase, [
+      {
+        name: 'Dumbbell Press',
+        action: 'append',
+        muscleGroups: ['chest', 'triceps'],
+        sets: [
+          { kg: 5, reps: 12 },
+          { kg: 5, reps: 12 },
+        ],
+      },
+    ]);
+    expect(appended.nextExercises[0].sets).toHaveLength(6);
+    expect(appended.nextExercises[0].sets[4]).toMatchObject({ setNumber: 5, kg: 5, reps: 12 });
+    expect(appended.nextExercises[0].sets[5]).toMatchObject({ setNumber: 6, kg: 5, reps: 12 });
+
+    // 4. Logging 1 extra set on an all-completed card ("dumbbell press 12 kg 8 reps") -> appends Set 5 naturally
+    const singleExtra = mergeParsedDraftsIntoExercises(handLoggedBase, [
+      {
+        name: 'Dumbbell Press',
+        muscleGroups: ['chest', 'triceps'],
+        sets: [{ kg: 12, reps: 8 }],
+      },
+    ]);
+    expect(singleExtra.nextExercises[0].sets).toHaveLength(5);
+    expect(singleExtra.nextExercises[0].sets[4]).toMatchObject({ setNumber: 5, kg: 12, reps: 8 });
+
+    // 5. Remove specific set, remove last set, and remove entire exercise card
+    const removedSet2 = mergeParsedDraftsIntoExercises(handLoggedBase, [
+      { name: 'Dumbbell Press', action: 'remove', targetSetNumber: 2, muscleGroups: ['chest'], sets: [] },
+    ]);
+    expect(removedSet2.nextExercises[0].sets).toHaveLength(3);
+    expect(removedSet2.nextExercises[0].sets.map((s) => s.setNumber)).toEqual([1, 2, 3]);
+
+    const removedLast = mergeParsedDraftsIntoExercises(handLoggedBase, [
+      { name: 'Dumbbell Press', action: 'remove', removeLastSet: true, muscleGroups: ['chest'], sets: [] },
+    ]);
+    expect(removedLast.nextExercises[0].sets).toHaveLength(3);
+
+    const removedWhole = mergeParsedDraftsIntoExercises(handLoggedBase, [
+      { name: 'Dumbbell Press', action: 'remove', muscleGroups: ['chest'], sets: [] },
+    ]);
+    expect(removedWhole.nextExercises).toHaveLength(0);
+    expect(removedWhole.removedCount).toBe(1);
+
+    // 6. Voice edit of a hand-logged card via unique subset name ("change incline press to 2 sets..." -> Incline Dumbbell Press)
+    const handLoggedIncline = [
+      {
+        id: 'ex-incline',
+        name: 'Incline Dumbbell Press',
+        muscleGroups: ['chest', 'shoulders'] as ('chest' | 'shoulders')[],
+        trackingMode: 'weighted' as const,
+        sets: [
+          { id: 's-1', setNumber: 1, kg: 22.5, reps: 10, completed: true, prevLabel: '20 x 10' },
+          { id: 's-2', setNumber: 2, kg: 22.5, reps: 10, completed: false, prevLabel: '20 x 10' },
+          { id: 's-3', setNumber: 3, kg: 25, reps: 8, completed: false, prevLabel: '22.5 x 8' },
+        ],
+      },
+    ];
+    const editedSubset = mergeParsedDraftsIntoExercises(handLoggedIncline, [
+      {
+        name: 'Incline Press',
+        action: 'replace',
+        muscleGroups: ['chest'],
+        sets: [
+          { kg: 20, reps: 12 },
+          { kg: 20, reps: 12 },
+        ],
+      },
+    ]);
+    expect(editedSubset.nextExercises).toHaveLength(1);
+    expect(editedSubset.nextExercises[0].name).toBe('Incline Dumbbell Press');
+    expect(editedSubset.nextExercises[0].sets).toHaveLength(2);
+    expect(editedSubset.nextExercises[0].sets[0]).toMatchObject({ kg: 20, reps: 12, completed: true });
+
+    // 7. Offline fallback parses edit/update_set/append/remove commands cleanly
+    expect(parseWorkoutFallback('Change dumbbell press to 2 sets of 5 kg 12 reps').exercises[0]).toMatchObject({
+      name: 'Dumbbell Press',
+      action: 'replace',
+      sets: [
+        { kg: 5, reps: 12 },
+        { kg: 5, reps: 12 },
+      ],
+    });
+    expect(parseWorkoutFallback('Change set 2 of dumbbell press to 15 kg 10 reps').exercises[0]).toMatchObject({
+      name: 'Dumbbell Press',
+      action: 'update_set',
+      targetSetNumber: 2,
+      sets: [{ kg: 15, reps: 10 }],
+    });
+    expect(parseWorkoutFallback('Add 2 more sets of dumbbell press 5 kg 12 reps').exercises[0]).toMatchObject({
+      name: 'Dumbbell Press',
+      action: 'append',
+      sets: [
+        { kg: 5, reps: 12 },
+        { kg: 5, reps: 12 },
+      ],
+    });
+    expect(parseWorkoutFallback('Remove last set of dumbbell press').exercises[0]).toMatchObject({
+      name: 'Dumbbell Press',
+      action: 'remove',
+      removeLastSet: true,
+      sets: [],
+    });
+  });
 });

@@ -843,13 +843,13 @@ export const LogTab: React.FC<LogTabProps> = ({
       ...ex,
       sets: ex.sets.map((s) => ({ ...s })),
     }));
-    const { nextExercises, touchedIds, updatedCount, addedCount } = mergeParsedDraftsIntoExercises(
-      previousExercises,
-      drafts,
-    );
-    if (touchedIds.length === 0) {
+    const { nextExercises, touchedIds, updatedCount, addedCount, removedCount } =
+      mergeParsedDraftsIntoExercises(previousExercises, drafts);
+    if (touchedIds.length === 0 && removedCount === 0) {
       setVoicePhase('error');
-      setVoiceMessage('Could not extract any sets from that clip. Try stating exercise, kg, and reps.');
+      setVoiceMessage(
+        'Could not apply that change to your log. Name an exercise, sets, kg, and reps.',
+      );
       return;
     }
 
@@ -866,18 +866,29 @@ export const LogTab: React.FC<LogTabProps> = ({
       return next;
     });
     const summary = drafts
-      .filter((d) => d.sets.length > 0)
       .map((d) => {
+        if (d.action === 'remove') {
+          if (d.removeLastSet) return `Removed last set of ${d.name}`;
+          if (d.targetSetNumber) return `Removed set #${d.targetSetNumber} of ${d.name}`;
+          return `Removed ${d.name}`;
+        }
+        if (d.sets.length === 0) return '';
         const first = d.sets[0];
+        if (d.action === 'update_set') {
+          return `Updated ${d.name} set #${d.targetSetNumber ?? 1} (${first.kg > 0 ? `${first.kg}kg` : 'BW'}x${first.reps})`;
+        }
+        const prefix =
+          d.action === 'replace' ? 'Replaced ' : d.action === 'append' ? 'Added sets to ' : '';
         const allSame = d.sets.every((s) => s.kg === first.kg && s.reps === first.reps);
         if (allSame) {
-          return `${d.name} (${d.sets.length}x${first.reps}${first.kg > 0 ? ` @ ${first.kg}kg` : ''})`;
+          return `${prefix}${d.name} (${d.sets.length}x${first.reps}${first.kg > 0 ? ` @ ${first.kg}kg` : ''})`;
         }
         const detail = d.sets
           .map((s) => `${s.kg > 0 ? `${s.kg}kg` : 'BW'}x${s.reps}`)
           .join(', ');
-        return `${d.name} (${detail})`;
+        return `${prefix}${d.name} (${detail})`;
       })
+      .filter(Boolean)
       .join(', ');
     setVoiceConfirmation({
       previousExercises,
@@ -892,12 +903,11 @@ export const LogTab: React.FC<LogTabProps> = ({
     setVoiceHeardTranscript(null);
     setVoiceLiveTranscript('');
     setVoiceTextDraft('');
-    const actionLabel =
-      updatedCount > 0 && addedCount > 0
-        ? `Updated ${updatedCount} & added ${addedCount}`
-        : updatedCount > 0
-          ? `Updated ${updatedCount} exercise${updatedCount === 1 ? '' : 's'}`
-          : `Added ${addedCount} exercise${addedCount === 1 ? '' : 's'}`;
+    const parts: string[] = [];
+    if (updatedCount > 0) parts.push(`Updated ${updatedCount}`);
+    if (addedCount > 0) parts.push(`Added ${addedCount}`);
+    if (removedCount > 0) parts.push(`Removed ${removedCount}`);
+    const actionLabel = parts.length > 0 ? parts.join(' · ') : 'Updated log';
     setVoiceMessage(`${actionLabel} (${latencyMs}ms). ${hint}`);
     setAssistantPlusOpen(false);
     setVoicePanelOpen(false);
