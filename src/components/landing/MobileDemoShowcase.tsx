@@ -1,17 +1,28 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { LarchLogo } from '../common/LarchLogo';
 import { FlowButton } from '../fcore';
-
-if (typeof window !== 'undefined') {
-  gsap.registerPlugin(ScrollTrigger);
-}
 
 export interface LiveDemoPhoneProps {
   src: string;
   title: string;
   surface?: 'light' | 'dark';
+}
+
+function parseEmbedNavParams(src: string): {
+  tab?: string;
+  clubView?: string;
+  statsView?: string;
+} {
+  try {
+    const base = typeof window !== 'undefined' ? window.location.origin : 'http://localhost';
+    const url = new URL(src, base);
+    const tab = url.searchParams.get('tab') ?? undefined;
+    const clubView = url.searchParams.get('clubView') ?? undefined;
+    const statsView = url.searchParams.get('statsView') ?? undefined;
+    return { tab, clubView, statsView };
+  } catch {
+    return {};
+  }
 }
 
 /**
@@ -24,7 +35,13 @@ export const LiveDemoPhone: React.FC<LiveDemoPhoneProps> = ({
   surface = 'light',
 }) => {
   const observerRef = useRef<HTMLDivElement | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const [mounted, setMounted] = useState(false);
+  const [initialSrc, setInitialSrc] = useState(src);
+  const latestSrcRef = useRef(src);
+  const iframeLoadedRef = useRef(false);
+
+  latestSrcRef.current = src;
 
   useEffect(() => {
     const el = observerRef.current;
@@ -40,11 +57,56 @@ export const LiveDemoPhone: React.FC<LiveDemoPhoneProps> = ({
           observer.disconnect();
         }
       },
-      { rootMargin: '520px 0px' },
+      { rootMargin: '120px 0px' },
     );
     observer.observe(el);
     return () => observer.disconnect();
   }, [mounted]);
+
+  // Switch embedded tabs via postMessage (<16ms, zero React+Dexie iframe reboot)
+  useEffect(() => {
+    if (!mounted) {
+      setInitialSrc(src);
+      return;
+    }
+    if (typeof window === 'undefined' || !iframeLoadedRef.current) return;
+    const nav = parseEmbedNavParams(src);
+    if (!nav.tab) return;
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        {
+          type: 'larch:navigate-embed',
+          tab: nav.tab,
+          clubView: nav.clubView,
+          statsView: nav.statsView,
+        },
+        window.location.origin,
+      );
+    } catch {
+      // Ignore cross-origin postMessage restrictions
+    }
+  }, [mounted, src]);
+
+  const handleIframeLoad = () => {
+    iframeLoadedRef.current = true;
+    if (typeof window === 'undefined') return;
+    if (latestSrcRef.current === initialSrc) return;
+    const nav = parseEmbedNavParams(latestSrcRef.current);
+    if (!nav.tab) return;
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        {
+          type: 'larch:navigate-embed',
+          tab: nav.tab,
+          clubView: nav.clubView,
+          statsView: nav.statsView,
+        },
+        window.location.origin,
+      );
+    } catch {
+      // Ignore cross-origin postMessage restrictions
+    }
+  };
 
   const darkBezel = surface === 'dark';
 
@@ -73,10 +135,11 @@ export const LiveDemoPhone: React.FC<LiveDemoPhoneProps> = ({
           <div className="relative flex-1 overflow-hidden">
             {mounted ? (
               <iframe
-                key={src}
-                src={src}
+                ref={iframeRef}
+                src={initialSrc}
                 title={title}
                 loading="lazy"
+                onLoad={handleIframeLoad}
                 className="block border-0 bg-[var(--bg-canvas)]"
                 style={{
                   width: '393px',
@@ -142,46 +205,61 @@ export const MobileDemoSection: React.FC<MobileDemoSectionProps> = ({
   useLayoutEffect(() => {
     if (!scrollAnimate) return;
     if (typeof window === 'undefined' || navigator.userAgent.includes('jsdom')) return;
+    if (window.innerWidth < 768) return;
     const reduced =
       typeof window.matchMedia === 'function' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduced || !sectionRef.current || !copyColRef.current || !phoneColRef.current) return;
 
-    const ctx = gsap.context(() => {
-      gsap.fromTo(
-        copyColRef.current,
-        { y: 56, opacity: 0.2 },
-        {
-          y: 0,
-          opacity: 1,
-          ease: 'power2.out',
-          scrollTrigger: {
-            trigger: sectionRef.current,
-            start: 'top 92%',
-            end: 'top 32%',
-            scrub: 0.65,
-          },
-        },
-      );
-      gsap.fromTo(
-        phoneColRef.current,
-        { y: 84, scale: 0.93, rotate: 2 },
-        {
-          y: 0,
-          scale: 1,
-          rotate: 0,
-          ease: 'power2.out',
-          scrollTrigger: {
-            trigger: sectionRef.current,
-            start: 'top 95%',
-            end: 'top 25%',
-            scrub: 0.75,
-          },
-        },
-      );
-    }, sectionRef);
+    let cancelled = false;
+    let ctx: { revert: () => void } | null = null;
 
-    return () => ctx.revert();
+    void Promise.all([import('gsap'), import('gsap/ScrollTrigger')]).then(
+      ([{ default: gsap }, { ScrollTrigger }]) => {
+        if (cancelled || !sectionRef.current || !copyColRef.current || !phoneColRef.current) {
+          return;
+        }
+        gsap.registerPlugin(ScrollTrigger);
+        ctx = gsap.context(() => {
+          gsap.fromTo(
+            copyColRef.current,
+            { y: 56, opacity: 0.2 },
+            {
+              y: 0,
+              opacity: 1,
+              ease: 'power2.out',
+              scrollTrigger: {
+                trigger: sectionRef.current,
+                start: 'top 92%',
+                end: 'top 32%',
+                scrub: 0.65,
+              },
+            },
+          );
+          gsap.fromTo(
+            phoneColRef.current,
+            { y: 84, scale: 0.93, rotate: 2 },
+            {
+              y: 0,
+              scale: 1,
+              rotate: 0,
+              ease: 'power2.out',
+              scrollTrigger: {
+                trigger: sectionRef.current,
+                start: 'top 95%',
+                end: 'top 25%',
+                scrub: 0.75,
+              },
+            },
+          );
+        }, sectionRef);
+      },
+    );
+
+    return () => {
+      cancelled = true;
+      ctx?.revert();
+    };
   }, [scrollAnimate]);
 
   return (

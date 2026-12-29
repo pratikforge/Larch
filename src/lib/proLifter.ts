@@ -581,6 +581,32 @@ export function computeActivityHeatmap(
 // ---------------------------------------------------------------------------
 // 5. Lazy MIT 1,326-Exercise Catalog Loader & O(N) Search + Machine-Taken Swap
 // ---------------------------------------------------------------------------
+type IndexedCatalogExercise = CatalogExercise & { _hay?: string };
+
+function precomputeCatalogHaystack(item: CatalogExercise): IndexedCatalogExercise {
+  const indexed = item as IndexedCatalogExercise;
+  if (typeof indexed._hay !== 'string') {
+    const hay = `${item.n} ${item.hi ?? ''} ${item.e} ${item.m.join(' ')}`.toLowerCase();
+    try {
+      Object.defineProperty(indexed, '_hay', {
+        value: hay,
+        enumerable: false,
+        configurable: true,
+        writable: true,
+      });
+    } catch {
+      return { ...item, _hay: hay };
+    }
+  }
+  return indexed;
+}
+
+function getCatalogHaystack(item: CatalogExercise): string {
+  const existing = (item as IndexedCatalogExercise)._hay;
+  if (typeof existing === 'string') return existing;
+  return precomputeCatalogHaystack(item)._hay ?? `${item.n} ${item.hi ?? ''} ${item.e} ${item.m.join(' ')}`.toLowerCase();
+}
+
 let cachedCatalog: CatalogExercise[] | null = null;
 let catalogInFlight: Promise<CatalogExercise[]> | null = null;
 
@@ -588,7 +614,9 @@ export async function loadExerciseCatalog(
   customExercises: readonly CatalogExercise[] = [],
 ): Promise<CatalogExercise[]> {
   if (cachedCatalog) {
-    return customExercises.length > 0 ? [...customExercises, ...cachedCatalog] : cachedCatalog;
+    return customExercises.length > 0
+      ? [...customExercises.map(precomputeCatalogHaystack), ...cachedCatalog]
+      : cachedCatalog;
   }
   if (!catalogInFlight) {
     catalogInFlight = (async () => {
@@ -597,18 +625,20 @@ export async function loadExerciseCatalog(
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const raw = (await res.json()) as unknown;
         if (Array.isArray(raw) && raw.length > 0) {
-          cachedCatalog = raw as CatalogExercise[];
+          cachedCatalog = (raw as CatalogExercise[]).map(precomputeCatalogHaystack);
           return cachedCatalog;
         }
       } catch {
         // Offline or jsdom fallback
       }
-      cachedCatalog = [...FALLBACK_CORE_EXERCISES];
+      cachedCatalog = FALLBACK_CORE_EXERCISES.map((ex) => precomputeCatalogHaystack({ ...ex }));
       return cachedCatalog;
     })();
   }
   const base = await catalogInFlight;
-  return customExercises.length > 0 ? [...customExercises, ...base] : base;
+  return customExercises.length > 0
+    ? [...customExercises.map(precomputeCatalogHaystack), ...base]
+    : base;
 }
 
 export function searchExerciseCatalog(
@@ -648,7 +678,7 @@ export function searchExerciseCatalog(
       continue;
     }
     if (tokens.length > 0) {
-      const hay = `${item.n} ${item.hi ?? ''} ${item.e} ${item.m.join(' ')}`.toLowerCase();
+      const hay = getCatalogHaystack(item);
       let matchedAll = true;
       for (let t = 0; t < tokens.length; t++) {
         if (!hay.includes(tokens[t])) {

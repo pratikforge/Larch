@@ -34,8 +34,8 @@ const ONBOARDING_CARDS = [
 ] as const;
 
 export interface Stage1OnboardingProps {
-  onComplete: (name: string, rhythm: 2 | 3 | 4 | 5) => void;
-  onLoadDemo: () => void;
+  onComplete: (name: string, rhythm: 2 | 3 | 4 | 5) => void | Promise<void>;
+  onLoadDemo: () => void | Promise<void>;
   languageCode?: SupportedLanguageCode;
   onSelectLanguage?: (code: SupportedLanguageCode) => void;
 }
@@ -83,6 +83,62 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
   const [step, setStep] = useState<Step>(1);
   const [name, setName] = useState('');
   const [rhythm, setRhythm] = useState<2 | 3 | 4 | 5 | null>(null);
+  const [submittingAction, setSubmittingAction] = useState(false);
+  const submittingRef = useRef(false);
+  const isMountedRef = useRef(true);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const handleGuardedLoadDemo = () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmittingAction(true);
+    try {
+      void Promise.resolve(onLoadDemo())
+        .catch(() => {
+          // Unlock below so the user can retry if async load fails
+        })
+        .finally(() => {
+          submittingRef.current = false;
+          if (isMountedRef.current) {
+            setSubmittingAction(false);
+          }
+        });
+    } catch {
+      submittingRef.current = false;
+      if (isMountedRef.current) {
+        setSubmittingAction(false);
+      }
+    }
+  };
+
+  const handleGuardedComplete = () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmittingAction(true);
+    try {
+      void Promise.resolve(onComplete(trimmedName || 'Friend', rhythm ?? 3))
+        .catch(() => {
+          // Unlock below so the user can retry if async save fails
+        })
+        .finally(() => {
+          submittingRef.current = false;
+          if (isMountedRef.current) {
+            setSubmittingAction(false);
+          }
+        });
+    } catch {
+      submittingRef.current = false;
+      if (isMountedRef.current) {
+        setSubmittingAction(false);
+      }
+    }
+  };
 
   // Press-and-hold state (Screen 1.3)
   const [isHolding, setIsHolding] = useState(false);
@@ -327,8 +383,9 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
 
           <button
             type="button"
-            onClick={onLoadDemo}
-            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-5 text-[14px] font-bold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]"
+            disabled={submittingAction}
+            onClick={handleGuardedLoadDemo}
+            className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] px-5 text-[14px] font-bold text-[var(--ink-primary)] transition-colors hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] disabled:opacity-60"
           >
             {copy.previewDemoCta}
           </button>
@@ -653,7 +710,8 @@ export const Stage1Onboarding: React.FC<Stage1OnboardingProps> = ({
         <FlowButton
           variant="outline"
           fullWidth
-          onClick={() => onComplete(trimmedName || 'Friend', rhythm ?? 3)}
+          disabled={submittingAction}
+          onClick={handleGuardedComplete}
           className="min-h-[56px] border-white bg-white text-[16px] text-[#1A1918]"
         >
           See My Path

@@ -69,7 +69,7 @@ function localSarvamApiPlugin(): Plugin {
 }
 
 export default defineConfig({
-  base: './',
+  base: process.env.CAPACITOR_BUILD === '1' ? './' : '/',
   plugins: [react(), tailwindcss(), localSarvamApiPlugin()],
   build: {
     target: 'es2022',

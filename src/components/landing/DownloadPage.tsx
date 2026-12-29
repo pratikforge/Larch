@@ -42,13 +42,54 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate, onGoBack
   );
 
   useEffect(() => {
-    setMountPreview(true);
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(max-width: 639px)');
-    const sync = () => setIsMobile(mq.matches);
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
+    if (typeof window === 'undefined') return;
+    let cancelled = false;
+    const mount = () => {
+      if (!cancelled) setMountPreview(true);
+    };
+
+    const ric = (
+      window as unknown as {
+        requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+        cancelIdleCallback?: (id: number) => void;
+      }
+    ).requestIdleCallback;
+    const cic = (
+      window as unknown as {
+        cancelIdleCallback?: (id: number) => void;
+      }
+    ).cancelIdleCallback;
+
+    let idleId: number | null = null;
+    let timerId: number | null = null;
+    if (typeof ric === 'function') {
+      idleId = ric(mount, { timeout: 600 });
+    } else {
+      timerId = window.setTimeout(mount, 400);
+    }
+
+    let mq: MediaQueryList | null = null;
+    const sync = () => {
+      if (mq) setIsMobile(mq.matches);
+    };
+    if (typeof window.matchMedia === 'function') {
+      mq = window.matchMedia('(max-width: 639px)');
+      sync();
+      mq.addEventListener('change', sync);
+    }
+
+    return () => {
+      cancelled = true;
+      if (idleId !== null && typeof cic === 'function') {
+        cic(idleId);
+      }
+      if (timerId !== null) {
+        window.clearTimeout(timerId);
+      }
+      if (mq) {
+        mq.removeEventListener('change', sync);
+      }
+    };
   }, []);
 
   const phoneW = isMobile ? 286 : 324;
@@ -56,7 +97,7 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate, onGoBack
   const iframeScale = isMobile ? 0.6819 : 0.7786;
 
   return (
-    <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-200 selection:bg-[var(--brand-primary-soft)] selection:text-[var(--ink-primary)]">
+    <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] selection:bg-[var(--brand-primary-soft)] selection:text-[var(--ink-primary)]">
       <SmoothCursor />
 
       {/* Minimal Top Bar */}
@@ -180,6 +221,8 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate, onGoBack
                 src="/images/larch-footer-tapestry.jpg"
                 alt=""
                 aria-hidden="true"
+                loading="lazy"
+                decoding="async"
                 className="absolute inset-0 h-full w-full scale-115 object-cover object-center blur-[6px] saturate-125"
               />
               <div

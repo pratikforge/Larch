@@ -7,6 +7,7 @@ import type {
   WorkoutCheckpoint,
 } from '../../contracts/types';
 import { shareStoryPng } from '../../lib/nativeBridge';
+import { validateMagicBytes } from '../../lib/sanitizer';
 import {
   STORY_BACKGROUND_PRESETS,
   exportStoryCardBlob,
@@ -98,9 +99,28 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
     };
   }, [template, checkpoint, profile, theme, totalCheckpoints, hideExactWeights, activePhotoUrl]);
 
-  const handleLocalPhotoPick = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleLocalPhotoPick = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     if (!file) return;
+    if (file.size <= 0 || file.size > 10 * 1024 * 1024) {
+      showTransientToast('Please choose a PNG, JPEG, or WebP photo up to 10 MB.');
+      event.target.value = '';
+      return;
+    }
+    try {
+      const headerBuffer = await file.slice(0, 12).arrayBuffer();
+      const headerBytes = new Uint8Array(headerBuffer);
+      if (!validateMagicBytes(headerBytes, 'image')) {
+        showTransientToast('Unsupported image format. Choose PNG, JPEG, or WebP.');
+        event.target.value = '';
+        return;
+      }
+    } catch {
+      showTransientToast('Could not read that photo file.');
+      event.target.value = '';
+      return;
+    }
+
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -109,6 +129,7 @@ export const StoryCardStudioModal: React.FC<StoryCardStudioModalProps> = ({
       }
     };
     reader.readAsDataURL(file);
+    event.target.value = '';
   };
 
   const handleDownload = async () => {

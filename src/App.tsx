@@ -16,14 +16,13 @@ import type {
 } from './contracts/types';
 import { BottomNav } from './components/common/BottomNav';
 import { SeasonalAtmosphere } from './components/common/SeasonalAtmosphere';
-import { Stage1Onboarding } from './components/onboarding/Stage1Onboarding';
 import { YouPathTab } from './components/you/YouPathTab';
 import { createClubRepository } from './lib/clubRepository';
 import {
   bulkImportCheckpoints,
   compressImageFileToDataUrl,
+  deleteLocalPhoto,
   deleteLocalPhotos,
-  larchDb,
   loadAppState,
   resetLocalDatabase,
   saveCheckpoint,
@@ -36,7 +35,13 @@ import {
 import { normalizeLanguageCode } from './lib/i18n';
 import { STARTER_PLAN_BUNDLES } from './lib/proLifter';
 import { fetchPartnerCheer } from './lib/sarvamClient';
-import { createDemoProfile, createFreshProfile, SEED_DEMO_CHECKPOINTS } from './lib/seedData';
+import {
+  createDemoProfile,
+  createFreshProfile,
+  SEED_CLUB_POSTS,
+  SEED_DEMO_CHECKPOINTS,
+  SEED_MUTUAL_FRIENDS,
+} from './lib/seedData';
 import {
   DEFAULT_THEME_MANIFEST,
   applyThemeTokens,
@@ -49,11 +54,17 @@ export interface AppProps {
   autoSeedDemo?: boolean;
   forceFreshOnboarding?: boolean;
   embed?: boolean;
+  ephemeralDemo?: boolean;
   initialTab?: TabId;
   initialClubSubView?: 'feed' | 'discover' | 'profile' | 'profiles' | 'board';
   initialStatsSubView?: 'overview' | 'muscles' | 'lifts' | 'vault';
 }
 
+const Stage1Onboarding = lazy(() =>
+  import('./components/onboarding/Stage1Onboarding').then((m) => ({
+    default: m.Stage1Onboarding,
+  })),
+);
 const PlanTab = lazy(() =>
   import('./components/plan/PlanTab').then((m) => ({ default: m.PlanTab })),
 );
@@ -130,6 +141,7 @@ function renderDemoVaultCardDataUrl(opts: {
   bgColor: string;
   accentColor: string;
   treeScale: number;
+  labelSide?: 'left' | 'right';
 }): { dataUrl: string; byteSize: number } {
   const width = 720;
   const height = 900;
@@ -148,7 +160,7 @@ function renderDemoVaultCardDataUrl(opts: {
       ctx.strokeRect(36, 36, width - 72, height - 72);
 
       ctx.save();
-      ctx.translate(width / 2, height * 0.45);
+      ctx.translate(width / 2, height * 0.44);
       ctx.scale(opts.treeScale, opts.treeScale);
 
       const drawTriangle = (topY: number, baseY: number, halfW: number, alpha: number) => {
@@ -176,22 +188,25 @@ function renderDemoVaultCardDataUrl(opts: {
       ctx.stroke();
       ctx.restore();
 
+      const alignLeft = opts.labelSide !== 'right';
+      const labelX = alignLeft ? 56 : width - 56;
+      ctx.textAlign = alignLeft ? 'left' : 'right';
+
       ctx.fillStyle = '#5F5C58';
-      ctx.font = '700 22px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('LARCH VISUAL VAULT', width / 2, 102);
+      ctx.font = '700 20px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText('LARCH VAULT', labelX, 112);
 
       ctx.fillStyle = '#1A1918';
-      ctx.font = '800 38px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText(opts.title, width / 2, 706);
+      ctx.font = '800 30px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText(opts.title, labelX, 712);
 
       ctx.fillStyle = '#5F5C58';
-      ctx.font = '600 24px "Nunito", system-ui, sans-serif';
-      ctx.fillText(`${opts.subtitle} · ${opts.dateISO}`, width / 2, 752);
+      ctx.font = '600 20px "Nunito", system-ui, sans-serif';
+      ctx.fillText(opts.dateISO, labelX, 752);
 
       ctx.fillStyle = opts.accentColor;
-      ctx.font = '700 20px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillText('On-Device Demo Preview · Never Uploaded', width / 2, 826);
+      ctx.font = '700 18px "Plus Jakarta Sans", system-ui, sans-serif';
+      ctx.fillText('On-Device Preview', labelX, 822);
 
       const dataUrl = canvas.toDataURL('image/png');
       return { dataUrl, byteSize: Math.round((dataUrl.length * 3) / 4) };
@@ -201,6 +216,62 @@ function renderDemoVaultCardDataUrl(opts: {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${opts.bgColor}"/><text x="360" y="420" text-anchor="middle" font-family="sans-serif" font-size="36" font-weight="700" fill="#1A1918">${opts.title}</text><text x="360" y="470" text-anchor="middle" font-family="sans-serif" font-size="22" fill="#5F5C58">On-Device Demo Preview · Never Uploaded</text></svg>`;
   const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   return { dataUrl, byteSize: svg.length };
+}
+
+const VALID_EMBED_TABS = new Set<TabId>(['you', 'plan', 'log', 'stats', 'club']);
+
+interface TabErrorBoundaryProps {
+  resetKey: string;
+  children: React.ReactNode;
+}
+
+interface TabErrorBoundaryState {
+  hasError: boolean;
+}
+
+class TabErrorBoundary extends React.Component<TabErrorBoundaryProps, TabErrorBoundaryState> {
+  state: TabErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): TabErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidUpdate(prevProps: TabErrorBoundaryProps): void {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  private handleReload = (): void => {
+    if (typeof window !== 'undefined') {
+      window.location.reload();
+    } else {
+      this.setState({ hasError: false });
+    }
+  };
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="mx-auto my-8 flex max-w-[360px] flex-col items-center gap-3 rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-6 text-center">
+          <p className="font-display text-[16px] font-bold text-[var(--ink-primary)]">
+            Something went sideways in this view.
+          </p>
+          <p className="text-[12.5px] font-medium text-[var(--ink-muted)]">
+            Your workouts and local photos are safe on this device.
+          </p>
+          <button
+            type="button"
+            onClick={this.handleReload}
+            className="larch-flow-btn min-h-[42px] rounded-full bg-[var(--brand-primary)] px-5 text-[13px] font-bold text-[var(--brand-primary-ink)]"
+          >
+            Reload View
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
 }
 
 const OverlayFallback: React.FC = () => (
@@ -218,25 +289,40 @@ export function App({
   autoSeedDemo = false,
   forceFreshOnboarding = false,
   embed = false,
+  ephemeralDemo = false,
   initialTab = 'you',
   initialClubSubView = 'feed',
   initialStatsSubView = 'overview',
 }: AppProps = {}) {
+  const isEphemeralDemo = Boolean(ephemeralDemo);
   const clubRepo = useMemo(() => createClubRepository(), []);
   const cheerAudioRef = useRef<HTMLAudioElement | null>(null);
+  const cheerInFlightRef = useRef(false);
   const toastTimerRef = useRef<number | null>(null);
   const userActedRef = useRef(false);
 
-  const [hydrated, setHydrated] = useState(false);
+  // Ephemeral iframe demo mode hydrates synchronously from in-memory seeded data (zero IndexedDB lock contention across iframes)
+  const [hydrated, setHydrated] = useState<boolean>(isEphemeralDemo);
   const [manifest, setManifest] = useState<OtaThemeManifest>(DEFAULT_THEME_MANIFEST);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const [checkpoints, setCheckpoints] = useState<WorkoutCheckpoint[]>([]);
+  const [profile, setProfile] = useState<UserProfile | null>(() =>
+    isEphemeralDemo && !forceFreshOnboarding ? createDemoProfile() : null,
+  );
+  const [checkpoints, setCheckpoints] = useState<WorkoutCheckpoint[]>(() =>
+    isEphemeralDemo && !forceFreshOnboarding ? [...SEED_DEMO_CHECKPOINTS] : [],
+  );
   const [photos, setPhotos] = useState<LocalProgressPhoto[]>([]);
   const [routines, setRoutines] = useState<WorkoutRoutine[]>([...STARTER_PLAN_BUNDLES[0].routines]);
   const [customExercises, setCustomExercises] = useState<CatalogExercise[]>([]);
-  const [posts, setPosts] = useState<ClubPost[]>([]);
-  const [friends, setFriends] = useState<MutualFriend[]>([]);
+  const [posts, setPosts] = useState<ClubPost[]>(() =>
+    isEphemeralDemo ? [...SEED_CLUB_POSTS].sort((a, b) => b.createdAt - a.createdAt) : [],
+  );
+  const [friends, setFriends] = useState<MutualFriend[]>(() =>
+    isEphemeralDemo ? [...SEED_MUTUAL_FRIENDS] : [],
+  );
   const [clubSource, setClubSource] = useState<'supabase' | 'local_fallback'>('local_fallback');
+  const [isOffline, setIsOffline] = useState<boolean>(() =>
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false,
+  );
 
   const [activeTab, setActiveTab] = useState<TabId>(initialTab);
   const [clubSubViewOverride, setClubSubViewOverride] = useState<
@@ -287,11 +373,53 @@ export function App({
     );
   }, [clubRepo]);
 
+  // Network connectivity status (online/offline)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const handleOnline = () => setIsOffline(false);
+    const handleOffline = () => setIsOffline(true);
+    window.addEventListener('online', handleOnline);
+    window.addEventListener('offline', handleOffline);
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      window.removeEventListener('offline', handleOffline);
+    };
+  }, []);
+
+  // Same-origin postMessage bridge for embed mode tab switching without iframe reload
+  useEffect(() => {
+    if (!embed || typeof window === 'undefined') return;
+    const handleEmbedMessage = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return;
+      const data = ev.data as { type?: unknown; tab?: unknown } | null;
+      if (!data || typeof data !== 'object' || data.type !== 'larch:navigate-embed') return;
+      if (typeof data.tab === 'string' && VALID_EMBED_TABS.has(data.tab as TabId)) {
+        setOverlay(null);
+        setReturnToProfile(false);
+        setActiveTab(data.tab as TabId);
+      }
+    };
+    window.addEventListener('message', handleEmbedMessage);
+    return () => window.removeEventListener('message', handleEmbedMessage);
+  }, [embed]);
+
   // Initial local hydration + OTA theme manifest load (ZERO Sarvam API calls on mount!)
   useEffect(() => {
     let active = true;
 
     async function hydrate() {
+      if (isEphemeralDemo) {
+        const loadedManifest = await loadOtaThemeManifest({ isEmbed: embed }).catch(
+          () => DEFAULT_THEME_MANIFEST,
+        );
+        if (!active) return;
+        setManifest(loadedManifest);
+        const themeId = profile?.activeThemeId ?? loadedManifest.defaultThemeId;
+        applyThemeTokens(themeId, loadedManifest);
+        setHydrated(true);
+        return;
+      }
+
       const [loadedManifest, appState] = await Promise.all([
         loadOtaThemeManifest(),
         loadAppState(),
@@ -346,7 +474,7 @@ export function App({
         cheerAudioRef.current = null;
       }
     };
-  }, [autoSeedDemo, forceFreshOnboarding, refreshClubData]);
+  }, [autoSeedDemo, embed, isEphemeralDemo, forceFreshOnboarding, refreshClubData]);
 
   const activeThemeId: SeasonThemeId = profile?.activeThemeId ?? manifest.defaultThemeId;
   const atmosphereEnabled = profile?.seasonalAtmosphere !== false;
@@ -369,10 +497,12 @@ export function App({
       setProfile(fresh);
       setActiveTab('you');
       setOverlay(null);
-      await saveUserProfile(fresh);
-      await refreshClubData();
+      if (!isEphemeralDemo) {
+        await saveUserProfile(fresh);
+        await refreshClubData();
+      }
     },
-    [onboardingLang, refreshClubData],
+    [isEphemeralDemo, onboardingLang, refreshClubData],
   );
 
   const handleSelectLanguage = useCallback(
@@ -382,9 +512,11 @@ export function App({
       if (!profile) return;
       const updated: UserProfile = { ...profile, voiceLanguage: normalized };
       setProfile(updated);
-      await saveUserProfile(updated);
+      if (!isEphemeralDemo) {
+        await saveUserProfile(updated);
+      }
     },
-    [profile],
+    [isEphemeralDemo, profile],
   );
 
   const handleLoadDemo = useCallback(async () => {
@@ -396,9 +528,11 @@ export function App({
     setRoutines(defaultRoutines);
     setActiveTab('you');
     setOverlay(null);
-    await seedDemoWorkspace();
-    await refreshClubData();
-  }, [refreshClubData]);
+    if (!isEphemeralDemo) {
+      await seedDemoWorkspace();
+      await refreshClubData();
+    }
+  }, [isEphemeralDemo, refreshClubData]);
 
   const handleSelectTheme = useCallback(
     async (themeId: SeasonThemeId) => {
@@ -406,9 +540,11 @@ export function App({
       if (!profile) return;
       const updated: UserProfile = { ...profile, activeThemeId: themeId };
       setProfile(updated);
-      await saveUserProfile(updated);
+      if (!isEphemeralDemo) {
+        await saveUserProfile(updated);
+      }
     },
-    [manifest, profile],
+    [isEphemeralDemo, manifest, profile],
   );
 
   const handleUpdateProfilePrefs = useCallback(
@@ -416,46 +552,54 @@ export function App({
       if (!profile) return;
       const updated: UserProfile = { ...profile, ...updates };
       setProfile(updated);
-      await saveUserProfile(updated);
+      if (!isEphemeralDemo) {
+        await saveUserProfile(updated);
+      }
       if (updates.activeEventPrep) {
         showToast(`Saved goal: ${updates.activeEventPrep.name}`);
       }
     },
-    [profile, showToast],
+    [isEphemeralDemo, profile, showToast],
   );
 
   const handleUpdateRoutines = useCallback(
     async (nextRoutines: WorkoutRoutine[]) => {
       setRoutines(nextRoutines);
-      await saveRoutines(nextRoutines);
+      if (!isEphemeralDemo) {
+        await saveRoutines(nextRoutines);
+      }
       showToast('Training plan updated.');
     },
-    [showToast],
+    [isEphemeralDemo, showToast],
   );
 
   const handleSaveCustomExercise = useCallback(
     async (exercise: CatalogExercise) => {
       const normalized: CatalogExercise = { ...exercise, isCustom: true };
-      await saveCustomExercise(normalized);
+      if (!isEphemeralDemo) {
+        await saveCustomExercise(normalized);
+      }
       setCustomExercises((prev) => {
         const filtered = prev.filter((item) => item.id !== normalized.id);
         return [normalized, ...filtered];
       });
       showToast(`Saved "${normalized.n}" to your local catalog.`);
     },
-    [showToast],
+    [isEphemeralDemo, showToast],
   );
 
   const handleImportCsvCheckpoints = useCallback(
     async (imported: WorkoutCheckpoint[]) => {
       if (imported.length === 0) return;
-      await bulkImportCheckpoints(imported);
+      if (!isEphemeralDemo) {
+        await bulkImportCheckpoints(imported);
+      }
       setCheckpoints((prev) =>
         [...prev, ...imported].sort((a, b) => a.checkpointNumber - b.checkpointNumber),
       );
       showToast(`Imported ${imported.length} checkpoints locally.`);
     },
-    [showToast],
+    [isEphemeralDemo, showToast],
   );
 
   const handleSaveStage2 = useCallback(
@@ -467,11 +611,13 @@ export function App({
         stage2Completed: true,
       };
       setProfile(updated);
-      await saveUserProfile(updated);
+      if (!isEphemeralDemo) {
+        await saveUserProfile(updated);
+      }
       setOverlay(null);
       showToast('Your path and voice partner are personalized.');
     },
-    [profile, showToast],
+    [isEphemeralDemo, profile, showToast],
   );
 
   const handleFinishCheckpoint = useCallback(
@@ -479,24 +625,49 @@ export function App({
       let checkpointToSave = cp;
       if (photoFile) {
         const localPhoto = await buildCompressedLocalPhoto(photoFile, cp.id);
-        await saveLocalPhoto(localPhoto);
+        if (!isEphemeralDemo) {
+          await saveLocalPhoto(localPhoto);
+        }
         setPhotos((prev) => [localPhoto, ...prev]);
         checkpointToSave = { ...cp, localPhotoId: localPhoto.id };
       }
 
-      await saveCheckpoint(checkpointToSave);
+      if (!isEphemeralDemo) {
+        await saveCheckpoint(checkpointToSave);
+      }
       setCheckpoints((prev) => [...prev, checkpointToSave]);
 
-      if (profile && profile.planMode !== 'fixed_week' && routines.length > 0) {
-        const nextCursor = ((profile.rotationCursor ?? 0) + 1) % routines.length;
-        const updatedProfile: UserProfile = { ...profile, rotationCursor: nextCursor };
-        setProfile(updatedProfile);
-        await saveUserProfile(updatedProfile);
+      if (profile) {
+        const shouldAdvanceRotation = profile.planMode !== 'fixed_week' && routines.length > 0;
+        const matchesEventPrep =
+          Boolean(checkpointToSave.eventPrepId) &&
+          profile.activeEventPrep?.id === checkpointToSave.eventPrepId;
+
+        if (shouldAdvanceRotation || matchesEventPrep) {
+          const updatedProfile: UserProfile = {
+            ...profile,
+            ...(shouldAdvanceRotation
+              ? { rotationCursor: ((profile.rotationCursor ?? 0) + 1) % routines.length }
+              : {}),
+            ...(matchesEventPrep && profile.activeEventPrep
+              ? {
+                  activeEventPrep: {
+                    ...profile.activeEventPrep,
+                    completedSessions: profile.activeEventPrep.completedSessions + 1,
+                  },
+                }
+              : {}),
+          };
+          setProfile(updatedProfile);
+          if (!isEphemeralDemo) {
+            await saveUserProfile(updatedProfile);
+          }
+        }
       }
 
       setOverlay({ type: 'finish_celebration', checkpointId: checkpointToSave.id });
     },
-    [profile, routines.length],
+    [isEphemeralDemo, profile, routines.length],
   );
 
   const handleStartRoutine = useCallback(
@@ -560,11 +731,16 @@ export function App({
     [clubRepo],
   );
 
-  const handleAddVaultPhoto = useCallback(async (file: File) => {
-    const localPhoto = await buildCompressedLocalPhoto(file);
-    await saveLocalPhoto(localPhoto);
-    setPhotos((prev) => [localPhoto, ...prev]);
-  }, []);
+  const handleAddVaultPhoto = useCallback(
+    async (file: File) => {
+      const localPhoto = await buildCompressedLocalPhoto(file);
+      if (!isEphemeralDemo) {
+        await saveLocalPhoto(localPhoto);
+      }
+      setPhotos((prev) => [localPhoto, ...prev]);
+    },
+    [isEphemeralDemo],
+  );
 
   const handleSeedDemoPhotos = useCallback(async () => {
     const now = Date.now();
@@ -579,6 +755,7 @@ export function App({
       bgColor: '#F6F3EC',
       accentColor: '#5B7C6A',
       treeScale: 0.88,
+      labelSide: 'left',
     });
     const afterCard = renderDemoVaultCardDataUrl({
       title: 'Week 6 · Checkpoint 14',
@@ -587,6 +764,7 @@ export function App({
       bgColor: '#E9F1EC',
       accentColor: '#2B5D47',
       treeScale: 1.06,
+      labelSide: 'right',
     });
 
     const beforePhoto: LocalProgressPhoto = {
@@ -606,11 +784,13 @@ export function App({
       createdAt: now,
     };
 
-    await saveLocalPhoto(beforePhoto);
-    await saveLocalPhoto(afterPhoto);
+    if (!isEphemeralDemo) {
+      await saveLocalPhoto(beforePhoto);
+      await saveLocalPhoto(afterPhoto);
+    }
     setPhotos((prev) => [afterPhoto, beforePhoto, ...prev]);
     showToast('Added 2 on-device preview photos. Drag the slider to compare.');
-  }, [showToast]);
+  }, [isEphemeralDemo, showToast]);
 
   const handleLoadCoworkSession = useCallback(
     (session: CoworkPlannedSession) => {
@@ -622,18 +802,41 @@ export function App({
     [showToast],
   );
 
-  const handleDeleteVaultPhoto = useCallback(async (photoId: string) => {
-    await larchDb.photos.delete(photoId);
-    setPhotos((prev) => prev.filter((p) => p.id !== photoId));
-  }, []);
+  const handleDeleteVaultPhoto = useCallback(
+    async (photoId: string) => {
+      if (!isEphemeralDemo) {
+        await deleteLocalPhoto(photoId);
+      }
+      setPhotos((prev) => prev.filter((p) => p.id !== photoId));
+    },
+    [isEphemeralDemo],
+  );
 
   const handleClearPhotos = useCallback(async () => {
-    await deleteLocalPhotos();
+    if (!isEphemeralDemo) {
+      await deleteLocalPhotos();
+    }
     setPhotos([]);
     showToast('Cleared all local vault photos from this device.');
-  }, [showToast]);
+  }, [isEphemeralDemo, showToast]);
 
   const handleResetDemo = useCallback(async () => {
+    if (isEphemeralDemo) {
+      const demoProfile: UserProfile = {
+        ...createDemoProfile(),
+        activeThemeId: profile?.activeThemeId ?? 'winter_christmas',
+      };
+      setProfile(demoProfile);
+      setCheckpoints([...SEED_DEMO_CHECKPOINTS]);
+      setRoutines([...STARTER_PLAN_BUNDLES[0].routines]);
+      setCustomExercises([]);
+      setPhotos([]);
+      setActiveTab('you');
+      setOverlay(null);
+      showToast('Demo workspace restored.');
+      return;
+    }
+
     await resetLocalDatabase();
     const seeded = await seedDemoWorkspace();
     const demoProfile: UserProfile = {
@@ -652,40 +855,49 @@ export function App({
     setOverlay(null);
     await refreshClubData();
     showToast('Demo workspace restored.');
-  }, [profile?.activeThemeId, refreshClubData, showToast]);
+  }, [isEphemeralDemo, profile?.activeThemeId, refreshClubData, showToast]);
 
   const handleReplayOnboarding = useCallback(async () => {
     setOverlay(null);
     if (profile) {
       const updated: UserProfile = { ...profile, stage1Completed: false };
-      await saveUserProfile(updated);
+      if (!isEphemeralDemo) {
+        await saveUserProfile(updated);
+      }
       setProfile(updated);
     }
-  }, [profile]);
+  }, [isEphemeralDemo, profile]);
 
   const handleTestCheer = useCallback(async () => {
-    const res = await fetchPartnerCheer({
-      userName: profile?.name ?? 'Friend',
-      checkpointCount: Math.max(1, checkpoints.length),
-      milestoneType: 'checkpoint',
-      eventName: profile?.activeEventPrep?.name,
-      languageCode: normalizeLanguageCode(profile?.voiceLanguage),
-    });
-
-    if (res.audioBase64 && typeof Audio !== 'undefined') {
-      try {
-        if (cheerAudioRef.current) {
-          cheerAudioRef.current.pause();
-        }
-        const audio = new Audio(`data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`);
-        cheerAudioRef.current = audio;
-        await audio.play();
-      } catch {
-        // Fallback to caption toast below
-      }
+    if (cheerInFlightRef.current) return;
+    cheerInFlightRef.current = true;
+    if (cheerAudioRef.current) {
+      cheerAudioRef.current.pause();
+      cheerAudioRef.current = null;
     }
+    try {
+      const res = await fetchPartnerCheer({
+        userName: profile?.name ?? 'Friend',
+        checkpointCount: Math.max(1, checkpoints.length),
+        milestoneType: 'checkpoint',
+        eventName: profile?.activeEventPrep?.name,
+        languageCode: normalizeLanguageCode(profile?.voiceLanguage),
+      });
 
-    showToast(res.captionText);
+      if (res.audioBase64 && typeof Audio !== 'undefined') {
+        try {
+          const audio = new Audio(`data:${res.mimeType || 'audio/wav'};base64,${res.audioBase64}`);
+          cheerAudioRef.current = audio;
+          await audio.play();
+        } catch {
+          // Fallback to caption toast below
+        }
+      }
+
+      showToast(res.captionText);
+    } finally {
+      cheerInFlightRef.current = false;
+    }
   }, [checkpoints.length, profile, showToast]);
 
   const weeklyDone = useMemo(() => {
@@ -776,139 +988,160 @@ export function App({
           </div>
         ) : !profile || !profile.stage1Completed ? (
           <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col">
-            <Stage1Onboarding
-              languageCode={activeLanguage}
-              onSelectLanguage={handleSelectLanguage}
-              onComplete={handleStage1Complete}
-              onLoadDemo={handleLoadDemo}
-            />
+            <Suspense
+              fallback={
+                <div className="flex flex-1 items-center justify-center p-6">
+                  <p className="font-display text-[15px] font-bold text-[var(--ink-muted)]">
+                    Opening Larch...
+                  </p>
+                </div>
+              }
+            >
+              <Stage1Onboarding
+                languageCode={activeLanguage}
+                onSelectLanguage={handleSelectLanguage}
+                onComplete={handleStage1Complete}
+                onLoadDemo={handleLoadDemo}
+              />
+            </Suspense>
           </div>
         ) : (
           <>
+            {isOffline && (
+              <div
+                role="status"
+                aria-live="polite"
+                className="shrink-0 border-b border-[var(--border-subtle)] bg-[var(--state-warning-bg)] px-4 py-1.5 text-center text-[11.5px] font-bold text-[var(--state-warning-ink)]"
+              >
+                Offline mode: logs and photos stay saved on this device.
+              </div>
+            )}
             <main className="larch-scroll-area">
               <div className={`larch-content-lane ${contentLaneMaxWidth}`}>
-                {activeTab === 'you' && (
-                  <YouPathTab
-                    profile={profile}
-                    checkpoints={checkpoints}
-                    photos={photos}
-                    terrainMotif={activeTheme.terrainMotif}
-                    onQuickLanguageChange={handleSelectLanguage}
-                    onTapToday={() => {
-                      setOverlay(null);
-                      setActiveTab('log');
-                    }}
-                    onTapPastNode={(checkpointId) =>
-                      setOverlay({ type: 'node_preview', checkpointId })
-                    }
-                    onOpenStage2={() => setOverlay({ type: 'stage2_onboarding' })}
-                    onOpenSettings={() => setOverlay({ type: 'settings_theme' })}
-                    onOpenJourney={() => {
-                      setOverlay(null);
-                      setActiveTab('stats');
-                    }}
-                  />
-                )}
-
-                <Suspense fallback={<OverlayFallback />}>
-                  {activeTab === 'plan' && (
-                    <PlanTab
-                      profile={profile}
-                      routines={routines}
-                      checkpoints={checkpoints}
-                      customExercises={customExercises}
-                      onSaveCustomExercise={handleSaveCustomExercise}
-                      onUpdateRoutines={handleUpdateRoutines}
-                      onUpdateProfilePrefs={handleUpdateProfilePrefs}
-                      onStartRoutine={handleStartRoutine}
-                      onLoadCoworkSession={handleLoadCoworkSession}
-                      onBack={
-                        returnToProfile
-                          ? () => {
-                              setReturnToProfile(false);
-                              setClubSubViewOverride('profile');
-                              setClubNavNonce((n) => n + 1);
-                              setActiveTab('club');
-                            }
-                          : undefined
-                      }
-                      backLabel="Profile"
-                    />
-                  )}
-
-                  {activeTab === 'log' && (
-                    <LogTab {...(logTabProps as React.ComponentProps<typeof LogTab>)} />
-                  )}
-
-                  {activeTab === 'stats' && (
-                    <StatsTab
-                      key={statsSubTabOverride}
+                <TabErrorBoundary resetKey={activeTab}>
+                  {activeTab === 'you' && (
+                    <YouPathTab
                       profile={profile}
                       checkpoints={checkpoints}
                       photos={photos}
-                      initialSubTab={statsSubTabOverride}
-                      onAddPhoto={handleAddVaultPhoto}
-                      onDeletePhoto={handleDeleteVaultPhoto}
-                      onSeedDemoPhotos={handleSeedDemoPhotos}
-                      onCreateStory={(checkpointId) =>
-                        setOverlay({ type: 'story_studio', checkpointId })
+                      terrainMotif={activeTheme.terrainMotif}
+                      onQuickLanguageChange={handleSelectLanguage}
+                      onTapToday={() => {
+                        setOverlay(null);
+                        setActiveTab('log');
+                      }}
+                      onTapPastNode={(checkpointId) =>
+                        setOverlay({ type: 'node_preview', checkpointId })
                       }
                       onOpenStage2={() => setOverlay({ type: 'stage2_onboarding' })}
-                      onLoadCoworkSession={handleLoadCoworkSession}
-                      onBack={
-                        returnToProfile
-                          ? () => {
-                              setReturnToProfile(false);
-                              setClubSubViewOverride('profile');
-                              setClubNavNonce((n) => n + 1);
-                              setActiveTab('club');
-                            }
-                          : undefined
-                      }
-                      backLabel="Profile"
+                      onOpenSettings={() => setOverlay({ type: 'settings_theme' })}
+                      onOpenJourney={() => {
+                        setOverlay(null);
+                        setActiveTab('stats');
+                      }}
                     />
                   )}
 
-                  {activeTab === 'club' && (
-                    <ClubTab
-                      profile={profile}
-                      checkpoints={checkpoints}
-                      posts={posts}
-                      friends={friends}
-                      clubSource={clubSource}
-                      initialSubView={clubSubViewOverride}
-                      navNonce={clubNavNonce}
-                      onToggleRespect={handleToggleRespect}
-                      onAddComment={handleAddComment}
-                      onAcceptFriend={handleAcceptFriend}
-                      onDeclineFriend={handleDeclineFriend}
-                      onAddFriendByCode={handleAddFriendByCode}
-                      onAdoptSplit={async (adoptedRoutines, authorName) => {
-                        await handleUpdateRoutines(adoptedRoutines);
-                        showToast(`Adopted ${authorName}'s split into your Plan.`);
-                      }}
-                      onOpenSettings={(editProfile) => {
-                        setSettingsEditProfile(Boolean(editProfile));
-                        setOverlay({ type: 'settings_theme' });
-                      }}
-                      onOpenStage2={() => setOverlay({ type: 'stage2_onboarding' })}
-                      onJumpToTab={(tab, statsView) => {
-                        if (statsView) setStatsSubTabOverride(statsView);
-                        setReturnToProfile(tab === 'stats' || tab === 'plan');
-                        setOverlay(null);
-                        setActiveTab(tab);
-                      }}
-                      onOpenCheckpointLogs={(checkpointId) =>
-                        setOverlay({ type: 'deep_logs', checkpointId })
-                      }
-                      onOpenSplitImport={() => {
-                        setOverlay(null);
-                        setOpenSplitImportInLog(true);
-                        setActiveTab('log');
-                      }}
-                    />
-                  )}
-                </Suspense>
+                  <Suspense fallback={<OverlayFallback />}>
+                    {activeTab === 'plan' && (
+                      <PlanTab
+                        profile={profile}
+                        routines={routines}
+                        checkpoints={checkpoints}
+                        customExercises={customExercises}
+                        onSaveCustomExercise={handleSaveCustomExercise}
+                        onUpdateRoutines={handleUpdateRoutines}
+                        onUpdateProfilePrefs={handleUpdateProfilePrefs}
+                        onStartRoutine={handleStartRoutine}
+                        onLoadCoworkSession={handleLoadCoworkSession}
+                        onBack={
+                          returnToProfile
+                            ? () => {
+                                setReturnToProfile(false);
+                                setClubSubViewOverride('profile');
+                                setClubNavNonce((n) => n + 1);
+                                setActiveTab('club');
+                              }
+                            : undefined
+                        }
+                        backLabel="Profile"
+                      />
+                    )}
+
+                    {activeTab === 'log' && (
+                      <LogTab {...(logTabProps as React.ComponentProps<typeof LogTab>)} />
+                    )}
+
+                    {activeTab === 'stats' && (
+                      <StatsTab
+                        key={statsSubTabOverride}
+                        profile={profile}
+                        checkpoints={checkpoints}
+                        photos={photos}
+                        initialSubTab={statsSubTabOverride}
+                        onAddPhoto={handleAddVaultPhoto}
+                        onDeletePhoto={handleDeleteVaultPhoto}
+                        onSeedDemoPhotos={handleSeedDemoPhotos}
+                        onCreateStory={(checkpointId) =>
+                          setOverlay({ type: 'story_studio', checkpointId })
+                        }
+                        onOpenStage2={() => setOverlay({ type: 'stage2_onboarding' })}
+                        onLoadCoworkSession={handleLoadCoworkSession}
+                        onBack={
+                          returnToProfile
+                            ? () => {
+                                setReturnToProfile(false);
+                                setClubSubViewOverride('profile');
+                                setClubNavNonce((n) => n + 1);
+                                setActiveTab('club');
+                              }
+                            : undefined
+                        }
+                        backLabel="Profile"
+                      />
+                    )}
+
+                    {activeTab === 'club' && (
+                      <ClubTab
+                        profile={profile}
+                        checkpoints={checkpoints}
+                        posts={posts}
+                        friends={friends}
+                        clubSource={clubSource}
+                        initialSubView={clubSubViewOverride}
+                        navNonce={clubNavNonce}
+                        onToggleRespect={handleToggleRespect}
+                        onAddComment={handleAddComment}
+                        onAcceptFriend={handleAcceptFriend}
+                        onDeclineFriend={handleDeclineFriend}
+                        onAddFriendByCode={handleAddFriendByCode}
+                        onAdoptSplit={async (adoptedRoutines, authorName) => {
+                          await handleUpdateRoutines(adoptedRoutines);
+                          showToast(`Adopted ${authorName}'s split into your Plan.`);
+                        }}
+                        onOpenSettings={(editProfile) => {
+                          setSettingsEditProfile(Boolean(editProfile));
+                          setOverlay({ type: 'settings_theme' });
+                        }}
+                        onOpenStage2={() => setOverlay({ type: 'stage2_onboarding' })}
+                        onJumpToTab={(tab, statsView) => {
+                          if (statsView) setStatsSubTabOverride(statsView);
+                          setReturnToProfile(tab === 'stats' || tab === 'plan');
+                          setOverlay(null);
+                          setActiveTab(tab);
+                        }}
+                        onOpenCheckpointLogs={(checkpointId) =>
+                          setOverlay({ type: 'deep_logs', checkpointId })
+                        }
+                        onOpenSplitImport={() => {
+                          setOverlay(null);
+                          setOpenSplitImportInLog(true);
+                          setActiveTab('log');
+                        }}
+                      />
+                    )}
+                  </Suspense>
+                </TabErrorBoundary>
               </div>
             </main>
 

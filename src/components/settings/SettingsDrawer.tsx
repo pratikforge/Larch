@@ -132,6 +132,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   );
   const [draftPublic, setDraftPublic] = useState<boolean>(profile.profilePublic !== false);
   const [savingProfile, setSavingProfile] = useState(false);
+  const savingProfileRef = useRef(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
 
   const [vaultStats, setVaultStats] = useState<{ count: number; mbLabel: string }>({
@@ -173,11 +175,16 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setAvatarError(null);
     try {
       const compressed = await compressImageFileToDataUrl(file, 480);
       setDraftAvatar(compressed.dataUrl);
-    } catch {
-      // Ignore invalid image files
+    } catch (err) {
+      setAvatarError(
+        err instanceof Error
+          ? err.message
+          : 'Please choose a valid PNG, JPEG, or WebP photo under 10 MB.',
+      );
     } finally {
       e.target.value = '';
     }
@@ -185,6 +192,8 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingProfileRef.current || savingProfile) return;
+    savingProfileRef.current = true;
     setSavingProfile(true);
     try {
       const cleanName = draftName.trim().slice(0, 30) || profile.name;
@@ -206,6 +215,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
       });
       setPanel('main');
     } finally {
+      savingProfileRef.current = false;
       setSavingProfile(false);
     }
   };
@@ -334,6 +344,11 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
                 Profile Photo
               </p>
               <p className="text-[12px] text-[var(--ink-muted)]">On-device only.</p>
+              {avatarError && (
+                <p role="alert" className="mt-1 text-[11.5px] font-bold text-[var(--state-warning-ink)]">
+                  {avatarError}
+                </p>
+              )}
             </div>
           </div>
 

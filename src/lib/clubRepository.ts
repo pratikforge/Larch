@@ -1,5 +1,11 @@
 import { BRAND_INVITE_PREFIX } from '../config/brand';
-import type { ClubPost, ClubVisibility, MutualFriend } from '../contracts/types';
+import {
+  ALL_MUSCLE_GROUPS,
+  type ClubPost,
+  type ClubVisibility,
+  type MuscleIntensityMap,
+  type MutualFriend,
+} from '../contracts/types';
 import { larchDb } from './db';
 import { sanitizeUserText } from './sanitizer';
 import { SEED_CLUB_POSTS, SEED_MUTUAL_FRIENDS } from './seedData';
@@ -13,146 +19,207 @@ export interface RemoteClubAdapter {
 
 let cachedSupabaseAdapterPromise: Promise<RemoteClubAdapter | null> | null = null;
 
+function sanitizeMuscleIntensity(raw: unknown): MuscleIntensityMap {
+  const safe = Object.create(null) as MuscleIntensityMap;
+  const source =
+    raw && typeof raw === 'object' && !Array.isArray(raw)
+      ? (raw as Record<string, unknown>)
+      : null;
+
+  for (const muscle of ALL_MUSCLE_GROUPS) {
+    const val = source && Object.prototype.hasOwnProperty.call(source, muscle)
+      ? Number(source[muscle])
+      : 0;
+    const clamped = Number.isFinite(val) ? Math.min(3, Math.max(0, Math.round(val))) : 0;
+    safe[muscle] = clamped as 0 | 1 | 2 | 3;
+  }
+
+  return safe;
+}
+
+function resolveSafeRestBaseUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (
+      parsed.protocol === 'https:' ||
+      (parsed.protocol === 'http:' &&
+        (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1'))
+    ) {
+      return parsed.origin + parsed.pathname.replace(/\/+$/, '');
+    }
+  } catch {
+    // Reject malformed URLs
+  }
+  return null;
+}
+
+async function postgrestRequest<T>(
+  baseUrl: string,
+  anonKey: string,
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 4000);
+  try {
+    const headers = new Headers(init.headers);
+    headers.set('apikey', anonKey);
+    headers.set('Authorization', `Bearer ${anonKey}`);
+    headers.set('Accept', 'application/json');
+    if (init.body && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json');
+    }
+
+    const res = await fetch(`${baseUrl}/rest/v1/${path}`, {
+      ...init,
+      headers,
+      signal: controller.signal,
+    });
+    if (!res.ok) {
+      throw new Error(`PostgREST HTTP ${res.status}`);
+    }
+    if (res.status === 204) {
+      return undefined as T;
+    }
+    const text = await res.text();
+    return (text ? JSON.parse(text) : undefined) as T;
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 async function getOptionalSupabaseAdapter(): Promise<RemoteClubAdapter | null> {
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-  const url = env?.VITE_SUPABASE_URL?.trim();
+  const rawUrl = env?.VITE_SUPABASE_URL?.trim();
   const anonKey = env?.VITE_SUPABASE_ANON_KEY?.trim();
-  if (!url || !anonKey) {
+  if (!rawUrl || !anonKey || typeof fetch !== 'function') {
+    return null;
+  }
+  const baseUrl = resolveSafeRestBaseUrl(rawUrl);
+  if (!baseUrl) {
     return null;
   }
 
   if (!cachedSupabaseAdapterPromise) {
-    cachedSupabaseAdapterPromise = (async () => {
-      try {
-        const { createClient } = await import('@supabase/supabase-js');
-        const client = createClient(url, anonKey, {
-          auth: { persistSession: false },
+    cachedSupabaseAdapterPromise = Promise.resolve<RemoteClubAdapter>({
+      async fetchPosts(visibility: ClubVisibility): Promise<ClubPost[]> {
+        const query = `larch_club_posts?select=*&visibility=eq.${encodeURIComponent(
+          visibility,
+        )}&order=created_at.desc&limit=50`;
+        const data = await postgrestRequest<unknown>(baseUrl, anonKey, query, { method: 'GET' });
+        if (!Array.isArray(data)) {
+          throw new Error('Supabase posts unavailable');
+        }
+
+        return data.map((row: Record<string, unknown>) => ({
+          id: String(row.id ?? `sb-${Date.now()}`),
+          authorName: sanitizeUserText(String(row.author_name ?? 'Friend'), 40),
+          authorInitials: sanitizeUserText(String(row.author_initials ?? 'FR'), 3),
+          createdAt: Number(row.created_at ?? Date.now()),
+          visibility: row.visibility === 'public' ? 'public' : 'friends',
+          selfLogged: true,
+          title: sanitizeUserText(String(row.title ?? 'Workout'), 80),
+          checkpointNumber: Number(row.checkpoint_number ?? 1),
+          muscleIntensity: sanitizeMuscleIntensity(row.muscle_intensity),
+          relativeMilestone: sanitizeUserText(String(row.relative_milestone ?? ''), 160),
+          shownPrNumber: row.shown_pr_number
+            ? sanitizeUserText(String(row.shown_pr_number), 40)
+            : undefined,
+          partnerTag: row.partner_tag
+            ? sanitizeUserText(String(row.partner_tag), 32)
+            : undefined,
+          eventPrepStamp: row.event_prep_stamp
+            ? sanitizeUserText(String(row.event_prep_stamp), 60)
+            : undefined,
+          humanNote: sanitizeUserText(String(row.human_note ?? ''), 220),
+          respectCount: Number(row.respect_count ?? 0),
+          respectedByMe: false,
+          respectFriends: [],
+          comments: [],
+        }));
+      },
+
+      async insertPost(post: ClubPost): Promise<ClubPost> {
+        await postgrestRequest<void>(baseUrl, anonKey, 'larch_club_posts', {
+          method: 'POST',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            id: post.id,
+            author_name: sanitizeUserText(post.authorName, 40) || 'Friend',
+            author_initials: sanitizeUserText(post.authorInitials, 3) || 'FR',
+            visibility: post.visibility,
+            self_logged: true,
+            title: sanitizeUserText(post.title, 80) || 'Workout',
+            checkpoint_number: post.checkpointNumber,
+            muscle_intensity: sanitizeMuscleIntensity(post.muscleIntensity),
+            relative_milestone: sanitizeUserText(post.relativeMilestone, 160) || 'Session logged',
+            shown_pr_number: post.shownPrNumber
+              ? sanitizeUserText(post.shownPrNumber, 40)
+              : null,
+            partner_tag: post.partnerTag ? sanitizeUserText(post.partnerTag, 32) : null,
+            event_prep_stamp: post.eventPrepStamp
+              ? sanitizeUserText(post.eventPrepStamp, 60)
+              : null,
+            human_note: sanitizeUserText(post.humanNote, 220),
+            respect_count: 0,
+            created_at: post.createdAt,
+          }),
         });
+        return post;
+      },
 
-        const adapter: RemoteClubAdapter = {
-          async fetchPosts(visibility: ClubVisibility): Promise<ClubPost[]> {
-            const { data, error } = await client
-              .from('larch_club_posts')
-              .select('*')
-              .eq('visibility', visibility)
-              .order('created_at', { ascending: false })
-              .limit(50);
+      async fetchFriends(): Promise<MutualFriend[]> {
+        const data = await postgrestRequest<unknown>(
+          baseUrl,
+          anonKey,
+          'larch_mutual_friends?select=*&limit=50',
+          { method: 'GET' },
+        );
+        if (!Array.isArray(data)) {
+          throw new Error('Supabase friends unavailable');
+        }
+        return data.map((row: Record<string, unknown>) => ({
+          id: String(row.id ?? `fr-${Date.now()}`),
+          name: sanitizeUserText(String(row.name ?? 'Friend'), 40),
+          initials: sanitizeUserText(String(row.initials ?? 'FR'), 3),
+          inviteCode: sanitizeUserText(
+            String(row.invite_code ?? `${BRAND_INVITE_PREFIX}-0000`),
+            20,
+          ),
+          status: row.status === 'pending_incoming' ? 'pending_incoming' : 'accepted',
+          monthlyCheckpoints: Number(row.monthly_checkpoints ?? 0),
+          allCheckpoints: Number(row.all_checkpoints ?? 0),
+          weeklyDone: Number(row.weekly_done ?? 0),
+          weeklyTarget: Number(row.weekly_target ?? 3),
+          eventPrepLabel: row.event_prep_label
+            ? sanitizeUserText(String(row.event_prep_label), 50)
+            : undefined,
+        }));
+      },
 
-            if (error || !Array.isArray(data)) {
-              throw error ?? new Error('Supabase posts unavailable');
-            }
-
-            return data.map((row: Record<string, unknown>) => ({
-              id: String(row.id ?? `sb-${Date.now()}`),
-              authorName: sanitizeUserText(String(row.author_name ?? 'Friend'), 40),
-              authorInitials: sanitizeUserText(String(row.author_initials ?? 'FR'), 3),
-              createdAt: Number(row.created_at ?? Date.now()),
-              visibility: row.visibility === 'public' ? 'public' : 'friends',
-              selfLogged: true,
-              title: sanitizeUserText(String(row.title ?? 'Workout'), 80),
-              checkpointNumber: Number(row.checkpoint_number ?? 1),
-              muscleIntensity: row.muscle_intensity as ClubPost['muscleIntensity'],
-              relativeMilestone: sanitizeUserText(String(row.relative_milestone ?? ''), 160),
-              shownPrNumber: row.shown_pr_number
-                ? sanitizeUserText(String(row.shown_pr_number), 40)
-                : undefined,
-              partnerTag: row.partner_tag
-                ? sanitizeUserText(String(row.partner_tag), 32)
-                : undefined,
-              eventPrepStamp: row.event_prep_stamp
-                ? sanitizeUserText(String(row.event_prep_stamp), 60)
-                : undefined,
-              humanNote: sanitizeUserText(String(row.human_note ?? ''), 220),
-              respectCount: Number(row.respect_count ?? 0),
-              respectedByMe: false,
-              respectFriends: [],
-              comments: [],
-            }));
-          },
-
-          async insertPost(post: ClubPost): Promise<ClubPost> {
-            const { error } = await client.from('larch_club_posts').insert({
-              id: post.id,
-              author_name: sanitizeUserText(post.authorName, 40) || 'Friend',
-              author_initials: sanitizeUserText(post.authorInitials, 3) || 'FR',
-              visibility: post.visibility,
-              self_logged: true,
-              title: sanitizeUserText(post.title, 80) || 'Workout',
-              checkpoint_number: post.checkpointNumber,
-              muscle_intensity: post.muscleIntensity,
-              relative_milestone: sanitizeUserText(post.relativeMilestone, 160) || 'Session logged',
-              shown_pr_number: post.shownPrNumber
-                ? sanitizeUserText(post.shownPrNumber, 40)
-                : null,
-              partner_tag: post.partnerTag ? sanitizeUserText(post.partnerTag, 32) : null,
-              event_prep_stamp: post.eventPrepStamp
-                ? sanitizeUserText(post.eventPrepStamp, 60)
-                : null,
-              human_note: sanitizeUserText(post.humanNote, 220),
-              respect_count: 0,
-              created_at: post.createdAt,
-            });
-            if (error) {
-              throw error;
-            }
-            return post;
-          },
-
-          async fetchFriends(): Promise<MutualFriend[]> {
-            const { data, error } = await client
-              .from('larch_mutual_friends')
-              .select('*')
-              .limit(50);
-            if (error || !Array.isArray(data)) {
-              throw error ?? new Error('Supabase friends unavailable');
-            }
-            return data.map((row: Record<string, unknown>) => ({
-              id: String(row.id ?? `fr-${Date.now()}`),
-              name: sanitizeUserText(String(row.name ?? 'Friend'), 40),
-              initials: sanitizeUserText(String(row.initials ?? 'FR'), 3),
-              inviteCode: sanitizeUserText(
-                String(row.invite_code ?? `${BRAND_INVITE_PREFIX}-0000`),
-                20,
-              ),
-              status: row.status === 'pending_incoming' ? 'pending_incoming' : 'accepted',
-              monthlyCheckpoints: Number(row.monthly_checkpoints ?? 0),
-              allCheckpoints: Number(row.all_checkpoints ?? 0),
-              weeklyDone: Number(row.weekly_done ?? 0),
-              weeklyTarget: Number(row.weekly_target ?? 3),
-              eventPrepLabel: row.event_prep_label
-                ? sanitizeUserText(String(row.event_prep_label), 50)
-                : undefined,
-            }));
-          },
-
-          async upsertFriend(friend: MutualFriend): Promise<MutualFriend> {
-            const { error } = await client.from('larch_mutual_friends').upsert({
-              id: friend.id,
-              name: sanitizeUserText(friend.name, 40) || 'Friend',
-              initials: sanitizeUserText(friend.initials, 3) || 'FR',
-              invite_code: friend.inviteCode,
-              status: friend.status,
-              monthly_checkpoints: friend.monthlyCheckpoints,
-              all_checkpoints: friend.allCheckpoints,
-              weekly_done: friend.weeklyDone,
-              weekly_target: friend.weeklyTarget,
-              event_prep_label: friend.eventPrepLabel
-                ? sanitizeUserText(friend.eventPrepLabel, 50)
-                : null,
-              created_at: Date.now(),
-            });
-            if (error) {
-              throw error;
-            }
-            return friend;
-          },
-        };
-
-        return adapter;
-      } catch {
-        return null;
-      }
-    })();
+      async upsertFriend(friend: MutualFriend): Promise<MutualFriend> {
+        await postgrestRequest<void>(baseUrl, anonKey, 'larch_mutual_friends', {
+          method: 'POST',
+          headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+          body: JSON.stringify({
+            id: friend.id,
+            name: sanitizeUserText(friend.name, 40) || 'Friend',
+            initials: sanitizeUserText(friend.initials, 3) || 'FR',
+            invite_code: friend.inviteCode,
+            status: friend.status,
+            monthly_checkpoints: friend.monthlyCheckpoints,
+            all_checkpoints: friend.allCheckpoints,
+            weekly_done: friend.weeklyDone,
+            weekly_target: friend.weeklyTarget,
+            event_prep_label: friend.eventPrepLabel
+              ? sanitizeUserText(friend.eventPrepLabel, 50)
+              : null,
+            created_at: Date.now(),
+          }),
+        });
+        return friend;
+      },
+    });
   }
 
   return cachedSupabaseAdapterPromise;

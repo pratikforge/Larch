@@ -89,9 +89,12 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
   const chunksRef = useRef<BlobPart[]>([]);
   const stopTimerRef = useRef<number | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const isMountedRef = useRef(true);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
       if (stopTimerRef.current !== null) {
         window.clearTimeout(stopTimerRef.current);
         stopTimerRef.current = null;
@@ -99,7 +102,11 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
       if (mediaRecorderRef.current) {
         mediaRecorderRef.current.onstop = null;
         if (mediaRecorderRef.current.state === 'recording') {
-          mediaRecorderRef.current.stop();
+          try {
+            mediaRecorderRef.current.stop();
+          } catch {
+            // Safe cleanup
+          }
         }
         mediaRecorderRef.current = null;
       }
@@ -193,8 +200,19 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
     try {
       setCloneError(null);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!isMountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       streamRef.current = stream;
-      const recorder = new MediaRecorder(stream);
+      let recorder: MediaRecorder;
+      try {
+        recorder = new MediaRecorder(stream);
+      } catch (err) {
+        stream.getTracks().forEach((track) => track.stop());
+        if (streamRef.current === stream) streamRef.current = null;
+        throw err;
+      }
       chunksRef.current = [];
       mediaRecorderRef.current = recorder;
 
@@ -209,13 +227,21 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
         if (streamRef.current === stream) {
           streamRef.current = null;
         }
+        if (!isMountedRef.current) return;
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         setRefBlob(blob);
         setRefLabel('Recorded voice clip ready');
         setRecordingRef(false);
       };
 
-      recorder.start();
+      try {
+        recorder.start();
+      } catch (err) {
+        stream.getTracks().forEach((track) => track.stop());
+        if (streamRef.current === stream) streamRef.current = null;
+        mediaRecorderRef.current = null;
+        throw err;
+      }
       setRecordingRef(true);
       stopTimerRef.current = window.setTimeout(() => {
         if (recorder.state === 'recording') {
@@ -223,7 +249,10 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
         }
       }, 15_000);
     } catch {
-      setCloneError('Microphone permission declined. Upload a short voice clip instead.');
+      if (isMountedRef.current) {
+        setRecordingRef(false);
+        setCloneError('Microphone permission declined. Upload a short voice clip instead.');
+      }
     }
   };
 
@@ -242,11 +271,19 @@ export const ContentStudioModal: React.FC<ContentStudioModalProps> = ({
         text: cheerText,
         refAudioBlob: refBlob ?? undefined,
       });
+      if (!isMountedRef.current) return;
       setCloneReceipt(res);
-    } catch {
-      setCloneError('Could not synthesize custom-voice cheer right now.');
+    } catch (err) {
+      if (!isMountedRef.current) return;
+      setCloneError(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not synthesize custom-voice cheer right now.',
+      );
     } finally {
-      setCloneLoading(false);
+      if (isMountedRef.current) {
+        setCloneLoading(false);
+      }
     }
   };
 

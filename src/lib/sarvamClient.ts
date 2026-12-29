@@ -41,7 +41,11 @@ const coworkCache = new BoundedLruCache<CoworkPlanResponse>(16, 30 * 60_000);
 
 const inFlightControllers = new Map<string, AbortController>();
 
-function beginAction(actionKey: string, timeoutMs: number): {
+function beginAction(
+  actionKey: string,
+  timeoutMs: number,
+  externalSignal?: AbortSignal,
+): {
   signal: AbortSignal;
   cleanup: () => void;
 } {
@@ -53,15 +57,57 @@ function beginAction(actionKey: string, timeoutMs: number): {
   inFlightControllers.set(actionKey, controller);
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
+  const handleExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener('abort', handleExternalAbort, { once: true });
+    }
+  }
+
   return {
     signal: controller.signal,
     cleanup: () => {
       clearTimeout(timer);
+      if (externalSignal) {
+        externalSignal.removeEventListener('abort', handleExternalAbort);
+      }
       if (inFlightControllers.get(actionKey) === controller) {
         inFlightControllers.delete(actionKey);
       }
     },
   };
+}
+
+const DAILY_CAP_MESSAGE =
+  'Daily Sarvam AI live demo limit reached for today. Type your sets or try again tomorrow.';
+
+function isDailyCapResponse(res: Response): boolean {
+  return res.headers.get('X-Sarvam-Fallback-Reason')?.toLowerCase() === 'daily_cap';
+}
+
+async function parseSarvamErrorMessage(res: Response, fallbackMessage: string): Promise<string> {
+  if (isDailyCapResponse(res)) {
+    return DAILY_CAP_MESSAGE;
+  }
+  if (res.status === 429) {
+    const retryAfterRaw = res.headers.get('Retry-After');
+    const retryAfterSec = retryAfterRaw ? Number.parseInt(retryAfterRaw, 10) : Number.NaN;
+    if (Number.isFinite(retryAfterSec) && retryAfterSec > 0) {
+      return `Too many requests right now. Please wait ${retryAfterSec}s and try again.`;
+    }
+    return 'Too many requests right now. Please wait a moment and try again.';
+  }
+  try {
+    const errPayload = (await res.json()) as { error?: string };
+    if (typeof errPayload?.error === 'string' && errPayload.error.trim().length > 0) {
+      return errPayload.error.trim();
+    }
+  } catch {
+    // Use default message
+  }
+  return fallbackMessage;
 }
 
 function apiUrl(path: string): string {
@@ -198,7 +244,9 @@ function localReadinessFallback(req: ReadinessRequest, startedAt: number): Readi
   };
 }
 
-export async function fetchReadiness(req: ReadinessRequest): Promise<ReadinessResponse> {
+export async function fetchReadiness(
+  req: ReadinessRequest & { signal?: AbortSignal },
+): Promise<ReadinessResponse> {
   const cacheKey = `${req.energy}|${req.soreness}|${req.sleep}|${req.sessionsThisWeek}`;
   const cached = readinessCache.get(cacheKey);
   if (cached) {
@@ -206,12 +254,17 @@ export async function fetchReadiness(req: ReadinessRequest): Promise<ReadinessRe
   }
 
   const startedAt = performance.now();
-  const { signal, cleanup } = beginAction('readiness', 6000);
+  const { signal, cleanup } = beginAction('readiness', 6000, req.signal);
   try {
     const res = await fetch(apiUrl('/api/sarvam/readiness'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(req),
+      body: JSON.stringify({
+        energy: req.energy,
+        soreness: req.soreness,
+        sleep: req.sleep,
+        sessionsThisWeek: req.sessionsThisWeek,
+      }),
       signal,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -245,6 +298,7 @@ export async function transcribeAudio(input: {
   audioBlob?: Blob;
   sampleId?: string;
   languageCode?: string;
+  signal?: AbortSignal;
 }): Promise<TranscribeResponse> {
   const startedAt = performance.now();
 
@@ -255,7 +309,7 @@ export async function transcribeAudio(input: {
     }
   }
 
-  const { signal, cleanup } = beginAction('transcribe', 15_000);
+  const { signal, cleanup } = beginAction('transcribe', 18_000, input.signal);
   try {
     let response: Response;
     if (input.audioBlob) {
@@ -279,16 +333,14 @@ export async function transcribeAudio(input: {
     }
 
     if (!response.ok) {
-      let serverMessage = `Voice transcription failed (HTTP ${response.status}).`;
-      try {
-        const errPayload = (await response.json()) as { error?: string };
-        if (typeof errPayload?.error === 'string' && errPayload.error.trim().length > 0) {
-          serverMessage = errPayload.error.trim();
-        }
-      } catch {
-        // Use default HTTP status message
-      }
+      const serverMessage = await parseSarvamErrorMessage(
+        response,
+        `Voice transcription failed (HTTP ${response.status}).`,
+      );
       throw new Error(serverMessage);
+    }
+    if (input.audioBlob && isDailyCapResponse(response)) {
+      throw new Error(DAILY_CAP_MESSAGE);
     }
     const data: unknown = await response.json();
     if (!isTranscribeResponse(data)) throw new Error('Invalid transcribe payload');
@@ -345,6 +397,7 @@ export async function parseWorkoutTranscript(input: {
   transcript: string;
   languageHint?: string;
   existingExercises?: string[];
+  signal?: AbortSignal;
 }): Promise<ParseWorkoutResponse> {
   const cleanTranscript = sanitizeUserText(input.transcript, 800);
   const cacheKey = `${cleanTranscript.toLowerCase()}|${input.languageHint ?? ''}`;
@@ -354,7 +407,7 @@ export async function parseWorkoutTranscript(input: {
   }
 
   const startedAt = performance.now();
-  const { signal, cleanup } = beginAction('parse-workout', 12_000);
+  const { signal, cleanup } = beginAction('parse-workout', 12_000, input.signal);
   try {
     const res = await fetch(apiUrl('/api/sarvam/parse-workout'), {
       method: 'POST',
@@ -405,6 +458,7 @@ export async function importTrainerSplit(input: {
   imageFile?: File;
   sampleId?: string;
   languageCode?: SupportedLanguageCode;
+  signal?: AbortSignal;
 }): Promise<ImportSplitResponse> {
   const startedAt = performance.now();
   const cacheKey = input.sampleId ? `sample:${input.sampleId}` : null;
@@ -415,7 +469,7 @@ export async function importTrainerSplit(input: {
     }
   }
 
-  const { signal, cleanup } = beginAction('import-split', 25_000);
+  const { signal, cleanup } = beginAction('import-split', 25_000, input.signal);
   try {
     let res: Response;
     if (input.imageFile) {
@@ -453,7 +507,13 @@ export async function importTrainerSplit(input: {
       languageCode: input.languageCode,
     });
     return data;
-  } catch {
+  } catch (err) {
+    if (
+      (err instanceof Error && err.name === 'AbortError') ||
+      (typeof DOMException !== 'undefined' && err instanceof DOMException && err.name === 'AbortError')
+    ) {
+      throw err;
+    }
     const fb: ImportSplitResponse = {
       ...SAMPLE_TRAINER_SPLIT,
       latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
@@ -474,7 +534,9 @@ export async function importTrainerSplit(input: {
   }
 }
 
-export async function fetchPartnerCheer(req: CheerRequest): Promise<CheerResponse> {
+export async function fetchPartnerCheer(
+  req: CheerRequest & { signal?: AbortSignal },
+): Promise<CheerResponse> {
   const cacheKey = `${req.userName}|${req.checkpointCount}|${req.milestoneType}|${req.eventName ?? ''}|${req.languageCode}`;
   const cached = cheerCache.get(cacheKey);
   if (cached) {
@@ -482,12 +544,18 @@ export async function fetchPartnerCheer(req: CheerRequest): Promise<CheerRespons
   }
 
   const startedAt = performance.now();
-  const { signal, cleanup } = beginAction('cheer', 92_000);
+  const { signal, cleanup } = beginAction('cheer', 32_000, req.signal);
   try {
     const res = await fetch(apiUrl('/api/sarvam/cheer'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(req),
+      body: JSON.stringify({
+        userName: req.userName,
+        checkpointCount: req.checkpointCount,
+        milestoneType: req.milestoneType,
+        eventName: req.eventName,
+        languageCode: req.languageCode,
+      }),
       signal,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -530,7 +598,9 @@ export async function fetchPartnerCheer(req: CheerRequest): Promise<CheerRespons
   }
 }
 
-export async function translateText(req: TranslateRequest): Promise<TranslateResponse> {
+export async function translateText(
+  req: TranslateRequest & { signal?: AbortSignal },
+): Promise<TranslateResponse> {
   const cleanInput = sanitizeUserText(req.input, 600);
   const mode = req.mode ?? 'modern-colloquial';
   const cacheKey = `${req.sourceLanguageCode}|${req.targetLanguageCode}|${mode}|${cleanInput}`;
@@ -540,7 +610,7 @@ export async function translateText(req: TranslateRequest): Promise<TranslateRes
   }
 
   const startedAt = performance.now();
-  const { signal, cleanup } = beginAction(`translate:${cacheKey}`, 12_000);
+  const { signal, cleanup } = beginAction(`translate:${cacheKey}`, 15_000, req.signal);
   try {
     const res = await fetch(apiUrl('/api/sarvam/translate'), {
       method: 'POST',
@@ -612,6 +682,7 @@ export async function dictateGymNote(input: {
   rawText?: string;
   sampleId?: string;
   languageCode: SupportedLanguageCode;
+  signal?: AbortSignal;
 }): Promise<DictateNoteResponse> {
   const startedAt = performance.now();
   const cacheKey = !input.audioBlob
@@ -624,7 +695,7 @@ export async function dictateGymNote(input: {
     }
   }
 
-  const { signal, cleanup } = beginAction('dictate', 16_000);
+  const { signal, cleanup } = beginAction('dictate', 18_000, input.signal);
   try {
     let res: Response;
     if (input.audioBlob) {
@@ -650,16 +721,14 @@ export async function dictateGymNote(input: {
     }
 
     if (!res.ok) {
-      let serverMessage = `Dictation failed (HTTP ${res.status}).`;
-      try {
-        const errPayload = (await res.json()) as { error?: string };
-        if (typeof errPayload?.error === 'string' && errPayload.error.trim().length > 0) {
-          serverMessage = errPayload.error.trim();
-        }
-      } catch {
-        // Use default HTTP status message
-      }
+      const serverMessage = await parseSarvamErrorMessage(
+        res,
+        `Dictation failed (HTTP ${res.status}).`,
+      );
       throw new Error(serverMessage);
+    }
+    if (input.audioBlob && isDailyCapResponse(res)) {
+      throw new Error(DAILY_CAP_MESSAGE);
     }
     const data: unknown = await res.json();
     if (!isDictateNoteResponse(data)) throw new Error('Invalid dictate payload');
@@ -715,7 +784,9 @@ export async function dictateGymNote(input: {
   }
 }
 
-export async function fetchJourneyWrap(req: JourneyWrapRequest): Promise<JourneyWrapResponse> {
+export async function fetchJourneyWrap(
+  req: JourneyWrapRequest & { signal?: AbortSignal },
+): Promise<JourneyWrapResponse> {
   const cacheKey = [
     req.userName,
     req.totalCheckpoints,
@@ -732,12 +803,21 @@ export async function fetchJourneyWrap(req: JourneyWrapRequest): Promise<Journey
   }
 
   const startedAt = performance.now();
-  const { signal, cleanup } = beginAction('journey-wrap', 15_000);
+  const { signal, cleanup } = beginAction('journey-wrap', 17_000, req.signal);
   try {
     const res = await fetch(apiUrl('/api/sarvam/journey-wrap'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(req),
+      body: JSON.stringify({
+        userName: req.userName,
+        totalCheckpoints: req.totalCheckpoints,
+        weeklyDone: req.weeklyDone,
+        weeklyRhythm: req.weeklyRhythm,
+        topMuscles: req.topMuscles,
+        eventPrepName: req.eventPrepName,
+        daysOut: req.daysOut,
+        languageCode: req.languageCode,
+      }),
       signal,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -780,7 +860,7 @@ export async function fetchJourneyWrap(req: JourneyWrapRequest): Promise<Journey
 }
 
 export async function runContentStudio(
-  input: ContentStudioRequest & { refAudioBlob?: Blob },
+  input: ContentStudioRequest & { refAudioBlob?: Blob; signal?: AbortSignal },
 ): Promise<ContentStudioResponse> {
   const startedAt = performance.now();
   const sourceLang = input.sourceLanguageCode ?? 'en-IN';
@@ -801,13 +881,18 @@ export async function runContentStudio(
     }
   }
 
-  const { signal, cleanup } = beginAction('content-studio', 24_000);
+  const { signal, cleanup } = beginAction(
+    `content-studio:${input.action}`,
+    24_000,
+    input.signal,
+  );
+  let surfaceLiveError: Error | null = null;
   try {
     let res: Response;
     if (input.refAudioBlob && input.action === 'clone_cheer') {
       const form = new FormData();
       form.append('action', 'clone_cheer');
-      form.append('refAudio', input.refAudioBlob, 'ref-cheer.webm');
+      form.append('refAudio', input.refAudioBlob, inferAudioFilename(input.refAudioBlob, 'ref-cheer'));
       form.append('languageCode', sourceLang);
       if (input.text) {
         form.append('text', sanitizeUserText(input.text, 220));
@@ -832,7 +917,19 @@ export async function runContentStudio(
       });
     }
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      if (input.refAudioBlob && (res.status === 429 || isDailyCapResponse(res))) {
+        surfaceLiveError = new Error(
+          await parseSarvamErrorMessage(res, `Content Studio failed (HTTP ${res.status}).`),
+        );
+        throw surfaceLiveError;
+      }
+      throw new Error(`HTTP ${res.status}`);
+    }
+    if (input.refAudioBlob && isDailyCapResponse(res)) {
+      surfaceLiveError = new Error(DAILY_CAP_MESSAGE);
+      throw surfaceLiveError;
+    }
     const data: unknown = await res.json();
     if (!isContentStudioResponse(data)) throw new Error('Invalid content studio payload');
     if (cacheKey) {
@@ -847,7 +944,18 @@ export async function runContentStudio(
       languageCode: sourceLang,
     });
     return data;
-  } catch {
+  } catch (err) {
+    if (surfaceLiveError) {
+      recordSarvamCall({
+        product: 'content-studio',
+        route: '/api/sarvam/content-studio',
+        latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+        cached: false,
+        fallbackUsed: false,
+        languageCode: sourceLang,
+      });
+      throw err;
+    }
     const fb: ContentStudioResponse = {
       action: input.action,
       status: 'offline_preview',
@@ -876,7 +984,7 @@ export async function runContentStudio(
 }
 
 export async function converseWithVoiceAgent(
-  input: VoiceAgentRequest & { audioBlob?: Blob },
+  input: VoiceAgentRequest & { audioBlob?: Blob; signal?: AbortSignal },
 ): Promise<VoiceAgentResponse> {
   const startedAt = performance.now();
   const cleanMsg = sanitizeUserText(input.userMessage, 400);
@@ -890,7 +998,8 @@ export async function converseWithVoiceAgent(
     }
   }
 
-  const { signal, cleanup } = beginAction('voice-agent', 32_000);
+  const { signal, cleanup } = beginAction('voice-agent', 30_000, input.signal);
+  let surfaceLiveError: Error | null = null;
   try {
     let res: Response;
     if (input.audioBlob) {
@@ -924,7 +1033,19 @@ export async function converseWithVoiceAgent(
       });
     }
 
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) {
+      if (input.audioBlob && (res.status === 429 || res.status === 422 || isDailyCapResponse(res))) {
+        surfaceLiveError = new Error(
+          await parseSarvamErrorMessage(res, `Voice partner failed (HTTP ${res.status}).`),
+        );
+        throw surfaceLiveError;
+      }
+      throw new Error(`HTTP ${res.status}`);
+    }
+    if (input.audioBlob && isDailyCapResponse(res)) {
+      surfaceLiveError = new Error(DAILY_CAP_MESSAGE);
+      throw surfaceLiveError;
+    }
     const data: unknown = await res.json();
     if (!isVoiceAgentResponse(data)) throw new Error('Invalid voice agent payload');
     if (cacheKey) {
@@ -939,7 +1060,18 @@ export async function converseWithVoiceAgent(
       languageCode: input.languageCode,
     });
     return data;
-  } catch {
+  } catch (err) {
+    if (surfaceLiveError) {
+      recordSarvamCall({
+        product: 'voice-agents',
+        route: '/api/sarvam/voice-agent',
+        latencyMs: Math.max(1, Math.round(performance.now() - startedAt)),
+        cached: false,
+        fallbackUsed: false,
+        languageCode: input.languageCode,
+      });
+      throw err;
+    }
     const safeName = sanitizeUserText(input.userName, 30) || 'Friend';
     const fb: VoiceAgentResponse = {
       userTranscript: cleanMsg || 'How should I pace my workout today?',
@@ -965,7 +1097,9 @@ export async function converseWithVoiceAgent(
   }
 }
 
-export async function fetchCoworkWeeklyPlan(req: CoworkPlanRequest): Promise<CoworkPlanResponse> {
+export async function fetchCoworkWeeklyPlan(
+  req: CoworkPlanRequest & { signal?: AbortSignal },
+): Promise<CoworkPlanResponse> {
   const cacheKey = [
     req.userName,
     req.totalCheckpoints,
@@ -991,12 +1125,21 @@ export async function fetchCoworkWeeklyPlan(req: CoworkPlanRequest): Promise<Cow
   }
 
   const startedAt = performance.now();
-  const { signal, cleanup } = beginAction('cowork-agent', 30_000);
+  const { signal, cleanup } = beginAction('cowork-agent', 30_000, req.signal);
   try {
     const res = await fetch(apiUrl('/api/sarvam/cowork-agent'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(req),
+      body: JSON.stringify({
+        userName: req.userName,
+        totalCheckpoints: req.totalCheckpoints,
+        weeklyDone: req.weeklyDone,
+        weeklyRhythm: req.weeklyRhythm,
+        topMuscles: req.topMuscles,
+        eventPrepName: req.eventPrepName,
+        daysOut: req.daysOut,
+        languageCode: req.languageCode,
+      }),
       signal,
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

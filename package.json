@@ -15,7 +15,7 @@
     "test:integration": "vitest run tests/integration",
     "test:security": "vitest run tests/security",
     "test:lean": "node scripts/run-lean-verify.mjs",
-    "cap:sync": "pnpm build && npx cap sync android && node scripts/cap-sync-android.mjs"
+    "cap:sync": "node --input-type=module -e \"import { execSync } from 'node:child_process'; execSync('pnpm build', { stdio: 'inherit', env: { ...process.env, CAPACITOR_BUILD: '1' } });\" && npx cap sync android && node scripts/cap-sync-android.mjs"
   },
   "dependencies": {
     "@capacitor/android": "6.2.4",
@@ -24,19 +24,14 @@
     "@capacitor/haptics": "6.0.3",
     "@capacitor/share": "6.0.4",
     "@fontsource-variable/fraunces": "^6.0.0",
-    "@fontsource-variable/newsreader": "^5.3.1",
     "@fontsource-variable/nunito": "5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "5.3.1",
-    "@fontsource/anton": "^5.3.1",
-    "@fontsource/barlow-condensed": "^5.3.1",
     "@sarvam/managed-agents": "^0.2.0",
-    "@supabase/supabase-js": "2.121.0",
     "dexie": "4.4.7",
     "gsap": "^3.15.1",
     "lucide-react": "1.96.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "sarvamai": "1.1.25",
     "zod": "4.6.7"
   },
   "devDependencies": {

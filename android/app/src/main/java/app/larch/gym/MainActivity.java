@@ -3,6 +3,7 @@ package app.larch.gym;
 import android.Manifest;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.webkit.JavascriptInterface;
@@ -60,8 +61,12 @@ public class MainActivity extends BridgeActivity {
                     if (request == null || request.getOrigin() == null) {
                         return;
                     }
-                    String originHost = request.getOrigin().getHost();
-                    boolean isLocalAppOrigin = "localhost".equalsIgnoreCase(originHost);
+                    Uri origin = request.getOrigin();
+                    String originHost = origin.getHost();
+                    boolean isLocalAppOrigin =
+                        "https".equalsIgnoreCase(origin.getScheme()) &&
+                        "localhost".equalsIgnoreCase(originHost) &&
+                        origin.getPort() == -1;
                     if (!isLocalAppOrigin) {
                         request.deny();
                         return;
@@ -76,7 +81,7 @@ public class MainActivity extends BridgeActivity {
                     }
 
                     if (!wantsAudio) {
-                        super.onPermissionRequest(request);
+                        request.deny();
                         return;
                     }
 
@@ -141,7 +146,14 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onDestroy() {
-        pendingWebAudioRequest = null;
+        if (pendingWebAudioRequest != null) {
+            try {
+                pendingWebAudioRequest.deny();
+            } catch (IllegalStateException ignored) {
+                // Request already closed by WebView lifecycle
+            }
+            pendingWebAudioRequest = null;
+        }
         super.onDestroy();
     }
 

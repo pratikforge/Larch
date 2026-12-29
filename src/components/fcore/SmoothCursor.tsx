@@ -15,8 +15,14 @@ export const SmoothCursor: React.FC = () => {
     const cursor = document.createElement('div');
     cursor.className = 'fc-smooth-cursor';
     cursor.setAttribute('aria-hidden', 'true');
-    cursor.innerHTML =
-      '<svg viewBox="0 0 32 32" fill="none"><path d="M16 3.5 L26.5 26.5 L16 21.2 L5.5 26.5 Z"/></svg>';
+    const svgNs = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNs, 'svg');
+    svg.setAttribute('viewBox', '0 0 32 32');
+    svg.setAttribute('fill', 'none');
+    const path = document.createElementNS(svgNs, 'path');
+    path.setAttribute('d', 'M16 3.5 L26.5 26.5 L16 21.2 L5.5 26.5 Z');
+    svg.appendChild(path);
+    cursor.appendChild(svg);
     document.body.appendChild(cursor);
 
     let activeRoot = false;

@@ -63,38 +63,125 @@ function isValidThemeManifest(raw: unknown): raw is OtaThemeManifest {
 
 export const DEFAULT_THEME_MANIFEST: OtaThemeManifest = themesJson as OtaThemeManifest;
 
-/**
- * Fetches OTA seasonal theme manifest with a strict 3s timeout and lightweight structural validation.
- * Falls back cleanly to the bundled DEFAULT_THEME_MANIFEST on error or offline mode.
- */
-export async function loadOtaThemeManifest(): Promise<OtaThemeManifest> {
-  if (typeof fetch !== 'function') {
-    return DEFAULT_THEME_MANIFEST;
-  }
+const OTA_CACHE_KEY = 'larch_ota_theme_manifest_v1';
+let memoryManifest: OtaThemeManifest | null = null;
+let backgroundRefreshScheduled = false;
 
+function isEmbedContext(explicitEmbed?: boolean): boolean {
+  if (explicitEmbed) return true;
+  if (typeof window === 'undefined') return false;
+  try {
+    return new URLSearchParams(window.location.search).get('embed') === '1';
+  } catch {
+    return false;
+  }
+}
+
+function resolveSafeOtaThemeUrl(): string {
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-  const url = env?.VITE_OTA_THEME_URL?.trim() || '/themes/themes.json';
+  const raw = env?.VITE_OTA_THEME_URL?.trim();
+  if (!raw) return '/themes/themes.json';
+  if (raw.startsWith('/') && !raw.startsWith('//')) {
+    return raw;
+  }
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:') {
+      return parsed.toString();
+    }
+  } catch {
+    // Reject non-https or malformed URLs
+  }
+  return '/themes/themes.json';
+}
+
+function readCachedManifest(): OtaThemeManifest | null {
+  if (memoryManifest) return memoryManifest;
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(OTA_CACHE_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (isValidThemeManifest(parsed)) {
+      memoryManifest = parsed;
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedManifest(manifest: OtaThemeManifest): void {
+  memoryManifest = manifest;
+  if (typeof window === 'undefined') return;
+  try {
+    window.sessionStorage.setItem(OTA_CACHE_KEY, JSON.stringify(manifest));
+  } catch {
+    // Ignore storage quota or private-mode restrictions; memoryManifest retains it
+  }
+}
+
+async function fetchOtaThemeManifestNetwork(url: string): Promise<OtaThemeManifest | null> {
+  if (typeof fetch !== 'function') return null;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 3000);
-
   try {
     const response = await fetch(url, {
       method: 'GET',
       headers: { Accept: 'application/json' },
       signal: controller.signal,
     });
-
-    if (!response.ok) {
-      return DEFAULT_THEME_MANIFEST;
-    }
-
+    if (!response.ok) return null;
     const raw: unknown = await response.json();
-    return isValidThemeManifest(raw) ? raw : DEFAULT_THEME_MANIFEST;
+    if (!isValidThemeManifest(raw)) return null;
+    writeCachedManifest(raw);
+    return raw;
   } catch {
-    return DEFAULT_THEME_MANIFEST;
+    return null;
   } finally {
     clearTimeout(timeoutId);
   }
+}
+
+/**
+ * Resolves the OTA seasonal theme manifest with zero render-blocking network latency.
+ * - Skips /themes/themes.json network fetch completely in ?embed=1 mode.
+ * - Returns sessionStorage cache immediately when warm.
+ * - Defers non-embed OTA refresh via requestIdleCallback and validates VITE_OTA_THEME_URL
+ *   strictly to relative '/' paths or 'https:' URLs.
+ */
+export async function loadOtaThemeManifest(opts?: {
+  isEmbed?: boolean;
+}): Promise<OtaThemeManifest> {
+  if (isEmbedContext(opts?.isEmbed)) {
+    return DEFAULT_THEME_MANIFEST;
+  }
+
+  const cached = readCachedManifest();
+  if (cached) {
+    return cached;
+  }
+
+  if (typeof window !== 'undefined' && typeof fetch === 'function' && !backgroundRefreshScheduled) {
+    backgroundRefreshScheduled = true;
+    const url = resolveSafeOtaThemeUrl();
+    const runRefresh = () => {
+      void fetchOtaThemeManifestNetwork(url);
+    };
+    const ric = (
+      window as unknown as {
+        requestIdleCallback?: (cb: () => void, options?: { timeout: number }) => number;
+      }
+    ).requestIdleCallback;
+    if (typeof ric === 'function') {
+      ric(runRefresh, { timeout: 2500 });
+    } else {
+      window.setTimeout(runRefresh, 400);
+    }
+  }
+
+  return DEFAULT_THEME_MANIFEST;
 }
 
 export function getThemeById(

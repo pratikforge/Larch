@@ -2,6 +2,14 @@ import React, { useEffect, useRef, useState } from 'react';
 
 const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
 export interface OdometerNumberProps {
   value: string;
   className?: string;
@@ -18,9 +26,14 @@ export const OdometerNumber: React.FC<OdometerNumberProps> = ({
   style,
 }) => {
   const hostRef = useRef<HTMLSpanElement | null>(null);
-  const [entered, setEntered] = useState(false);
+  const reducedMotion = prefersReducedMotion();
+  const [entered, setEntered] = useState(reducedMotion);
 
   useEffect(() => {
+    if (reducedMotion) {
+      setEntered(true);
+      return;
+    }
     const el = hostRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') {
       setEntered(true);
@@ -41,7 +54,20 @@ export const OdometerNumber: React.FC<OdometerNumberProps> = ({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [reducedMotion]);
+
+  if (reducedMotion) {
+    return (
+      <span
+        ref={hostRef}
+        aria-label={value}
+        className={`num-tabular inline-flex items-baseline leading-none ${className}`.trim()}
+        style={style}
+      >
+        {value}
+      </span>
+    );
+  }
 
   const chars = Array.from(value);
 
@@ -112,9 +138,14 @@ export const SteppedPhotoCard: React.FC<SteppedPhotoCardProps> = ({
   onClick,
 }) => {
   const cardRef = useRef<HTMLElement | null>(null);
-  const [revealed, setRevealed] = useState(false);
+  const reducedMotion = prefersReducedMotion();
+  const [revealed, setRevealed] = useState(reducedMotion);
 
   useEffect(() => {
+    if (reducedMotion) {
+      setRevealed(true);
+      return;
+    }
     const el = cardRef.current;
     if (!el || typeof IntersectionObserver === 'undefined') {
       setRevealed(true);
@@ -135,7 +166,7 @@ export const SteppedPhotoCard: React.FC<SteppedPhotoCardProps> = ({
     );
     observer.observe(el);
     return () => observer.disconnect();
-  }, []);
+  }, [reducedMotion]);
 
   return (
     <article ref={cardRef} className="group flex flex-col">
@@ -146,14 +177,17 @@ export const SteppedPhotoCard: React.FC<SteppedPhotoCardProps> = ({
       >
         <div
           data-revealed={revealed ? 'true' : 'false'}
-          className="larch-stair-clip h-full w-full"
-          style={{ transitionDelay: `${delayMs}ms` }}
+          className={`larch-stair-clip h-full w-full ${reducedMotion ? 'transition-none' : ''}`}
+          style={{ transitionDelay: reducedMotion ? '0ms' : `${delayMs}ms` }}
         >
           <img
             src={imageSrc}
             alt={imageAlt}
             loading="lazy"
-            className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
+            decoding="async"
+            className={`h-full w-full object-cover ${
+              reducedMotion ? '' : 'transition-transform duration-500 ease-out group-hover:scale-105'
+            }`}
           />
         </div>
         {tagLabel && (

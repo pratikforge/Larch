@@ -57,9 +57,16 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
 
   const captureSessionRef = useRef<VoiceCaptureSession | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const isMountedRef = useRef(true);
+  const requestAbortRef = useRef<AbortController | null>(null);
+  const inFlightRef = useRef(false);
 
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
+      isMountedRef.current = false;
+      requestAbortRef.current?.abort();
+      requestAbortRef.current = null;
       captureSessionRef.current?.cancel();
       captureSessionRef.current = null;
       if (audioRef.current) {
@@ -74,11 +81,13 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
       audioRef.current.pause();
       audioRef.current = null;
     }
-    setPlayingTurnId(null);
+    if (isMountedRef.current) {
+      setPlayingTurnId(null);
+    }
   };
 
   const playTurnAudio = async (turnId: string, audioBase64: string, mimeType?: string) => {
-    if (!audioBase64 || typeof Audio === 'undefined') return;
+    if (!isMountedRef.current || !audioBase64 || typeof Audio === 'undefined') return;
     if (playingTurnId === turnId) {
       stopAudio();
       return;
@@ -86,19 +95,35 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
     stopAudio();
     try {
       const audio = new Audio(`data:${mimeType || 'audio/wav'};base64,${audioBase64}`);
+      if (!isMountedRef.current) return;
       audioRef.current = audio;
-      audio.onended = () => setPlayingTurnId(null);
-      audio.onerror = () => setPlayingTurnId(null);
+      audio.onended = () => {
+        if (isMountedRef.current) setPlayingTurnId(null);
+      };
+      audio.onerror = () => {
+        if (isMountedRef.current) setPlayingTurnId(null);
+      };
       setPlayingTurnId(turnId);
       await audio.play();
+      if (!isMountedRef.current && audioRef.current === audio) {
+        audio.pause();
+        audioRef.current = null;
+      }
     } catch {
-      setPlayingTurnId(null);
+      if (isMountedRef.current) {
+        setPlayingTurnId(null);
+      }
     }
   };
 
   const sendCheckIn = async (userMessage: string, audioBlob?: Blob) => {
     const cleanText = userMessage.trim();
-    if (!cleanText && !audioBlob) return;
+    if ((!cleanText && !audioBlob) || inFlightRef.current || !isMountedRef.current) return;
+
+    inFlightRef.current = true;
+    requestAbortRef.current?.abort();
+    const abortCtrl = new AbortController();
+    requestAbortRef.current = abortCtrl;
 
     setPhase('thinking');
     setStatusNote(audioBlob ? 'Listening and preparing reply...' : 'Checking in with your partner...');
@@ -117,7 +142,10 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
         history,
         speakReply: true,
         audioBlob,
+        signal: abortCtrl.signal,
       });
+
+      if (!isMountedRef.current) return;
 
       const stamp = Date.now();
       const userTurn: TurnEntry = {
@@ -139,18 +167,29 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
       setPhase('idle');
       setStatusNote(null);
 
-      if (res.audioBase64) {
+      if (res.audioBase64 && isMountedRef.current) {
         void playTurnAudio(assistantTurn.id, res.audioBase64, res.mimeType);
       }
-    } catch {
+    } catch (err) {
+      if (!isMountedRef.current) return;
       setPhase('error');
-      setStatusNote('Could not reach your voice partner right now. Try a quick prompt or try again.');
+      setStatusNote(
+        err instanceof Error && err.message
+          ? err.message
+          : 'Could not reach your voice partner right now. Try a quick prompt or try again.',
+      );
+    } finally {
+      inFlightRef.current = false;
+      if (requestAbortRef.current === abortCtrl) {
+        requestAbortRef.current = null;
+      }
     }
   };
 
   const handleCaptureComplete = async (capture: VoiceCaptureResult) => {
+    if (!isMountedRef.current) return;
     captureSessionRef.current = null;
-    if (!capture.hasAudio) {
+    if (!capture.hasAudio || capture.isSilent || capture.blob.size < 1000) {
       setPhase('error');
       setStatusNote('No speech detected. Speak closer to the mic or tap a reflection prompt.');
       return;
@@ -159,11 +198,20 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
   };
 
   const handleToggleMic = async () => {
+    if (phase === 'thinking') return;
+
     if (phase === 'recording' && captureSessionRef.current) {
       const session = captureSessionRef.current;
       captureSessionRef.current = null;
-      const capture = await session.stop();
-      await handleCaptureComplete(capture);
+      try {
+        const capture = await session.stop();
+        await handleCaptureComplete(capture);
+      } catch {
+        if (isMountedRef.current) {
+          setPhase('error');
+          setStatusNote('Could not finish recording. Try again or tap a prompt below.');
+        }
+      }
       return;
     }
 
@@ -175,10 +223,15 @@ export const VoicePartnerModal: React.FC<VoicePartnerModalProps> = ({
           void handleCaptureComplete(capture);
         },
       });
+      if (!isMountedRef.current) {
+        session.cancel();
+        return;
+      }
       captureSessionRef.current = session;
       setPhase('recording');
       setStatusNote('Listening (up to 25s)... Tap Stop when finished.');
     } catch (err) {
+      if (!isMountedRef.current) return;
       setPhase('error');
       const errName = err instanceof Error ? err.name : '';
       if (errName === 'NotAllowedError' || errName === 'PermissionDeniedError') {

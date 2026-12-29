@@ -1057,13 +1057,13 @@ export const StatsTab: React.FC<StatsTabProps> = ({
                     </div>
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute top-0 bottom-0 w-0.5 bg-white shadow"
+                      className="pointer-events-none absolute top-0 bottom-0 z-[5] w-0.5 bg-white shadow"
                       style={{ left: `${sliderPct}%` }}
                     />
-                    <span className="num-tabular absolute top-3 left-3 rounded-md bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
+                    <span className="num-tabular pointer-events-none absolute top-2.5 left-2.5 z-10 max-w-[44%] truncate rounded-md bg-black/75 px-2 py-1 text-[10.5px] font-bold text-white">
                       Earlier · {beforePhoto.dateISO}
                     </span>
-                    <span className="num-tabular absolute top-3 right-3 rounded-md bg-black/60 px-2.5 py-1 text-[11px] font-bold text-white">
+                    <span className="num-tabular pointer-events-none absolute top-2.5 right-2.5 z-10 max-w-[44%] truncate rounded-md bg-black/75 px-2 py-1 text-[10.5px] font-bold text-white">
                       Latest · {afterPhoto.dateISO}
                     </span>
                   </div>

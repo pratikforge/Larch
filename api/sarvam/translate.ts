@@ -1,5 +1,4 @@
 import {
-  SupportedLanguageCodeSchema,
   TranslateRequestSchema,
   TranslateResponseSchema,
 } from '../../src/contracts/schemas.js';
@@ -13,15 +12,25 @@ import { lookupOfflineSeedTranslation } from '../../src/lib/seedTranslations.js'
 import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
+  coalesceInFlight,
   fetchWithTimeout,
-  getSarvamApiKey,
   handleOptionsRequest,
+  hashCacheKey,
   jsonResponse,
   readBoundedJson,
+  readConfiguredSarvamApiKey,
   textRateLimiter,
+  tryConsumeDailyLiveBudget,
+  type SarvamFallbackReason,
 } from './_shared.js';
 
+interface TranslateResult {
+  payload: TranslateResponse;
+  fallbackReason?: SarvamFallbackReason;
+}
+
 const serverCache = new BoundedLruCache<TranslateResponse>(64, 30 * 60_000);
+const inFlight = new Map<string, Promise<TranslateResult>>();
 
 const LANGUAGE_LABELS: Record<SupportedLanguageCode, string> = {
   'en-IN': 'English',
@@ -61,7 +70,11 @@ function buildOfflineTranslation(
   });
 }
 
-async function detectLanguage(input: string, apiKey: string): Promise<string | null> {
+async function detectSourceLanguage(
+  input: string,
+  apiKey: string,
+  timeoutMs = 2_500,
+): Promise<string | null> {
   try {
     const res = await fetchWithTimeout(
       'https://api.sarvam.ai/text-lid',
@@ -73,12 +86,12 @@ async function detectLanguage(input: string, apiKey: string): Promise<string | n
         },
         body: JSON.stringify({ input }),
       },
-      3000,
+      timeoutMs,
     );
     if (!res.ok) return null;
     const data = (await res.json()) as { language_code?: string };
-    const parsed = SupportedLanguageCodeSchema.safeParse(data.language_code);
-    return parsed.success ? parsed.data : null;
+    const code = sanitizeUserText(String(data.language_code ?? ''), 20);
+    return /^[a-z]{2,3}-[A-Z]{2}$/.test(code) ? code : null;
   } catch {
     return null;
   }
@@ -91,6 +104,8 @@ async function callSarvamTranslate(
   model: 'mayura:v1' | 'sarvam-translate:v1',
   mode: TranslateRequest['mode'],
   apiKey: string,
+  timeoutMs: number,
+  requestSignal?: AbortSignal,
 ): Promise<{ translatedText: string; detectedSourceLanguage: string } | null> {
   const res = await fetchWithTimeout(
     'https://api.sarvam.ai/translate',
@@ -108,7 +123,8 @@ async function callSarvamTranslate(
         mode: model === 'sarvam-translate:v1' ? 'formal' : (mode ?? 'modern-colloquial'),
       }),
     },
-    10_000,
+    timeoutMs,
+    requestSignal,
   );
 
   if (!res.ok) return null;
@@ -170,82 +186,119 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const cacheKey = `${req.sourceLanguageCode}|${req.targetLanguageCode}|${req.mode}|${cleanInput}`;
+  const cacheKey = hashCacheKey(
+    'translate',
+    req.sourceLanguageCode,
+    req.targetLanguageCode,
+    req.mode,
+    cleanInput,
+  );
   const cached = serverCache.get(cacheKey);
   if (cached) {
     return jsonResponse({ ...cached, cached: true }, 200, gate.origin, gate.rateHeaders);
   }
 
-  const startedAt = Date.now();
-  const apiKey = getSarvamApiKey();
-
-  if (apiKey) {
-    try {
-      let resolvedSource: string = req.sourceLanguageCode;
-      if (resolvedSource === 'auto') {
-        const detected = await detectLanguage(cleanInput, apiKey);
-        if (detected) {
-          resolvedSource = detected;
-        }
-      }
-
-      if (resolvedSource === req.targetLanguageCode) {
-        const identityPayload = TranslateResponseSchema.parse({
-          translatedText: cleanInput,
-          detectedSourceLanguage: resolvedSource,
-          targetLanguageCode: req.targetLanguageCode,
-          modelUsed: 'mayura:v1',
-          latencyMs: Math.max(1, Date.now() - startedAt),
-          cached: false,
-          fallbackUsed: false,
-        });
-        serverCache.set(cacheKey, identityPayload);
-        return jsonResponse(identityPayload, 200, gate.origin, gate.rateHeaders);
-      }
-
-      let modelUsed: 'mayura:v1' | 'sarvam-translate:v1' = 'mayura:v1';
-      let result = await callSarvamTranslate(
-        cleanInput,
-        resolvedSource,
-        req.targetLanguageCode,
-        'mayura:v1',
-        req.mode,
-        apiKey,
-      );
-
-      if (!result) {
-        modelUsed = 'sarvam-translate:v1';
-        result = await callSarvamTranslate(
-          cleanInput,
-          resolvedSource,
-          req.targetLanguageCode,
-          'sarvam-translate:v1',
-          req.mode,
-          apiKey,
-        );
-      }
-
-      if (result) {
-        const validated = TranslateResponseSchema.safeParse({
-          translatedText: result.translatedText,
-          detectedSourceLanguage: result.detectedSourceLanguage,
-          targetLanguageCode: req.targetLanguageCode,
-          modelUsed,
-          latencyMs: Math.max(1, Date.now() - startedAt),
-          cached: false,
-          fallbackUsed: false,
-        });
-        if (validated.success) {
-          serverCache.set(cacheKey, validated.data);
-          return jsonResponse(validated.data, 200, gate.origin, gate.rateHeaders);
-        }
-      }
-    } catch {
-      // Fall back cleanly to deterministic offline translation
-    }
+  // Zero-cost identity shortcut BEFORE consuming daily live budget
+  if (req.sourceLanguageCode !== 'auto' && req.sourceLanguageCode === req.targetLanguageCode) {
+    const identityPayload = TranslateResponseSchema.parse({
+      translatedText: cleanInput,
+      detectedSourceLanguage: req.sourceLanguageCode,
+      targetLanguageCode: req.targetLanguageCode,
+      modelUsed: 'mayura:v1',
+      latencyMs: 1,
+      cached: false,
+      fallbackUsed: false,
+    });
+    serverCache.set(cacheKey, identityPayload);
+    return jsonResponse(identityPayload, 200, gate.origin, gate.rateHeaders);
   }
 
-  const fallbackPayload = buildOfflineTranslation(cleanInput, req, startedAt);
-  serverCache.set(cacheKey, fallbackPayload);
-  return jsonResponse(fallbackPayload, 200, gate.origin, gate.rateHeaders);
+  const result = await coalesceInFlight(inFlight, cacheKey, async (): Promise<TranslateResult> => {
+    const startedAt = Date.now();
+    const configuredApiKey = readConfiguredSarvamApiKey();
+    let fallbackReason: SarvamFallbackReason = 'no_key';
+
+    if (configuredApiKey) {
+      const budget = tryConsumeDailyLiveBudget();
+      if (budget.allowed) {
+        fallbackReason = 'upstream_error';
+        try {
+          // Send 'auto' directly to mayura:v1 to skip an extra /text-lid RTT
+          let modelUsed: 'mayura:v1' | 'sarvam-translate:v1' = 'mayura:v1';
+          let translated: { translatedText: string; detectedSourceLanguage: string } | null = null;
+          try {
+            translated = await callSarvamTranslate(
+              cleanInput,
+              req.sourceLanguageCode,
+              req.targetLanguageCode,
+              'mayura:v1',
+              req.mode,
+              configuredApiKey,
+              6_000,
+            );
+          } catch {
+            translated = null;
+          }
+
+          if (!translated) {
+            let backupSourceLang: string | null = req.sourceLanguageCode;
+            if (backupSourceLang === 'auto') {
+              backupSourceLang = await detectSourceLanguage(cleanInput, configuredApiKey, 2_500);
+            }
+
+            if (backupSourceLang) {
+              if (backupSourceLang === req.targetLanguageCode) {
+                translated = {
+                  translatedText: cleanInput,
+                  detectedSourceLanguage: backupSourceLang,
+                };
+              } else {
+                modelUsed = 'sarvam-translate:v1';
+                translated = await callSarvamTranslate(
+                  cleanInput,
+                  backupSourceLang,
+                  req.targetLanguageCode,
+                  'sarvam-translate:v1',
+                  req.mode,
+                  configuredApiKey,
+                  5_000,
+                );
+              }
+            }
+          }
+
+          if (translated) {
+            const validated = TranslateResponseSchema.safeParse({
+              translatedText: translated.translatedText,
+              detectedSourceLanguage: translated.detectedSourceLanguage,
+              targetLanguageCode: req.targetLanguageCode,
+              modelUsed,
+              latencyMs: Math.max(1, Date.now() - startedAt),
+              cached: false,
+              fallbackUsed: false,
+            });
+            if (validated.success) {
+              serverCache.set(cacheKey, validated.data);
+              return { payload: validated.data };
+            }
+          }
+        } catch {
+          // Fall back cleanly to deterministic offline translation
+        }
+      } else if (budget.reason) {
+        fallbackReason = budget.reason;
+      }
+    }
+
+    const fallbackPayload = buildOfflineTranslation(cleanInput, req, startedAt);
+    if (!configuredApiKey) {
+      serverCache.set(cacheKey, fallbackPayload);
+    }
+    return { payload: fallbackPayload, fallbackReason };
+  });
+
+  const extraHeaders = result.fallbackReason
+    ? { ...gate.rateHeaders, 'X-Sarvam-Fallback-Reason': result.fallbackReason }
+    : gate.rateHeaders;
+  return jsonResponse(result.payload, 200, gate.origin, extraHeaders);
 }

@@ -9,6 +9,12 @@ export interface ModalShellProps {
   variant?: 'sheet' | 'center' | 'full';
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+let openModalCount = 0;
+let savedBodyOverflow: string | null = null;
+
 export const ModalShell: React.FC<ModalShellProps> = ({
   title,
   subtitle,
@@ -28,16 +34,62 @@ export const ModalShell: React.FC<ModalShellProps> = ({
     const previouslyFocused = document.activeElement as HTMLElement | null;
     dialogRef.current?.focus();
 
+    if (typeof document !== 'undefined' && document.body) {
+      if (openModalCount === 0) {
+        savedBodyOverflow = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+      }
+      openModalCount += 1;
+    }
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
         onCloseRef.current();
+        return;
+      }
+      if (event.key === 'Tab' && dialogRef.current) {
+        const focusables = Array.from(
+          dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+        ).filter((el) => el.offsetParent !== null || el === document.activeElement);
+
+        if (focusables.length === 0) {
+          event.preventDefault();
+          dialogRef.current.focus();
+          return;
+        }
+
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (event.shiftKey) {
+          if (
+            !active ||
+            active === first ||
+            active === dialogRef.current ||
+            !dialogRef.current.contains(active)
+          ) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !dialogRef.current.contains(active)) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
+      if (typeof document !== 'undefined' && document.body) {
+        openModalCount = Math.max(0, openModalCount - 1);
+        if (openModalCount === 0) {
+          document.body.style.overflow = savedBodyOverflow ?? '';
+          savedBodyOverflow = null;
+        }
+      }
       previouslyFocused?.focus?.();
     };
   }, []);

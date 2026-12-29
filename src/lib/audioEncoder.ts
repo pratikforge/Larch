@@ -14,6 +14,7 @@ export interface VoiceCaptureResult {
   durationMs: number;
   peakRms: number;
   hasAudio: boolean;
+  isSilent?: boolean;
   mimeType: string;
 }
 
@@ -213,8 +214,9 @@ export async function decodeBlobToWav16k(
     return cleanMime && cleanMime !== blob.type ? new Blob([blob], { type: cleanMime }) : blob;
   }
 
-  const ctx = new AudioCtx();
+  let ctx: AudioContext | null = null;
   try {
+    ctx = new AudioCtx();
     const rawBuffer = await blob.arrayBuffer();
     const decoded = await ctx.decodeAudioData(rawBuffer.slice(0));
     const channelCount = decoded.numberOfChannels;
@@ -233,7 +235,9 @@ export async function decodeBlobToWav16k(
   } catch {
     return cleanMime && cleanMime !== blob.type ? new Blob([blob], { type: cleanMime }) : blob;
   } finally {
-    void ctx.close().catch(() => {});
+    if (ctx) {
+      void ctx.close().catch(() => {});
+    }
   }
 }
 
@@ -383,6 +387,7 @@ export async function createVoiceCaptureSession(
             durationMs: 0,
             peakRms: 0,
             hasAudio: false,
+            isSilent: true,
             mimeType: 'audio/wav',
           };
         }
@@ -402,6 +407,7 @@ export async function createVoiceCaptureSession(
           durationMs,
           peakRms,
           hasAudio,
+          isSilent: !hasAudio,
           mimeType: 'audio/wav',
         };
       };
@@ -437,9 +443,16 @@ export async function createVoiceCaptureSession(
   }
 
   const preferredMime = pickSupportedRecorderMime();
-  const recorder = preferredMime
-    ? new MediaRecorder(stream, { mimeType: preferredMime })
-    : new MediaRecorder(stream);
+  let recorder: MediaRecorder;
+  try {
+    recorder = preferredMime
+      ? new MediaRecorder(stream, { mimeType: preferredMime })
+      : new MediaRecorder(stream);
+  } catch (err) {
+    clearTimers();
+    stopTracks();
+    throw err;
+  }
   const chunks: BlobPart[] = [];
 
   recorder.ondataavailable = (event) => {
@@ -457,19 +470,37 @@ export async function createVoiceCaptureSession(
 
     stopPromise = new Promise<VoiceCaptureResult>((resolve) => {
       recorder.onstop = async () => {
-        stopTracks();
-        const durationMs = Math.max(0, Date.now() - startedAt);
-        const rawMime = stripMimeParams(recorder.mimeType || preferredMime || 'audio/webm') || 'audio/webm';
-        const rawBlob = new Blob(chunks, { type: rawMime });
-        const wavOrCleanBlob = rawBlob.size > 0 ? await decodeBlobToWav16k(rawBlob, targetSampleRate) : rawBlob;
-        const finalMime = stripMimeParams(wavOrCleanBlob.type) || rawMime;
-        resolve({
-          blob: wavOrCleanBlob,
-          durationMs,
-          peakRms: rawBlob.size > 0 ? 0.1 : 0,
-          hasAudio: wavOrCleanBlob.size > 44 && durationMs >= MIN_DURATION_MS,
-          mimeType: finalMime,
-        });
+        try {
+          stopTracks();
+          const durationMs = Math.max(0, Date.now() - startedAt);
+          const rawMime = stripMimeParams(recorder.mimeType || preferredMime || 'audio/webm') || 'audio/webm';
+          const rawBlob = new Blob(chunks, { type: rawMime });
+          const wavOrCleanBlob = rawBlob.size > 0 ? await decodeBlobToWav16k(rawBlob, targetSampleRate) : rawBlob;
+          const finalMime = stripMimeParams(wavOrCleanBlob.type) || rawMime;
+          const hasAudio = wavOrCleanBlob.size > 44 && durationMs >= MIN_DURATION_MS;
+          resolve({
+            blob: wavOrCleanBlob,
+            durationMs,
+            peakRms: rawBlob.size > 0 ? 0.1 : 0,
+            hasAudio,
+            isSilent: !hasAudio,
+            mimeType: finalMime,
+          });
+        } catch {
+          stopTracks();
+          const durationMs = Math.max(0, Date.now() - startedAt);
+          const rawMime = stripMimeParams(recorder.mimeType || preferredMime || 'audio/webm') || 'audio/webm';
+          const rawBlob = new Blob(chunks, { type: rawMime });
+          const hasAudio = rawBlob.size > 44 && durationMs >= MIN_DURATION_MS;
+          resolve({
+            blob: rawBlob,
+            durationMs,
+            peakRms: rawBlob.size > 0 ? 0.1 : 0,
+            hasAudio,
+            isSilent: !hasAudio,
+            mimeType: rawMime,
+          });
+        }
       };
 
       if (recorder.state === 'recording') {
@@ -478,16 +509,34 @@ export async function createVoiceCaptureSession(
         } catch {
           // Ignore if not supported
         }
-        recorder.stop();
+        try {
+          recorder.stop();
+        } catch {
+          stopTracks();
+          const durationMs = Math.max(0, Date.now() - startedAt);
+          const rawMime = stripMimeParams(recorder.mimeType || preferredMime || 'audio/webm') || 'audio/webm';
+          const rawBlob = new Blob(chunks, { type: rawMime });
+          const hasAudio = rawBlob.size > 44 && durationMs >= MIN_DURATION_MS;
+          resolve({
+            blob: rawBlob,
+            durationMs,
+            peakRms: rawBlob.size > 0 ? 0.1 : 0,
+            hasAudio,
+            isSilent: !hasAudio,
+            mimeType: rawMime,
+          });
+        }
       } else {
         stopTracks();
         const rawMime = stripMimeParams(recorder.mimeType || preferredMime || 'audio/webm') || 'audio/webm';
         const rawBlob = new Blob(chunks, { type: rawMime });
+        const hasAudio = rawBlob.size > 44;
         resolve({
           blob: rawBlob,
           durationMs: Math.max(0, Date.now() - startedAt),
           peakRms: rawBlob.size > 0 ? 0.1 : 0,
-          hasAudio: rawBlob.size > 44,
+          hasAudio,
+          isSilent: !hasAudio,
           mimeType: rawMime,
         });
       }
@@ -511,7 +560,13 @@ export async function createVoiceCaptureSession(
     stopTracks();
   };
 
-  recorder.start(250);
+  try {
+    recorder.start(250);
+  } catch (err) {
+    clearTimers();
+    stopTracks();
+    throw err;
+  }
 
   if (typeof window !== 'undefined' && maxDurationMs > 0) {
     maxTimer = window.setTimeout(() => {
