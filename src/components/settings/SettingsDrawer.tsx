@@ -850,7 +850,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
           <BackButton />
           <div className="rounded-[18px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4">
             <p className="font-display text-[17px] font-extrabold text-[var(--ink-primary)]">
-              Larch · v1.1.1
+              Larch · v1.1.2
             </p>
             <p className="mt-2 text-[13.5px] leading-relaxed text-[var(--ink-muted)]">
               Calm gym tracking, private on-device photos, and real friends across 10 Indian

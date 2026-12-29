@@ -2,3 +2,6 @@ overrides:
   tar: ">=8.0.2"
   glob: ">=14.0.0"
   minimatch: ">=11.0.8"
+
+patchedDependencies:
+  "@capacitor/cli@6.2.4": patches/@capacitor__cli@6.2.4.patch
