@@ -400,7 +400,11 @@ export async function parseWorkoutTranscript(input: {
   signal?: AbortSignal;
 }): Promise<ParseWorkoutResponse> {
   const cleanTranscript = sanitizeUserText(input.transcript, 800);
-  const cacheKey = `${cleanTranscript.toLowerCase()}|${input.languageHint ?? ''}`;
+  const existingKey = (input.existingExercises ?? [])
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean)
+    .join(',');
+  const cacheKey = `${cleanTranscript.toLowerCase()}|${input.languageHint ?? ''}|${existingKey}`;
   const cached = parseCache.get(cacheKey);
   if (cached) {
     return { ...cached, cached: true };

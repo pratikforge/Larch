@@ -326,9 +326,13 @@ export function parseWorkoutFallback(transcript: string): {
   for (const segment of segments.slice(0, 10)) {
     // Extract weight: "20 kilo", "55 kg", "60kg", "20kgs"
     const weightMatch = /(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilo|kilos)\b/i.exec(segment);
+    const isLikelyBodyweight =
+      !weightMatch && /\b(push[\s-]?ups?|pull[\s-]?ups?|chin[\s-]?ups?|plank|dips?|crunch|burpees?|sit[\s-]?ups?)\b/i.test(segment);
     const kg = weightMatch
       ? Math.max(0, Math.min(600, Math.round(Number(weightMatch[1]) * 2) / 2))
-      : 20;
+      : isLikelyBodyweight
+        ? 0
+        : 20;
 
     // Extract sets x reps: "3 sets of 10", "4 sets 6 reps", "3x8", "3 x 10"
     let setCount = 3;
@@ -346,6 +350,7 @@ export function parseWorkoutFallback(transcript: string): {
     } else {
       const repsOnly = /(\d{1,3})\s*reps?\b/i.exec(segment);
       if (repsOnly) {
+        setCount = 1;
         reps = Math.max(1, Math.min(200, Number(repsOnly[1])));
       }
     }
@@ -387,5 +392,117 @@ export function parseWorkoutFallback(transcript: string): {
   return {
     exercises,
     relativeMilestoneHint,
+  };
+}
+
+function normalizeExerciseKey(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ');
+}
+
+export interface MergeVoiceDraftsResult {
+  nextExercises: ExerciseBlock[];
+  touchedIds: string[];
+  updatedCount: number;
+  addedCount: number;
+}
+
+/**
+ * Merges voice-parsed exercises into the active workout log:
+ * - Matches existing exercises case-insensitively and fills uncompleted sets in place first,
+ *   then appends any extra logged sets cleanly without creating duplicate exercise cards.
+ * - Appends brand-new exercises cleanly with bodyweight mode inferred when all sets have 0 kg.
+ */
+export function mergeParsedDraftsIntoExercises(
+  existing: ExerciseBlock[],
+  drafts: ParsedExerciseDraft[],
+  stamp = Date.now(),
+): MergeVoiceDraftsResult {
+  const nextExercises: ExerciseBlock[] = existing.map((ex) => ({
+    ...ex,
+    sets: ex.sets.map((s) => ({ ...s })),
+  }));
+  const touchedIds: string[] = [];
+  let updatedCount = 0;
+  let addedCount = 0;
+
+  for (let dIdx = 0; dIdx < drafts.length; dIdx += 1) {
+    const draft = drafts[dIdx];
+    const draftKey = normalizeExerciseKey(draft.name);
+    if (!draftKey || draft.sets.length === 0) continue;
+
+    const matchIndex = nextExercises.findIndex(
+      (ex) => normalizeExerciseKey(ex.name) === draftKey,
+    );
+
+    if (matchIndex >= 0) {
+      const target = nextExercises[matchIndex];
+      const setsCopy = target.sets.map((s) => ({ ...s }));
+      let cursor = 0;
+
+      // Fill remaining uncompleted sets in order first so planned sets register cleanly
+      for (let i = 0; i < setsCopy.length && cursor < draft.sets.length; i += 1) {
+        if (!setsCopy[i].completed) {
+          setsCopy[i] = {
+            ...setsCopy[i],
+            kg: draft.sets[cursor].kg,
+            reps: draft.sets[cursor].reps,
+            completed: true,
+          };
+          cursor += 1;
+        }
+      }
+
+      // Append any remaining voice-logged sets beyond the planned uncompleted slots
+      while (cursor < draft.sets.length) {
+        setsCopy.push({
+          id: `s-voice-${stamp}-${dIdx}-${cursor}`,
+          setNumber: setsCopy.length + 1,
+          kg: draft.sets[cursor].kg,
+          reps: draft.sets[cursor].reps,
+          completed: true,
+          prevLabel: '-',
+        });
+        cursor += 1;
+      }
+
+      nextExercises[matchIndex] = {
+        ...target,
+        sets: setsCopy.map((s, idx) => ({ ...s, setNumber: idx + 1 })),
+      };
+      if (!touchedIds.includes(target.id)) {
+        touchedIds.push(target.id);
+        updatedCount += 1;
+      }
+    } else {
+      const allZeroKg = draft.sets.every((s) => s.kg === 0);
+      const newId = `ex-voice-${stamp}-${dIdx}`;
+      nextExercises.push({
+        id: newId,
+        name: draft.name,
+        muscleGroups: draft.muscleGroups,
+        trackingMode: allZeroKg ? 'bodyweight' : 'weighted',
+        sets: draft.sets.map((s, sIdx) => ({
+          id: `s-voice-${stamp}-${dIdx}-${sIdx}`,
+          setNumber: sIdx + 1,
+          kg: s.kg,
+          reps: s.reps,
+          completed: true,
+          prevLabel: '-',
+        })),
+      });
+      touchedIds.push(newId);
+      addedCount += 1;
+    }
+  }
+
+  return {
+    nextExercises,
+    touchedIds,
+    updatedCount,
+    addedCount,
   };
 }
