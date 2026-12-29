@@ -6,7 +6,7 @@
 
 - **Live Web App:** [https://larch-phi.vercel.app](https://larch-phi.vercel.app)
 - **Live Interactive Demo:** [https://larch-phi.vercel.app/demo](https://larch-phi.vercel.app/demo)
-- **Direct Android APK & QR Download:** [https://larch-phi.vercel.app/download](https://larch-phi.vercel.app/download) (also attached to GitHub Releases `v1.1.1`)
+- **Direct Android APK & QR Download:** [https://larch-phi.vercel.app/download](https://larch-phi.vercel.app/download) (also attached to GitHub Releases `v1.1.2`, `5.2 MB`)
 - **Keynote Demo Video (Live Sarvam Integration, Voiced with Sarvam TTS Girish):** [https://youtu.be/UNhgWubwHMw](https://youtu.be/UNhgWubwHMw)
 - **Unassisted Real-User Gym Test (Android APK):** [https://youtu.be/KDeyXMMu8VU](https://youtu.be/KDeyXMMu8VU)
 
@@ -18,11 +18,11 @@ Larch is a mobile-first gym habit companion, multilingual voice logger, and mutu
 |---|---|
 | ![Flagship Gym Trail](docs/screenshots/01-flagship-gym-trail.jpg) | ![9:16 Story Card Anatomy](docs/screenshots/02-story-card-anatomy.jpg) |
 
-| Connect Feed Live Mayura Translation (Malayalam -> English) | Direct Android APK (`v1.1.1`) & Scannable QR |
+| Connect Feed Live Mayura Translation (Malayalam -> English) | Direct Android APK (`v1.1.2`, `5.2 MB`) & Scannable QR |
 |---|---|
 | ![Connect Live Mayura Translation](docs/screenshots/03-connect-mayura-translate.jpg) | ![Download Larch Mobile APK QR](docs/screenshots/04-download-apk-qr.jpg) |
 
-## Real Gym-Floor User Test & Day 5 Live Voice Ship (`v1.1.1`)
+## Real Gym-Floor User Test & Final Hardened Ship (`v1.1.2`)
 
 Before shipping `v1.1.0` and `v1.1.1`, we handed the compiled Android APK to a real gym-goer on the gym floor with zero prior explanation ([unassisted 3m21s recording](https://youtu.be/KDeyXMMu8VU)) and shipped five direct product and audio-pipeline fixes from real testing:
 1. **Removed Plan Clutter:** Collapsed starter splits by default and separated `Rotation | Fixed Week | Specials` so beginners are never overwhelmed on first open.
@@ -40,7 +40,7 @@ flowchart TD
     subgraph Clients["Client Surfaces (Offline-First)"]
         WEB["Flagship Site / & /download (5 Embedded Mobile Demos + APK QR)"]
         APP["Interactive App /demo (You, Plan, Log, Stats, Connect)"]
-        APK["Capacitor 6 Android App (android/ -> Larch-v1.1.1.apk)"]
+        APK["Capacitor 6 Android App (android/ -> Larch-v1.1.2.apk, 5.2 MB)"]
     end
 
     subgraph LocalCore["On-Device Privacy Core (Browser / Device)"]
@@ -49,8 +49,8 @@ flowchart TD
         CATALOG["1,326 MIT Exercises + Custom Searchable Catalog + 10-Lang i18n"]
     end
 
-    subgraph EdgeAPI["Vercel Serverless Boundary (api/sarvam/*)"]
-        GUARD["Zod Strict + Origin Allowlist + Rate Limiter + 250/Day Cap + LRU Cache"]
+    subgraph EdgeAPI["Vercel Fluid Compute bom1 Mumbai (api/sarvam/*)"]
+        GUARD["Zod Strict + Exact Origin + IPv6 /64 Rate Limit + Coalesce + SHA-256 Cache + 250/Day Cap"]
         FALLBACK["Deterministic Offline Fallback (Zero Key Exposure)"]
     end
 
@@ -68,7 +68,7 @@ flowchart TD
 
     subgraph Verify["Formal & Empirical Verification"]
         LEAN["Lean 4.37.1 (26 Theorems, 0 sorry, larch-verify 11/11)"]
-        VITEST["Vitest 5 (58/58 Parity, Voice, UI, Perf, STRIDE/OWASP Tests)"]
+        VITEST["Vitest 5 (60/60 Parity, Voice, UI, Perf, STRIDE/OWASP Tests + 0 Audit CVEs)"]
     end
 
     WEB --> APP
@@ -86,7 +86,7 @@ flowchart TD
 
 ## Product Architecture
 
-- **Mobile-Demo-First Flagship Website (`/`), Download Page (`/download`) & Full-Bleed App (`/demo`):** Opening `/` presents a responsive editorial website with sculptural `Fraunces Variable` display typography, a symbol-only light/dark toggle (warm daylight cream + obsidian-amber dark mode), mobile navigation drawer, fCore `FlowButton` CTAs, verified-only footer hyperlinks, and **5 live deep-linked mobile demos** embedded directly in `19.5:9` phone showcases (`?embed=1&tab=you`, `tab=log` + `Plan A/B/C` toggle, `tab=stats&statsView=muscles`, `tab=club&clubView=profiles`, and `tab=club&clubView=board`). Opening `/download` provides a scannable ISO/IEC 18004 QR code and direct browser APK download (`Larch-v1.1.1.apk`, `6.5 MB`) alongside iOS Coming Soon.
+- **Mobile-Demo-First Flagship Website (`/`), Download Page (`/download`) & Full-Bleed App (`/demo`):** Opening `/` presents a responsive editorial website with sculptural `Fraunces Variable` display typography, a symbol-only light/dark toggle (warm daylight cream + obsidian-amber dark mode), mobile navigation drawer, fCore `FlowButton` CTAs, verified-only footer hyperlinks, and **5 live deep-linked mobile demos** embedded directly in `19.5:9` phone showcases (`?embed=1&tab=you`, `tab=log` + `Plan A/B/C` toggle, `tab=stats&statsView=muscles`, `tab=club&clubView=profiles`, and `tab=club&clubView=board`). Opening `/download` provides a scannable ISO/IEC 18004 QR code and direct browser APK download (`Larch-v1.1.2.apk`, `5.2 MB`) alongside iOS Coming Soon.
 - **Native Android Companion (`android/`):** Packaged with Capacitor 6 (`@capacitor/android`, `@capacitor/filesystem`, `@capacitor/haptics`, `@capacitor/share`), dynamic light/dark system bars (`MainActivity.java`), runtime microphone permission bridge, hardware back navigation, `allowBackup="false"`, HTTPS-only `network_security_config.xml`, and zero GPS permissions.
 - **100% Localized 10 Indian Languages + English (End-to-End):** Instant dropdown switching in Settings across **Hindi (`hi-IN`), Tamil (`ta-IN`), Telugu (`te-IN`), Kannada (`kn-IN`), Malayalam (`ml-IN`), Marathi (`mr-IN`), Bengali (`bn-IN`), Gujarati (`gu-IN`), Punjabi (`pa-IN`), Odia (`od-IN`)**, and **Indian English (`en-IN`)**. Native-script UI copy (`src/lib/i18n.ts`), voice logging, reflection dictation, partner cheers, Document AI split parsing, Weekly Cowork Coach plans, and 1-tap Connect feed translation all operate in the chosen language.
 - **Pro Gym-Floor Logger & Searchable 1,326+ Exercise Library:** Lazy-loaded 1,326-exercise catalog (`public/data/exercises.json`, MIT text data + 8 HYROX stations; see `NOTICE.md`) with clickable anatomical muscle filtering (MIT male & female front/back SVG geometry), zero hardcoded quick-pick chips (every picker searches the full catalog and offers inline **"Add Your Own"** creation when unmatched), 1-tap `"Machine Taken?"` swap, **Barbell Plates | Dumbbells Load Calculator**, Warm-up/Working/Drop/Failure set badges, optional RIR effort picker, Dexie `PREV` history + dismissible linear progression nudges, auto-collapsing finished exercise cards, superset linking, and 100% client-side workout CSV import.
@@ -122,7 +122,7 @@ Every Sarvam API call runs inside Web Standard serverless routes (`api/sarvam/*`
 
 ## Lean 4 Formal Verification & Empirical Test Suite
 
-Core mathematical and product invariants are formally proved in **Lean 4.37.1** (`formal/LarchProofs/`, **26 machine-checked theorems**, **0 `sorry`**) and paired with a compiled Lean 4 empirical codebase verifier (`lake exe larch-verify`, `11/11` live repo checks including Android security hardening, Content Studio Dubbing contracts, and post-ASR safety guards) plus our 4-tier Vitest suite (`58/58` passing across 11 files, including 16 kHz WAV voice logging, differential TypeScript parity, security hardening, and native Capacitor mobile tests):
+Core mathematical and product invariants are formally proved in **Lean 4.37.1** (`formal/LarchProofs/`, **26 machine-checked theorems**, **0 `sorry`**) and paired with a compiled Lean 4 empirical codebase verifier (`lake exe larch-verify`, `11/11` live repo checks including Android security hardening, Content Studio Dubbing contracts, and post-ASR safety guards) plus our 4-tier Vitest suite (`60/60` passing across 11 files, including 16 kHz WAV voice logging, differential TypeScript parity, security hardening, and native Capacitor mobile tests) with `0` `pnpm audit` vulnerabilities:
 
 - **`LarchProofs/PlateMath.lean` (5 theorems):** Machine-checked proofs that barbell plate decomposition never exceeds target load, preserves exact `achievable + remainder = target` conservation, returns an empty bar below bar weight, and matches exact 80 kg / 65 kg vectors.
 - **`LarchProofs/Epley1RM.lean` (8 theorems):** Machine-checked proofs of Epley 1RM boundary behavior (`reps = 1 => 1RM = kg`), non-negativity, `1RM >= weight`, monotonicity in both weight and reps, and the 30-rep saturation cap (`2 * kg`).
@@ -136,10 +136,10 @@ Core mathematical and product invariants are formally proved in **Lean 4.37.1** 
 
 ## Tech Stack
 
-- **Frontend & PWA:** Vite 8 + React 19 + TypeScript (Strict) + Tailwind CSS v4 + Self-Hosted `Fraunces Variable`, `Barlow Condensed`, `Newsreader`, `Plus Jakarta Sans`, and `Nunito`
-- **Mobile Runtime:** Capacitor 6 Android (`android/` -> downloadable `Larch-v1.1.1.apk`)
-- **Offline Storage & Sync:** Dexie.js (IndexedDB `larch_local_vault`) + Optional Supabase text-only sync (`supabase/schema.sql`) with automatic silent fallback to local Dexie/seeded demo data
-- **API & SDKs:** Vercel Serverless Web Standard handlers (`api/sarvam/*`), `@sarvam/managed-agents`, `sarvamai`, and Zod v4
+- **Frontend & PWA:** Vite 8 + React 19 + TypeScript (Strict) + Tailwind CSS v4 + Self-Hosted Latin-Subset `Fraunces Variable`, `Plus Jakarta Sans`, and `Nunito` (`182 KB` total fonts)
+- **Mobile Runtime:** Capacitor 6 Android (`android/` -> downloadable `Larch-v1.1.2.apk`, `5.2 MB`, Android 12+ `data_extraction_rules`, scoped `FileProvider`)
+- **Offline Storage & Sync:** Dexie.js (IndexedDB `larch_local_vault` with resilient memory fallback) + Optional zero-dependency PostgREST sync (`supabase/schema.sql`) with automatic silent fallback to local Dexie/seeded demo data
+- **API & SDKs:** Vercel Fluid Compute (`bom1` Mumbai) Web Standard handlers (`api/sarvam/*`), `@sarvam/managed-agents`, and Zod v4
 - **Verification & Security:** Lean 4 (`formal/LarchProofs/`), Vitest 5 (Complexity, Logic, UI Integration, STRIDE/OWASP Security), Oxlint, custom static-capsule and anti-generic-icon lint guards, strict CSP (`script-src 'self'`), and Gitleaks CI
 
 ---
