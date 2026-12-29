@@ -1,13 +1,25 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import type {
   BodyDiagramGender,
   MuscleIntensityMap,
   MuscleMapMode,
 } from '../../contracts/types';
 import { LarchLogo } from '../common/LarchLogo';
-import { MuscleHeatmap } from '../common/MuscleHeatmap';
 import { FlowButton } from '../fcore';
 import { SteppedPhotoCard } from './KineticPrimitives';
+
+const LazyMuscleHeatmap = lazy(() =>
+  import('../common/MuscleHeatmap').then((m) => ({ default: m.MuscleHeatmap })),
+);
+
+const MuscleMapFallback: React.FC = () => (
+  <div
+    aria-hidden="true"
+    className="flex h-[180px] w-full items-center justify-center rounded-lg bg-[var(--bg-surface-alt)] text-[11.5px] font-semibold text-[var(--ink-muted)]"
+  >
+    Loading muscle map...
+  </div>
+);
 
 const METHOD_ITEMS = [
   {
@@ -94,8 +106,19 @@ const MUSCLE_SAMPLES: Record<MuscleMapMode, MuscleIntensityMap> = {
 
 export const MethodAccordionSection: React.FC = () => {
   const [openIdx, setOpenIdx] = useState(0);
+  const [openedRows, setOpenedRows] = useState<Record<number, boolean>>({ 0: true });
   const [mapMode, setMapMode] = useState<MuscleMapMode>('volume');
   const [mapGender, setMapGender] = useState<BodyDiagramGender>('male');
+
+  const handleToggleRow = (idx: number) => {
+    setOpenIdx((prev) => {
+      const next = prev === idx ? -1 : idx;
+      if (next >= 0) {
+        setOpenedRows((seen) => (seen[next] ? seen : { ...seen, [next]: true }));
+      }
+      return next;
+    });
+  };
 
   return (
     <section id="method" className="scroll-mt-20 py-20 sm:py-28 lg:py-32">
@@ -123,7 +146,7 @@ export const MethodAccordionSection: React.FC = () => {
                 <div key={item.num} className="larch-accordion-row">
                   <button
                     type="button"
-                    onClick={() => setOpenIdx(isOpen ? -1 : idx)}
+                    onClick={() => handleToggleRow(idx)}
                     aria-expanded={isOpen}
                     className="group flex w-full items-center justify-between gap-4 py-6 text-left transition-colors hover:text-[var(--brand-primary)] cursor-pointer"
                   >
@@ -178,6 +201,7 @@ export const MethodAccordionSection: React.FC = () => {
                                 src={item.image}
                                 alt={item.alt}
                                 loading="lazy"
+                                decoding="async"
                                 className="h-full w-full object-cover brightness-115 contrast-105"
                               />
                             </div>
@@ -185,54 +209,64 @@ export const MethodAccordionSection: React.FC = () => {
 
                           {item.kind === 'muscle' && (
                             <div className="flex flex-col items-center gap-3 rounded-xl bg-[var(--bg-surface)] p-4">
-                              <div className="flex flex-wrap justify-center gap-1.5">
-                                {(['volume', 'fatigue', 'strength'] as const).map((m) => (
-                                  <button
-                                    key={m}
-                                    type="button"
-                                    tabIndex={isOpen ? 0 : -1}
-                                    onClick={() => setMapMode(m)}
-                                    aria-pressed={mapMode === m}
-                                    className="rounded-md px-2.5 py-1 text-[11px] font-bold capitalize cursor-pointer"
-                                    style={{
-                                      backgroundColor:
-                                        mapMode === m
-                                          ? 'var(--brand-primary)'
-                                          : 'var(--bg-surface-alt)',
-                                      color:
-                                        mapMode === m
-                                          ? 'var(--brand-primary-ink)'
-                                          : 'var(--ink-primary)',
-                                    }}
-                                  >
-                                    {m}
-                                  </button>
-                                ))}
-                                {(['male', 'female'] as const).map((g) => (
-                                  <button
-                                    key={g}
-                                    type="button"
-                                    tabIndex={isOpen ? 0 : -1}
-                                    onClick={() => setMapGender(g)}
-                                    aria-pressed={mapGender === g}
-                                    className="rounded-md px-2 py-1 text-[11px] font-bold capitalize cursor-pointer"
-                                    style={{
-                                      backgroundColor:
-                                        mapGender === g ? 'var(--ink-primary)' : 'transparent',
-                                      color:
-                                        mapGender === g ? 'var(--bg-canvas)' : 'var(--ink-muted)',
-                                    }}
-                                  >
-                                    {g}
-                                  </button>
-                                ))}
+                              <div className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1.5">
+                                <div className="inline-flex items-center gap-1">
+                                  {(['volume', 'fatigue', 'strength'] as const).map((m) => (
+                                    <button
+                                      key={m}
+                                      type="button"
+                                      tabIndex={isOpen ? 0 : -1}
+                                      onClick={() => setMapMode(m)}
+                                      aria-pressed={mapMode === m}
+                                      className="rounded-md px-2 py-1 text-[11px] font-bold capitalize whitespace-nowrap cursor-pointer"
+                                      style={{
+                                        backgroundColor:
+                                          mapMode === m
+                                            ? 'var(--brand-primary)'
+                                            : 'var(--bg-surface-alt)',
+                                        color:
+                                          mapMode === m
+                                            ? 'var(--brand-primary-ink)'
+                                            : 'var(--ink-primary)',
+                                      }}
+                                    >
+                                      {m}
+                                    </button>
+                                  ))}
+                                </div>
+                                <div className="inline-flex items-center gap-1">
+                                  {(['male', 'female'] as const).map((g) => (
+                                    <button
+                                      key={g}
+                                      type="button"
+                                      tabIndex={isOpen ? 0 : -1}
+                                      onClick={() => setMapGender(g)}
+                                      aria-pressed={mapGender === g}
+                                      className="rounded-md px-2 py-1 text-[11px] font-bold capitalize whitespace-nowrap cursor-pointer"
+                                      style={{
+                                        backgroundColor:
+                                          mapGender === g ? 'var(--ink-primary)' : 'transparent',
+                                        color:
+                                          mapGender === g ? 'var(--bg-canvas)' : 'var(--ink-muted)',
+                                      }}
+                                    >
+                                      {g}
+                                    </button>
+                                  ))}
+                                </div>
                               </div>
-                              <MuscleHeatmap
-                                intensity={MUSCLE_SAMPLES[mapMode]}
-                                mode={mapMode}
-                                gender={mapGender}
-                                compact
-                              />
+                              {openedRows[idx] ? (
+                                <Suspense fallback={<MuscleMapFallback />}>
+                                  <LazyMuscleHeatmap
+                                    intensity={MUSCLE_SAMPLES[mapMode]}
+                                    mode={mapMode}
+                                    gender={mapGender}
+                                    compact
+                                  />
+                                </Suspense>
+                              ) : (
+                                <MuscleMapFallback />
+                              )}
                             </div>
                           )}
 
@@ -260,7 +294,13 @@ export const MethodAccordionSection: React.FC = () => {
                                   </p>
                                 </div>
                                 <div className="shrink-0 scale-90 origin-right">
-                                  <MuscleHeatmap intensity={MUSCLE_SAMPLES.volume} compact />
+                                  {openedRows[idx] ? (
+                                    <Suspense fallback={<div className="h-[120px] w-[96px]" aria-hidden="true" />}>
+                                      <LazyMuscleHeatmap intensity={MUSCLE_SAMPLES.volume} compact />
+                                    </Suspense>
+                                  ) : (
+                                    <div className="h-[120px] w-[96px]" aria-hidden="true" />
+                                  )}
                                 </div>
                               </div>
                               <div

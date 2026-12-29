@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
@@ -17,16 +16,22 @@ import { BoundedLruCache, inferMuscleGroups } from '../../src/lib/workoutLogic.j
 import {
   checkOriginAndRateLimit,
   fetchWithTimeout,
-  getSarvamApiKey,
   handleOptionsRequest,
-  isBodyTooLarge,
+  hashCacheKey,
   jsonResponse,
   mediaRateLimiter,
   readBoundedJson,
+  readBoundedMultipart,
+  readConfiguredSarvamApiKey,
+  resolveUploadImageFormat,
+  tryConsumeDailyLiveBudget,
+  type SarvamFallbackReason,
 } from './_shared.js';
 
 const MAX_IMAGE_BYTES = Math.round(3.5 * 1024 * 1024);
 const MAX_MULTIPART_BYTES = 4_194_304;
+const DOC_AI_JOB_ID_PATTERN = /^[a-zA-Z0-9_-]{1,128}$/;
+const POLL_INTERVALS_MS = [600, 1000, 1400, 1500] as const;
 const serverCache = new BoundedLruCache<ImportSplitResponse>(24, 30 * 60_000);
 
 function stripUrls(text: string): string {
@@ -107,12 +112,18 @@ function parseMarkdownToSplit(markdown: string, startedAt: number): ImportSplitR
 async function runSarvamDocParse(
   bytes: Uint8Array,
   mimeType: string,
+  ext: string,
   language: SupportedLanguageCode,
   apiKey: string,
   deadlineMs: number,
+  requestSignal?: AbortSignal,
 ): Promise<string | null> {
   const form = new FormData();
-  form.append('file', new Blob([new Uint8Array(bytes)], { type: mimeType }), 'trainer-split.png');
+  form.append(
+    'file',
+    new Blob([new Uint8Array(bytes)], { type: mimeType }),
+    `trainer-split.${ext}`,
+  );
   form.append('language', language);
   form.append('output_format', 'md');
 
@@ -126,6 +137,7 @@ async function runSarvamDocParse(
       body: form,
     },
     Math.min(10_000, Math.max(2000, deadlineMs - Date.now())),
+    requestSignal,
   );
 
   if (!createRes.ok) {
@@ -140,13 +152,23 @@ async function runSarvamDocParse(
     return created.content;
   }
 
-  const jobId = typeof created.job_id === 'string' ? created.job_id : null;
-  if (!jobId) {
+  const rawJobId = typeof created.job_id === 'string' ? created.job_id.trim() : '';
+  if (!DOC_AI_JOB_ID_PATTERN.test(rawJobId)) {
     return null;
   }
+  const jobId = rawJobId;
 
+  let pollAttempt = 0;
   while (Date.now() < deadlineMs - 1500) {
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    if (requestSignal?.aborted) {
+      return null;
+    }
+    const waitMs =
+      POLL_INTERVALS_MS[Math.min(pollAttempt, POLL_INTERVALS_MS.length - 1)];
+    pollAttempt += 1;
+    await new Promise((resolve) => setTimeout(resolve, waitMs));
+
+    const pollTimeout = Math.min(4000, Math.max(1000, deadlineMs - Date.now()));
     const pollRes = await fetchWithTimeout(
       `https://api.sarvam.ai/doc-ai/v1/job/${encodeURIComponent(jobId)}/status`,
       {
@@ -155,7 +177,8 @@ async function runSarvamDocParse(
           'api-subscription-key': apiKey,
         },
       },
-      4000,
+      pollTimeout,
+      requestSignal,
     );
     if (!pollRes.ok) {
       return null;
@@ -167,6 +190,7 @@ async function runSarvamDocParse(
       if (typeof inlineMd === 'string' && inlineMd.length > 10) {
         return inlineMd;
       }
+      const resultsTimeout = Math.min(4000, Math.max(1000, deadlineMs - Date.now()));
       const resultsRes = await fetchWithTimeout(
         `https://api.sarvam.ai/doc-ai/v1/job/${encodeURIComponent(jobId)}/results`,
         {
@@ -175,7 +199,8 @@ async function runSarvamDocParse(
             'api-subscription-key': apiKey,
           },
         },
-        4000,
+        resultsTimeout,
+        requestSignal,
       );
       if (resultsRes.ok) {
         const resData = (await resultsRes.json()) as Record<string, unknown>;
@@ -243,26 +268,23 @@ export async function POST(request: Request): Promise<Response> {
   const contentType = request.headers.get('content-type') ?? '';
   let imageBytes: Uint8Array | null = null;
   let imageMime = 'image/png';
+  let imageExt = 'png';
   let language: SupportedLanguageCode = 'en-IN';
   let cacheKey = '';
+  let isUploadedImage = false;
 
   if (contentType.includes('multipart/form-data')) {
-    if (isBodyTooLarge(request, MAX_MULTIPART_BYTES)) {
-      return jsonResponse({ error: 'Upload exceeds 4 MB limit' }, 413, gate.origin, gate.rateHeaders);
-    }
-
-    let formData: FormData;
-    try {
-      formData = await request.formData();
-    } catch {
+    const multipart = await readBoundedMultipart(request, MAX_MULTIPART_BYTES);
+    if (!multipart.ok) {
       return jsonResponse(
-        { error: 'Unable to read uploaded split image' },
-        400,
+        { error: multipart.error },
+        multipart.status,
         gate.origin,
         gate.rateHeaders,
       );
     }
 
+    const formData = multipart.formData;
     const file = formData.get('image') ?? formData.get('file');
     if (!(file instanceof Blob)) {
       return jsonResponse({ error: 'Missing image file field' }, 400, gate.origin, gate.rateHeaders);
@@ -287,9 +309,12 @@ export async function POST(request: Request): Promise<Response> {
     );
     language = parsedLang.success ? parsedLang.data : 'en-IN';
 
+    const resolvedFmt = resolveUploadImageFormat(bytes, file.type);
     imageBytes = bytes;
-    imageMime = file.type || 'image/png';
-    cacheKey = `img:${createHash('sha256').update(bytes).digest('hex')}:${language}`;
+    imageMime = resolvedFmt.mimeType;
+    imageExt = resolvedFmt.ext;
+    isUploadedImage = true;
+    cacheKey = hashCacheKey('import-split-img', bytes, language);
   } else if (contentType.includes('application/json')) {
     const bodyResult = await readBoundedJson(request, 16_384);
     if (!bodyResult.ok) {
@@ -306,7 +331,7 @@ export async function POST(request: Request): Promise<Response> {
       return jsonResponse({ error: 'Invalid sampleId parameter' }, 400, gate.origin, gate.rateHeaders);
     }
 
-    cacheKey = `sample:${parsedSample.data.sampleId}`;
+    cacheKey = hashCacheKey('import-split-sample', parsedSample.data.sampleId);
     const cachedSample = serverCache.get(cacheKey);
     if (cachedSample) {
       return jsonResponse({ ...cachedSample, cached: true }, 200, gate.origin, gate.rateHeaders);
@@ -317,8 +342,10 @@ export async function POST(request: Request): Promise<Response> {
       const buf = await readFile(samplePath);
       const bytes = new Uint8Array(buf);
       if (validateMagicBytes(bytes, 'image')) {
+        const resolvedFmt = resolveUploadImageFormat(bytes, 'image/png');
         imageBytes = bytes;
-        imageMime = 'image/png';
+        imageMime = resolvedFmt.mimeType;
+        imageExt = resolvedFmt.ext;
       }
     } catch {
       // Sample asset missing on disk; use structured fallback below
@@ -337,21 +364,39 @@ export async function POST(request: Request): Promise<Response> {
     return jsonResponse({ ...cached, cached: true }, 200, gate.origin, gate.rateHeaders);
   }
 
-  const apiKey = getSarvamApiKey();
-  if (apiKey && imageBytes) {
-    try {
-      const deadlineMs = startedAt + 22_000;
-      const markdown = await runSarvamDocParse(imageBytes, imageMime, language, apiKey, deadlineMs);
-      if (markdown) {
-        const structured = parseMarkdownToSplit(markdown, startedAt);
-        if (structured) {
-          serverCache.set(cacheKey, structured);
-          return jsonResponse(structured, 200, gate.origin, gate.rateHeaders);
+  const configuredApiKey = readConfiguredSarvamApiKey();
+  let fallbackReason: SarvamFallbackReason = 'no_key';
+
+  if (configuredApiKey && imageBytes) {
+    const budget = tryConsumeDailyLiveBudget();
+    if (budget.allowed) {
+      fallbackReason = 'upstream_error';
+      try {
+        const deadlineMs = startedAt + 22_000;
+        const markdown = await runSarvamDocParse(
+          imageBytes,
+          imageMime,
+          imageExt,
+          language,
+          configuredApiKey,
+          deadlineMs,
+          request.signal,
+        );
+        if (markdown) {
+          const structured = parseMarkdownToSplit(markdown, startedAt);
+          if (structured) {
+            serverCache.set(cacheKey, structured);
+            return jsonResponse(structured, 200, gate.origin, gate.rateHeaders);
+          }
         }
+      } catch {
+        // Fall back cleanly to bundled sample split
       }
-    } catch {
-      // Fall back cleanly to bundled sample split
+    } else if (budget.reason) {
+      fallbackReason = budget.reason;
     }
+  } else if (configuredApiKey) {
+    fallbackReason = 'upstream_error';
   }
 
   const fallbackPayload = ImportSplitResponseSchema.parse({
@@ -360,6 +405,11 @@ export async function POST(request: Request): Promise<Response> {
     cached: false,
     fallbackUsed: true,
   });
-  serverCache.set(cacheKey, fallbackPayload);
-  return jsonResponse(fallbackPayload, 200, gate.origin, gate.rateHeaders);
+  if (!isUploadedImage && !configuredApiKey) {
+    serverCache.set(cacheKey, fallbackPayload);
+  }
+  return jsonResponse(fallbackPayload, 200, gate.origin, {
+    ...gate.rateHeaders,
+    'X-Sarvam-Fallback-Reason': fallbackReason,
+  });
 }

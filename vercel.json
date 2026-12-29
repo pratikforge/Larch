@@ -3,6 +3,17 @@
   "framework": "vite",
   "buildCommand": "pnpm build",
   "outputDirectory": "dist",
+  "fluid": true,
+  "regions": ["bom1"],
+  "functions": {
+    "api/sarvam/import-split.ts": {
+      "includeFiles": "public/samples/sample-trainer-split.png",
+      "supportsCancellation": true
+    },
+    "api/sarvam/*.ts": {
+      "supportsCancellation": true
+    }
+  },
   "headers": [
     {
       "source": "/(.*)",
@@ -13,6 +24,10 @@
         },
         {
           "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
           "value": "same-origin"
         },
         {
@@ -33,7 +48,7 @@
         },
         {
           "key": "Permissions-Policy",
-          "value": "geolocation=(), camera=(self), microphone=(self), payment=(), usb=()"
+          "value": "geolocation=(), camera=(), microphone=(self), payment=(), usb=()"
         }
       ]
     },
@@ -43,6 +58,14 @@
         {
           "key": "Content-Security-Policy",
           "value": "default-src 'none'; frame-ancestors 'none'"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "same-origin"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
         },
         {
           "key": "X-Frame-Options",
@@ -68,6 +91,15 @@
       ]
     },
     {
+      "source": "/themes/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=300, stale-while-revalidate=86400"
+        }
+      ]
+    },
+    {
       "source": "/(index.html|manifest.webmanifest|themes/themes.json)",
       "headers": [
         {
@@ -82,6 +114,10 @@
         {
           "key": "Cache-Control",
           "value": "public, max-age=86400, stale-while-revalidate=604800"
+        },
+        {
+          "key": "CDN-Cache-Control",
+          "value": "public, s-maxage=604800, stale-while-revalidate=2592000"
         }
       ]
     },
@@ -99,7 +135,16 @@
       "headers": [
         {
           "key": "Cache-Control",
-          "value": "public, max-age=604800, stale-while-revalidate=2592000"
+          "value": "public, max-age=2592000, stale-while-revalidate=31536000"
+        }
+      ]
+    },
+    {
+      "source": "/samples/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
         }
       ]
     },

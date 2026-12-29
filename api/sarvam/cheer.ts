@@ -8,15 +8,25 @@ import { sanitizeUserText } from '../../src/lib/sanitizer.js';
 import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
+  coalesceInFlight,
   fetchWithTimeout,
-  getSarvamApiKey,
   handleOptionsRequest,
+  hashCacheKey,
   jsonResponse,
   mediaRateLimiter,
   readBoundedJson,
+  readConfiguredSarvamApiKey,
+  tryConsumeDailyLiveBudget,
+  type SarvamFallbackReason,
 } from './_shared.js';
 
+interface CheerResult {
+  payload: CheerResponse;
+  fallbackReason?: SarvamFallbackReason;
+}
+
 const serverCache = new BoundedLruCache<CheerResponse>(48, 60 * 60_000);
+const inFlight = new Map<string, Promise<CheerResult>>();
 
 const SPEAKER_BY_LANG: Record<SupportedLanguageCode, string> = {
   'en-IN': 'shubh',
@@ -165,73 +175,90 @@ export async function POST(request: Request): Promise<Response> {
   const maxChars = Number.isFinite(maxCharsEnv) && maxCharsEnv >= 40 ? Math.min(220, maxCharsEnv) : 180;
   const captionText = buildCheerCaption(req, maxChars);
 
-  const cacheKey = `${req.languageCode}|${captionText}`;
+  const cacheKey = hashCacheKey('cheer', req.languageCode, captionText);
   const cached = serverCache.get(cacheKey);
   if (cached) {
     return jsonResponse({ ...cached, cached: true }, 200, gate.origin, gate.rateHeaders);
   }
 
-  const startedAt = Date.now();
-  const apiKey = getSarvamApiKey();
+  const result = await coalesceInFlight(inFlight, cacheKey, async (): Promise<CheerResult> => {
+    const startedAt = Date.now();
+    const configuredApiKey = readConfiguredSarvamApiKey();
+    let fallbackReason: SarvamFallbackReason = 'no_key';
 
-  if (apiKey) {
-    try {
-      const configuredTtsModel =
-        (typeof process !== 'undefined' && process.env.SARVAM_TTS_MODEL?.trim()) || 'bulbul:v3';
-      const configuredSpeaker =
-        (typeof process !== 'undefined' && process.env.SARVAM_TTS_SPEAKER?.trim()) || '';
-      const speaker = configuredSpeaker || SPEAKER_BY_LANG[req.languageCode] || 'shubh';
+    if (configuredApiKey) {
+      const budget = tryConsumeDailyLiveBudget();
+      if (budget.allowed) {
+        fallbackReason = 'upstream_error';
+        try {
+          const configuredTtsModel =
+            (typeof process !== 'undefined' && process.env.SARVAM_TTS_MODEL?.trim()) || 'bulbul:v3';
+          const configuredSpeaker =
+            (typeof process !== 'undefined' && process.env.SARVAM_TTS_SPEAKER?.trim()) || '';
+          const speaker = configuredSpeaker || SPEAKER_BY_LANG[req.languageCode] || 'shubh';
 
-      const upstream = await fetchWithTimeout(
-        'https://api.sarvam.ai/text-to-speech',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'api-subscription-key': apiKey,
-          },
-          body: JSON.stringify({
-            text: captionText,
-            target_language_code: req.languageCode,
-            speaker,
-            model: configuredTtsModel,
-          }),
-        },
-        30_000,
-      );
+          const upstream = await fetchWithTimeout(
+            'https://api.sarvam.ai/text-to-speech',
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'api-subscription-key': configuredApiKey,
+              },
+              body: JSON.stringify({
+                text: captionText,
+                target_language_code: req.languageCode,
+                speaker,
+                model: configuredTtsModel,
+              }),
+            },
+            20_000,
+          );
 
-      if (upstream.ok) {
-        const data = (await upstream.json()) as { audios?: string[] };
-        const audioBase64 = Array.isArray(data.audios) && typeof data.audios[0] === 'string'
-          ? data.audios[0]
-          : '';
+          if (upstream.ok) {
+            const data = (await upstream.json()) as { audios?: string[] };
+            const audioBase64 =
+              Array.isArray(data.audios) && typeof data.audios[0] === 'string'
+                ? data.audios[0]
+                : '';
 
-        if (audioBase64.length > 0) {
-          const payload = CheerResponseSchema.parse({
-            audioBase64,
-            mimeType: 'audio/wav',
-            captionText,
-            latencyMs: Math.max(1, Date.now() - startedAt),
-            cached: false,
-            fallbackUsed: false,
-          });
-          serverCache.set(cacheKey, payload);
-          return jsonResponse(payload, 200, gate.origin, gate.rateHeaders);
+            if (audioBase64.length > 0) {
+              const payload = CheerResponseSchema.parse({
+                audioBase64,
+                mimeType: 'audio/wav',
+                captionText,
+                latencyMs: Math.max(1, Date.now() - startedAt),
+                cached: false,
+                fallbackUsed: false,
+              });
+              serverCache.set(cacheKey, payload);
+              return { payload };
+            }
+          }
+        } catch {
+          // Fall back cleanly to silent caption-only celebration
         }
+      } else if (budget.reason) {
+        fallbackReason = budget.reason;
       }
-    } catch {
-      // Fall back cleanly to silent caption-only celebration
     }
-  }
 
-  const fallbackPayload = CheerResponseSchema.parse({
-    audioBase64: '',
-    mimeType: 'audio/wav',
-    captionText,
-    latencyMs: Math.max(1, Date.now() - startedAt),
-    cached: false,
-    fallbackUsed: true,
+    const fallbackPayload = CheerResponseSchema.parse({
+      audioBase64: '',
+      mimeType: 'audio/wav',
+      captionText,
+      latencyMs: Math.max(1, Date.now() - startedAt),
+      cached: false,
+      fallbackUsed: true,
+    });
+    if (!configuredApiKey) {
+      serverCache.set(cacheKey, fallbackPayload);
+    }
+    return { payload: fallbackPayload, fallbackReason };
   });
-  serverCache.set(cacheKey, fallbackPayload);
-  return jsonResponse(fallbackPayload, 200, gate.origin, gate.rateHeaders);
+
+  const extraHeaders = result.fallbackReason
+    ? { ...gate.rateHeaders, 'X-Sarvam-Fallback-Reason': result.fallbackReason }
+    : gate.rateHeaders;
+  return jsonResponse(result.payload, 200, gate.origin, extraHeaders);
 }

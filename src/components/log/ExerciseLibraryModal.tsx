@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -100,6 +100,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
   const [catalog, setCatalog] = useState<CatalogExercise[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [selectedMuscle, setSelectedMuscle] = useState<MuscleGroup | 'all'>(initialMuscle);
   const [selectedEquipment, setSelectedEquipment] = useState<string>('All');
   const [onlyOwned, setOnlyOwned] = useState(false);
@@ -140,7 +141,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
 
   useEffect(() => {
     setVisibleCount(PAGE_SIZE);
-  }, [query, selectedMuscle, selectedEquipment, onlyOwned]);
+  }, [deferredQuery, selectedMuscle, selectedEquipment, onlyOwned]);
 
   const pickerIntensity = useMemo<MuscleIntensityMap>(() => {
     const map = createEmptyMuscleMap();
@@ -156,7 +157,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
 
   const filteredExercises = useMemo(() => {
     const baseFiltered = searchExerciseCatalog(catalog, {
-      query,
+      query: deferredQuery,
       muscle: selectedMuscle,
       equipment: selectedEquipment === 'All' ? 'all' : selectedEquipment,
       ownedEquipment,
@@ -189,7 +190,7 @@ export const ExerciseLibraryModal: React.FC<ExerciseLibraryModalProps> = ({
     return [...backups, ...rest];
   }, [
     catalog,
-    query,
+    deferredQuery,
     selectedMuscle,
     selectedEquipment,
     ownedEquipment,

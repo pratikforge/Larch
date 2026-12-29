@@ -66,6 +66,11 @@ const FOOTER_COLUMNS: readonly FooterColumn[] = [
 ];
 
 export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNavigate }) => {
+  const isOnRoot =
+    typeof window === 'undefined' ||
+    window.location.pathname === '/' ||
+    window.location.pathname === '';
+
   const handleRouteClick = (
     event: React.MouseEvent<HTMLAnchorElement>,
     route: string,
@@ -75,6 +80,19 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
     }
     event.preventDefault();
     onNavigate(route);
+  };
+
+  const handleHashClick = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    hashHref: string,
+  ) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
+      return;
+    }
+    if (typeof window !== 'undefined' && window.location.pathname !== '/') {
+      event.preventDefault();
+      onNavigate(`/${hashHref}`);
+    }
   };
 
   return (
@@ -100,7 +118,10 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
           <div className="flex w-full shrink-0 flex-col gap-6 md:w-[210px]">
             <div className="flex flex-col gap-3">
               <a
-                href="#top"
+                href={isOnRoot ? '#top' : '/'}
+                onClick={(e) => {
+                  if (!isOnRoot) handleRouteClick(e, '/');
+                }}
                 aria-label="Larch top"
                 className="inline-flex w-fit items-center"
               >
@@ -220,10 +241,17 @@ export const DitheredFooter: React.FC<DitheredFooterProps> = ({ githubUrl, onNav
                       );
                     }
                     if (!link.href) return null;
+                    const resolvedHref =
+                      link.href.startsWith('#') && !isOnRoot ? `/${link.href}` : link.href;
                     return (
                       <li key={link.label}>
                         <a
-                          href={link.href}
+                          href={resolvedHref}
+                          onClick={
+                            link.href.startsWith('#')
+                              ? (e) => handleHashClick(e, link.href!)
+                              : undefined
+                          }
                           className="block text-[15px] leading-[24px] font-normal text-[var(--ink-muted)] transition-colors duration-200 hover:text-[var(--brand-primary)]"
                         >
                           {link.label}

@@ -1,8 +1,50 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Plus, X } from 'lucide-react';
 import { FlowButton } from '../fcore';
 import { OdometerNumber } from './KineticPrimitives';
 import { LiveDemoPhone } from './MobileDemoShowcase';
+
+function useReducedMotionPref(): boolean {
+  const [reduced, setReduced] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setReduced(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  return reduced;
+}
+
+function useInViewport(ref: React.RefObject<Element | null>): boolean {
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setVisible(entries.some((e) => e.isIntersecting));
+      },
+      { threshold: 0.05 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+
+  return visible;
+}
 
 /* ============================================================================
    1. LivePhoneDarkStage (Dark Centerpiece: Mutual Friends Leaderboard)
@@ -19,17 +61,21 @@ const PHONE_HIGHLIGHTS = [
 ] as const;
 
 export const LivePhoneDarkStage: React.FC<LivePhoneDarkStageProps> = ({ onNavigate }) => {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const isVisible = useInViewport(sectionRef);
+  const reducedMotion = useReducedMotionPref();
   const [activeHighlight, setActiveHighlight] = useState(0);
 
   useEffect(() => {
+    if (!isVisible || reducedMotion) return;
     const id = window.setInterval(() => {
       setActiveHighlight((prev) => (prev + 1) % PHONE_HIGHLIGHTS.length);
     }, 2600);
     return () => window.clearInterval(id);
-  }, []);
+  }, [isVisible, reducedMotion]);
 
   return (
-    <section id="demo" className="scroll-mt-14 bg-[#000000] py-20 text-[#FAFAFA] sm:py-28">
+    <section ref={sectionRef} id="demo" className="scroll-mt-14 bg-[#000000] py-20 text-[#FAFAFA] sm:py-28">
       <div className="mx-auto w-[92%] max-w-[1260px]">
         <div className="grid items-center gap-12 lg:grid-cols-12">
           {/* Left Dramatic Condensed Headline */}
@@ -210,6 +256,7 @@ export const ClubProfilesAndWeekSection: React.FC<ClubProfilesAndWeekSectionProp
                   src={card.image}
                   alt={card.alt}
                   loading="lazy"
+                  decoding="async"
                   className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                 />
                 <div
@@ -318,18 +365,44 @@ const BIB_INFO_TABS = {
   ],
 } as const;
 
-export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> = ({
-  onNavigate,
-}) => {
-  const [bibTab, setBibTab] = useState<'privacy' | 'sharing' | 'club'>('sharing');
+const HyroxCountdown: React.FC = React.memo(() => {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const isVisible = useInViewport(hostRef);
+  const reducedMotion = useReducedMotionPref();
   const [secondsTick, setSecondsTick] = useState(41);
 
   useEffect(() => {
+    if (!isVisible || reducedMotion) return;
     const id = window.setInterval(() => {
       setSecondsTick((prev) => (prev <= 1 ? 59 : prev - 1));
     }, 1000);
     return () => window.clearInterval(id);
-  }, []);
+  }, [isVisible, reducedMotion]);
+
+  return (
+    <div ref={hostRef} className="num-tabular mt-6 grid max-w-md grid-cols-4 gap-4">
+      {[
+        { val: '41', unit: 'Days' },
+        { val: '08', unit: 'Hours' },
+        { val: '14', unit: 'Minutes' },
+        { val: String(secondsTick).padStart(2, '0'), unit: 'Seconds' },
+      ].map((c) => (
+        <div key={c.unit}>
+          <p className="font-condensed text-[42px] leading-none text-[#FAFAFA] sm:text-[52px]">
+            {c.val}
+          </p>
+          <p className="mt-1 text-[11px] font-semibold text-white/60">{c.unit}</p>
+        </div>
+      ))}
+    </div>
+  );
+});
+HyroxCountdown.displayName = 'HyroxCountdown';
+
+export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> = ({
+  onNavigate,
+}) => {
+  const [bibTab, setBibTab] = useState<'privacy' | 'sharing' | 'club'>('sharing');
 
   return (
     <>
@@ -340,6 +413,7 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
           alt=""
           aria-hidden="true"
           loading="lazy"
+          decoding="async"
           className="absolute inset-0 h-full w-full object-cover object-center"
         />
         <div
@@ -362,22 +436,8 @@ export const HyroxEventAndBibsSection: React.FC<HyroxEventAndBibsSectionProps> =
               Focus Prep
             </h2>
 
-            {/* Live Countdown Strip */}
-            <div className="num-tabular mt-6 grid max-w-md grid-cols-4 gap-4">
-              {[
-                { val: '41', unit: 'Days' },
-                { val: '08', unit: 'Hours' },
-                { val: '14', unit: 'Minutes' },
-                { val: String(secondsTick).padStart(2, '0'), unit: 'Seconds' },
-              ].map((c) => (
-                <div key={c.unit}>
-                  <p className="font-condensed text-[42px] leading-none text-[#FAFAFA] sm:text-[52px]">
-                    {c.val}
-                  </p>
-                  <p className="mt-1 text-[11px] font-semibold text-white/60">{c.unit}</p>
-                </div>
-              ))}
-            </div>
+            {/* Isolated Live Countdown Strip (pauses off-screen / reduced motion) */}
+            <HyroxCountdown />
 
             <p className="mt-6 text-[16.5px] leading-[1.55] font-medium text-white/85">
               Create your customised focus routines.

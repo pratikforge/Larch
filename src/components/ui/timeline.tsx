@@ -11,14 +11,8 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowDown, ArrowLeft, ArrowRight } from 'lucide-react';
 import { LarchLogo } from '../common/LarchLogo';
-
-if (typeof window !== 'undefined') {
-  gsap.registerPlugin(ScrollTrigger);
-}
 
 export interface SarvamTimelineItem {
   id: string;
@@ -175,12 +169,14 @@ export default function Timeline({
   const viewportRef = useRef<HTMLDivElement>(null);
   const trackRef = useRef<HTMLDivElement>(null);
   const mobileRailRef = useRef<HTMLDivElement>(null);
-  const scrollTriggerRef = useRef<ScrollTrigger | null>(null);
+  const scrollTriggerRef = useRef<{ start: number; end: number } | null>(null);
 
   const reducedMotion = usePrefersReducedMotion();
   const [progress, setProgress] = useState(0);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isDesktop, setIsDesktop] = useState(true);
+  const [gsapFailed, setGsapFailed] = useState(false);
+  const useGsapDesktop = isDesktop && !reducedMotion && !gsapFailed;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -195,53 +191,73 @@ export default function Timeline({
     const section = sectionRef.current;
     const viewport = viewportRef.current;
     const track = trackRef.current;
-    if (!section || !viewport || !track) return;
     if (typeof window === 'undefined' || navigator.userAgent.includes('jsdom')) return;
-    if (!isDesktop || reducedMotion) {
-      gsap.set(track, { clearProps: 'transform' });
+    if (!useGsapDesktop) {
+      if (track) track.style.transform = '';
       scrollTriggerRef.current = null;
       return;
     }
+    if (!section || !viewport || !track) return;
 
-    const ctx = gsap.context(() => {
-      const getTravelDistance = () => {
-        const overflow = track.scrollWidth - viewport.clientWidth;
-        return Math.max(0, overflow + 48);
-      };
+    let cancelled = false;
+    let ctx: { revert: () => void } | null = null;
+    let onResize: (() => void) | null = null;
 
-      const tween = gsap.to(track, {
-        x: () => -getTravelDistance(),
-        ease: 'none',
-        scrollTrigger: {
-          trigger: section,
-          start: 'top top',
-          end: 'bottom bottom',
-          scrub: 0.45,
-          invalidateOnRefresh: true,
-          onUpdate: (self) => {
-            const p = Math.max(0, Math.min(1, self.progress));
-            setProgress(p);
-            const idx = Math.min(
-              SARVAM_TIMELINE_ITEMS.length - 1,
-              Math.round(p * (SARVAM_TIMELINE_ITEMS.length - 1)),
-            );
-            setActiveIndex(idx);
-          },
-        },
+    void Promise.all([import('gsap'), import('gsap/ScrollTrigger')])
+      .then(([{ default: gsap }, { ScrollTrigger }]) => {
+        if (cancelled || !sectionRef.current || !viewportRef.current || !trackRef.current) {
+          return;
+        }
+        gsap.registerPlugin(ScrollTrigger);
+        ctx = gsap.context(() => {
+          const getTravelDistance = () => {
+            const overflow = track.scrollWidth - viewport.clientWidth;
+            return Math.max(0, overflow + 48);
+          };
+
+          const tween = gsap.to(track, {
+            x: () => -getTravelDistance(),
+            ease: 'none',
+            scrollTrigger: {
+              trigger: section,
+              start: 'top top',
+              end: 'bottom bottom',
+              scrub: 0.45,
+              invalidateOnRefresh: true,
+              onUpdate: (self) => {
+                const p = Math.max(0, Math.min(1, self.progress));
+                setProgress(p);
+                const idx = Math.min(
+                  SARVAM_TIMELINE_ITEMS.length - 1,
+                  Math.round(p * (SARVAM_TIMELINE_ITEMS.length - 1)),
+                );
+                setActiveIndex(idx);
+              },
+            },
+          });
+
+          scrollTriggerRef.current = tween.scrollTrigger ?? null;
+        }, sectionRef);
+
+        onResize = () => ScrollTrigger.refresh();
+        window.addEventListener('resize', onResize);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          scrollTriggerRef.current = null;
+          setGsapFailed(true);
+        }
       });
 
-      scrollTriggerRef.current = tween.scrollTrigger ?? null;
-    }, sectionRef);
-
-    const onResize = () => ScrollTrigger.refresh();
-    window.addEventListener('resize', onResize);
-
     return () => {
-      window.removeEventListener('resize', onResize);
+      cancelled = true;
+      if (onResize) {
+        window.removeEventListener('resize', onResize);
+      }
       scrollTriggerRef.current = null;
-      ctx.revert();
+      ctx?.revert();
     };
-  }, [isDesktop, reducedMotion]);
+  }, [useGsapDesktop]);
 
   const jumpToIndex = useCallback(
     (targetIdx: number) => {
@@ -252,7 +268,7 @@ export default function Timeline({
 
       if (typeof window === 'undefined') return;
 
-      if (isDesktop && !reducedMotion && scrollTriggerRef.current) {
+      if (useGsapDesktop && scrollTriggerRef.current) {
         const st = scrollTriggerRef.current;
         const targetY = st.start + frac * (st.end - st.start);
         window.scrollTo({ top: targetY, behavior: 'smooth' });
@@ -265,7 +281,7 @@ export default function Timeline({
         card?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
       }
     },
-    [isDesktop, reducedMotion],
+    [useGsapDesktop],
   );
 
   const sectionStyle: CSSProperties = {
@@ -281,13 +297,13 @@ export default function Timeline({
       id="sarvam"
       aria-label="11 Sarvam AI products timeline"
       className={`relative w-full scroll-mt-16 ${
-        isDesktop && !reducedMotion ? 'h-[260vh]' : 'py-20 sm:py-24'
+        useGsapDesktop ? 'h-[260vh]' : 'py-20 sm:py-24'
       }`}
       style={sectionStyle}
     >
       <div
         className={
-          isDesktop && !reducedMotion
+          useGsapDesktop
             ? 'sticky top-0 flex h-screen w-full flex-col justify-between overflow-hidden pt-[84px] pb-5'
             : 'mx-auto flex w-full max-w-6xl flex-col gap-8 px-4 sm:px-6'
         }
@@ -338,7 +354,7 @@ export default function Timeline({
         </div>
 
         {/* Desktop Pinned Horizontal Spine + Alternating Upper/Lower Milestone Cards */}
-        {isDesktop && !reducedMotion ? (
+        {useGsapDesktop ? (
           <div ref={viewportRef} className="relative flex w-full flex-1 items-center overflow-hidden">
             <div
               ref={trackRef}
@@ -350,6 +366,8 @@ export default function Timeline({
                   src="/images/larch-footer-tapestry.jpg"
                   alt=""
                   aria-hidden="true"
+                  loading="lazy"
+                  decoding="async"
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-35 saturate-110"
                 />
                 <div
@@ -526,6 +544,8 @@ export default function Timeline({
                 src="/images/larch-footer-tapestry.jpg"
                 alt=""
                 aria-hidden="true"
+                loading="lazy"
+                decoding="async"
                 className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center opacity-35 saturate-110"
               />
               <div

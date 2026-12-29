@@ -3,15 +3,25 @@ import type { ReadinessDecision, ReadinessRequest, ReadinessResponse } from '../
 import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
+  coalesceInFlight,
   fetchWithTimeout,
-  getSarvamApiKey,
   handleOptionsRequest,
+  hashCacheKey,
   jsonResponse,
   readBoundedJson,
+  readConfiguredSarvamApiKey,
   textRateLimiter,
+  tryConsumeDailyLiveBudget,
+  type SarvamFallbackReason,
 } from './_shared.js';
 
+interface ReadinessResult {
+  payload: ReadinessResponse;
+  fallbackReason?: SarvamFallbackReason;
+}
+
 const serverCache = new BoundedLruCache<ReadinessResponse>(64, 15 * 60_000);
+const inFlight = new Map<string, Promise<ReadinessResult>>();
 
 const DECISION_NOTES: Record<ReadinessDecision, string> = {
   push: 'Fresh energy and solid rest. Great day to nudge your top working set cleanly.',
@@ -87,76 +97,99 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const req = parsedInput.data;
-  const cacheKey = `${req.energy}|${req.soreness}|${req.sleep}|${req.sessionsThisWeek}`;
+  const cacheKey = hashCacheKey(
+    'readiness',
+    req.energy,
+    req.soreness,
+    req.sleep,
+    req.sessionsThisWeek,
+  );
   const cached = serverCache.get(cacheKey);
   if (cached) {
     return jsonResponse({ ...cached, cached: true }, 200, gate.origin, gate.rateHeaders);
   }
 
-  const startedAt = Date.now();
-  const apiKey = getSarvamApiKey();
+  const result = await coalesceInFlight(inFlight, cacheKey, async (): Promise<ReadinessResult> => {
+    const startedAt = Date.now();
+    const configuredApiKey = readConfiguredSarvamApiKey();
+    let fallbackReason: SarvamFallbackReason = 'no_key';
 
-  if (apiKey) {
-    try {
-      const promptInput = `User readiness check: energy=${req.energy}, soreness=${req.soreness}, sleep=${req.sleep}, sessions_this_week=${req.sessionsThisWeek}.`;
-      const upstream = await fetchWithTimeout(
-        'https://api.sarvam.ai/v2/systemone',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'api-subscription-key': apiKey,
-          },
-          body: JSON.stringify({
-            model: 'sarvam-prism',
-            state: promptInput,
-            questions: {
-              readiness: {
-                type: 'choice',
-                instructions:
-                  'Classify gym training intensity recommendation for today based on energy, soreness, sleep, and weekly sessions.',
-                criteria: {
-                  push: 'High energy, fresh muscles, good sleep, ready to push working sets.',
-                  steady: 'Moderate energy or mild soreness, keep planned steady working sets.',
-                  go_easy: 'Low energy, sore muscles, or short sleep with high weekly fatigue; take a lighter recovery session.',
-                },
+    if (configuredApiKey) {
+      const budget = tryConsumeDailyLiveBudget();
+      if (budget.allowed) {
+        fallbackReason = 'upstream_error';
+        try {
+          const promptInput = `User readiness check: energy=${req.energy}, soreness=${req.soreness}, sleep=${req.sleep}, sessions_this_week=${req.sessionsThisWeek}.`;
+          const upstream = await fetchWithTimeout(
+            'https://api.sarvam.ai/v2/systemone',
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'api-subscription-key': configuredApiKey,
               },
+              body: JSON.stringify({
+                model: 'sarvam-prism',
+                state: promptInput,
+                questions: {
+                  readiness: {
+                    type: 'choice',
+                    instructions:
+                      'Classify gym training intensity recommendation for today based on energy, soreness, sleep, and weekly sessions.',
+                    criteria: {
+                      push: 'High energy, fresh muscles, good sleep, ready to push working sets.',
+                      steady: 'Moderate energy or mild soreness, keep planned steady working sets.',
+                      go_easy:
+                        'Low energy, sore muscles, or short sleep with high weekly fatigue; take a lighter recovery session.',
+                    },
+                  },
+                },
+              }),
             },
-          }),
-        },
-        5000,
-      );
+            5000,
+          );
 
-      if (upstream.ok) {
-        const upstreamData: unknown = await upstream.json();
-        const extracted = extractPrismDecision(upstreamData);
-        if (extracted) {
-          const responsePayload = ReadinessResponseSchema.parse({
-            decision: extracted.decision,
-            confidence: extracted.confidence,
-            partnerNote: DECISION_NOTES[extracted.decision],
-            latencyMs: Math.max(1, Date.now() - startedAt),
-            cached: false,
-            fallbackUsed: false,
-          });
-          serverCache.set(cacheKey, responsePayload);
-          return jsonResponse(responsePayload, 200, gate.origin, gate.rateHeaders);
+          if (upstream.ok) {
+            const upstreamData: unknown = await upstream.json();
+            const extracted = extractPrismDecision(upstreamData);
+            if (extracted) {
+              const responsePayload = ReadinessResponseSchema.parse({
+                decision: extracted.decision,
+                confidence: extracted.confidence,
+                partnerNote: DECISION_NOTES[extracted.decision],
+                latencyMs: Math.max(1, Date.now() - startedAt),
+                cached: false,
+                fallbackUsed: false,
+              });
+              serverCache.set(cacheKey, responsePayload);
+              return { payload: responsePayload };
+            }
+          }
+        } catch {
+          // Fall back cleanly without exposing internal error details
         }
+      } else if (budget.reason) {
+        fallbackReason = budget.reason;
       }
-    } catch {
-      // Fall back cleanly without exposing internal error details
     }
-  }
 
-  const fallbackDecision = computeFallbackDecision(req);
-  const fallbackPayload = ReadinessResponseSchema.parse({
-    decision: fallbackDecision,
-    confidence: 0.84,
-    partnerNote: DECISION_NOTES[fallbackDecision],
-    latencyMs: Math.max(1, Date.now() - startedAt),
-    cached: false,
-    fallbackUsed: true,
+    const fallbackDecision = computeFallbackDecision(req);
+    const fallbackPayload = ReadinessResponseSchema.parse({
+      decision: fallbackDecision,
+      confidence: 0.84,
+      partnerNote: DECISION_NOTES[fallbackDecision],
+      latencyMs: Math.max(1, Date.now() - startedAt),
+      cached: false,
+      fallbackUsed: true,
+    });
+    if (!configuredApiKey) {
+      serverCache.set(cacheKey, fallbackPayload);
+    }
+    return { payload: fallbackPayload, fallbackReason };
   });
-  serverCache.set(cacheKey, fallbackPayload);
-  return jsonResponse(fallbackPayload, 200, gate.origin, gate.rateHeaders);
+
+  const extraHeaders = result.fallbackReason
+    ? { ...gate.rateHeaders, 'X-Sarvam-Fallback-Reason': result.fallbackReason }
+    : gate.rateHeaders;
+  return jsonResponse(result.payload, 200, gate.origin, extraHeaders);
 }

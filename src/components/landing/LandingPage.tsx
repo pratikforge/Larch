@@ -73,7 +73,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
   return (
     <div
       id="top"
-      className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] transition-colors duration-200 selection:bg-[var(--brand-primary-soft)] selection:text-[var(--ink-primary)]"
+      className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] selection:bg-[var(--brand-primary-soft)] selection:text-[var(--ink-primary)]"
     >
       <SmoothCursor />
 
@@ -137,7 +137,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
           </div>
         </div>
 
-        {/* Mobile Navigation Drawer (< md) — gives 1-tap access to Download & sections */}
+        {/* Mobile Navigation Drawer (< md): gives 1-tap access to Download & sections */}
         {mobileMenuOpen && (
           <nav
             aria-label="Mobile navigation"
@@ -201,6 +201,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             <img
               src="/images/editorial/sprint-momentum.jpg"
               alt="Monochrome panning motion-blur photograph of an athlete sprinting smoothly across dark track lanes"
+              fetchPriority="high"
+              decoding="sync"
               className="absolute inset-0 h-full w-full object-cover object-[center_42%]"
             />
             <div

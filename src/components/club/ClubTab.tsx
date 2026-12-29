@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Award,
@@ -63,6 +63,30 @@ export interface ClubTabProps {
   onJumpToTab?: (tab: 'you' | 'plan' | 'log' | 'stats', statsView?: 'overview' | 'muscles' | 'lifts' | 'vault') => void;
   onOpenCheckpointLogs?: (checkpointId: string) => void;
   onOpenSplitImport?: () => void;
+}
+
+const BLOCKED_STORAGE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function parseFollowingStorage(
+  raw: string | null,
+  fallback: Record<string, boolean>,
+): Record<string, boolean> {
+  const safeMap: Record<string, boolean> = Object.assign(Object.create(null), fallback);
+  if (!raw) return safeMap;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return safeMap;
+    }
+    for (const [key, val] of Object.entries(parsed as Record<string, unknown>)) {
+      if (!BLOCKED_STORAGE_KEYS.has(key) && typeof val === 'boolean') {
+        safeMap[key] = val;
+      }
+    }
+  } catch {
+    // Ignore malformed storage entries
+  }
+  return safeMap;
 }
 
 const DISCOVER_PHOTOS: Record<string, string> = {
@@ -157,21 +181,23 @@ export const ClubTab: React.FC<ClubTabProps> = ({
   const [selectedMemberId, setSelectedMemberId] = useState<string | null>(null);
   const [dismissedSuggestions, setDismissedSuggestions] = useState<Record<string, boolean>>({});
   const [followingIds, setFollowingIds] = useState<Record<string, boolean>>(() => {
-    const initial: Record<string, boolean> = {};
+    const initial: Record<string, boolean> = Object.create(null);
     for (const member of SEED_CLUB_PROFILES) {
       initial[member.id] = member.following;
     }
     try {
       const saved = window.localStorage.getItem('larch_club_following');
-      if (saved) {
-        const parsed = JSON.parse(saved) as Record<string, boolean>;
-        return { ...initial, ...parsed };
-      }
+      return parseFollowingStorage(saved, initial);
     } catch {
-      // Ignore storage failures
+      return initial;
     }
-    return initial;
   });
+
+  const respectInFlightRef = useRef<Set<string>>(new Set());
+  const commentInFlightRef = useRef<Set<string>>(new Set());
+  const translateInFlightRef = useRef<Set<string>>(new Set());
+  const addFriendInFlightRef = useRef(false);
+  const [addingFriend, setAddingFriend] = useState(false);
 
   const [discoverQuery, setDiscoverQuery] = useState('');
   const [boardPeriod, setBoardPeriod] = useState<'month' | 'all'>('month');
@@ -490,17 +516,29 @@ export const ClubTab: React.FC<ClubTabProps> = ({
   }, [posts, selectedMember]);
 
   const handleRespectClick = async (postId: string) => {
+    if (respectInFlightRef.current.has(postId)) return;
+    respectInFlightRef.current.add(postId);
     setPoppingPostId(postId);
     window.setTimeout(() => setPoppingPostId(null), 220);
-    await onToggleRespect(postId);
+    try {
+      await onToggleRespect(postId);
+    } finally {
+      respectInFlightRef.current.delete(postId);
+    }
   };
 
   const handleCommentSubmit = async (postId: string, event: React.FormEvent) => {
     event.preventDefault();
+    if (commentInFlightRef.current.has(postId)) return;
     const text = (commentDrafts[postId] ?? '').trim();
     if (!text) return;
-    await onAddComment(postId, text);
-    setCommentDrafts((prev) => ({ ...prev, [postId]: '' }));
+    commentInFlightRef.current.add(postId);
+    try {
+      await onAddComment(postId, text);
+      setCommentDrafts((prev) => ({ ...prev, [postId]: '' }));
+    } finally {
+      commentInFlightRef.current.delete(postId);
+    }
   };
 
   const handleCopyCode = async () => {
@@ -530,15 +568,24 @@ export const ClubTab: React.FC<ClubTabProps> = ({
 
   const handleAddFriendSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (addFriendInFlightRef.current) return;
     const code = friendCodeInput.trim().toUpperCase();
     if (!code) return;
-    await onAddFriendByCode(code, friendNameInput.trim() || undefined);
-    setFriendCodeInput('');
-    setFriendNameInput('');
-    setInviteFeedback(`Added training partner (${code}) to your mutual board.`);
+    addFriendInFlightRef.current = true;
+    setAddingFriend(true);
+    try {
+      await onAddFriendByCode(code, friendNameInput.trim() || undefined);
+      setFriendCodeInput('');
+      setFriendNameInput('');
+      setInviteFeedback(`Added training partner (${code}) to your mutual board.`);
+    } finally {
+      addFriendInFlightRef.current = false;
+      setAddingFriend(false);
+    }
   };
 
   const handleToggleTranslatePost = async (post: ClubPost) => {
+    if (translateInFlightRef.current.has(post.id)) return;
     const targetLang = getPostTargetLang(post);
     const cacheKey = `${post.id}:${targetLang}`;
     if (showingTranslated[post.id] && translatedPosts[cacheKey]) {
@@ -551,6 +598,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
       return;
     }
 
+    translateInFlightRef.current.add(post.id);
     setTranslatingPostId(post.id);
     try {
       const sourceLang = post.noteLanguageCode ?? 'auto';
@@ -572,7 +620,8 @@ export const ClubTab: React.FC<ClubTabProps> = ({
       }));
       setShowingTranslated((prev) => ({ ...prev, [post.id]: true }));
     } finally {
-      setTranslatingPostId(null);
+      translateInFlightRef.current.delete(post.id);
+      setTranslatingPostId((prev) => (prev === post.id ? null : prev));
     }
   };
 
@@ -614,6 +663,8 @@ export const ClubTab: React.FC<ClubTabProps> = ({
               <img
                 src={matchedMember.avatarUrl}
                 alt={post.authorName}
+                loading="lazy"
+                decoding="async"
                 className="h-10 w-10 shrink-0 rounded-full object-cover object-top"
               />
             ) : (
@@ -735,6 +786,7 @@ export const ClubTab: React.FC<ClubTabProps> = ({
               src={discoverPhoto}
               alt={`${post.authorName} ${post.title}`}
               loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover object-center"
             />
             <button
@@ -1087,6 +1139,8 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                         <img
                           src={account.avatarUrl}
                           alt={account.name}
+                          loading="lazy"
+                          decoding="async"
                           className="h-12 w-12 shrink-0 rounded-full object-cover object-top ring-2 ring-[var(--brand-primary)]/40 ring-offset-2 ring-offset-[var(--bg-canvas)]"
                         />
                       ) : (
@@ -1218,6 +1272,8 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                           <img
                             src={member.avatarUrl}
                             alt={member.name}
+                            loading="lazy"
+                            decoding="async"
                             className="h-16 w-16 rounded-full object-cover object-top"
                           />
                         ) : (
@@ -1321,6 +1377,8 @@ export const ClubTab: React.FC<ClubTabProps> = ({
                         <img
                           src={member.avatarUrl}
                           alt={member.name}
+                          loading="lazy"
+                          decoding="async"
                           className="h-full w-full object-cover object-top"
                         />
                       ) : (
@@ -1464,6 +1522,8 @@ export const ClubTab: React.FC<ClubTabProps> = ({
               <img
                 src={profile.avatarUrl}
                 alt={profile.name}
+                loading="lazy"
+                decoding="async"
                 className="h-16 w-16 shrink-0 rounded-full object-cover object-top"
               />
             ) : (
@@ -1927,14 +1987,15 @@ export const ClubTab: React.FC<ClubTabProps> = ({
               )}
               <button
                 type="submit"
-                className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold"
+                disabled={addingFriend}
+                className="larch-flow-btn flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl text-[14px] font-bold disabled:opacity-60"
                 style={{
                   backgroundColor: 'var(--brand-primary)',
                   color: 'var(--brand-primary-ink)',
                 }}
               >
                 <UserPlus size={17} />
-                <span>Add Friend by Code</span>
+                <span>{addingFriend ? 'Adding...' : 'Add Friend by Code'}</span>
               </button>
             </form>
           </div>

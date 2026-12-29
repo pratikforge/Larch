@@ -8,7 +8,12 @@ const ALLOWED_STATIC_ORIGINS = new Set([
 ]);
 
 const IP_ADDRESS_PATTERN = /^[0-9a-fA-F:.]{3,45}$/;
-const VERCEL_PROJECT_ORIGIN_HOST = /^larch(-[a-z0-9-]+)?\.vercel\.app$/i;
+const ALLOWED_VERCEL_EXACT_HOSTS = new Set([
+  'larch-phi.vercel.app',
+  'larch-pratikyadav2106-7977s-projects.vercel.app',
+]);
+const VERCEL_PROJECT_PREVIEW_HOST =
+  /^larch(-git-[a-z0-9-]+)?-pratikyadav2106-7977s-projects\.vercel\.app$/i;
 
 /**
  * Linear-time O(N) text sanitizer with zero backtracking regexes.
@@ -341,7 +346,11 @@ export function isAllowedOrigin(origin: string | null): boolean {
 
   try {
     const parsed = new URL(origin);
-    if (parsed.protocol === 'https:' && VERCEL_PROJECT_ORIGIN_HOST.test(parsed.hostname)) {
+    if (
+      parsed.protocol === 'https:' &&
+      (ALLOWED_VERCEL_EXACT_HOSTS.has(parsed.hostname.toLowerCase()) ||
+        VERCEL_PROJECT_PREVIEW_HOST.test(parsed.hostname))
+    ) {
       return true;
     }
   } catch {
@@ -352,8 +361,92 @@ export function isAllowedOrigin(origin: string | null): boolean {
 }
 
 /**
- * Extracts a clean client IP identifier from incoming request headers,
- * preferring Vercel-trusted headers and the rightmost proxy hop.
+ * Normalizes IPv6 client addresses to their /64 network prefix so rotating SLAAC/privacy
+ * interface identifiers within one subnet share a single rate-limit bucket.
+ * Preserves IPv4 addresses and unwraps IPv4-mapped IPv6 forms (dotted, expanded, and hex).
+ */
+export function normalizeClientIp(rawIp: string): string {
+  const trimmed = rawIp.trim().toLowerCase();
+  if (!trimmed.includes(':')) {
+    return trimmed;
+  }
+
+  const withoutZone = trimmed.split('%')[0];
+  const parts = withoutZone.split('::');
+  if (parts.length > 2) {
+    return withoutZone;
+  }
+
+  const expandSegmentList = (segmentStr: string, allowIpv4Tail: boolean): number[] | null => {
+    if (!segmentStr) return [];
+    const segs = segmentStr.split(':');
+    const out: number[] = [];
+    for (let i = 0; i < segs.length; i += 1) {
+      const seg = segs[i];
+      if (seg.includes('.')) {
+        if (!allowIpv4Tail || i !== segs.length - 1) {
+          return null;
+        }
+        const rawOctets = seg.split('.');
+        if (rawOctets.length !== 4 || rawOctets.some((o) => !/^\d{1,3}$/.test(o))) {
+          return null;
+        }
+        const octets = rawOctets.map((o) => Number(o));
+        if (octets.some((o) => o < 0 || o > 255)) {
+          return null;
+        }
+        out.push((octets[0] << 8) | octets[1]);
+        out.push((octets[2] << 8) | octets[3]);
+      } else {
+        if (!/^[0-9a-f]{1,4}$/.test(seg)) {
+          return null;
+        }
+        out.push(parseInt(seg, 16));
+      }
+    }
+    return out;
+  };
+
+  const left = expandSegmentList(parts[0], parts.length === 1);
+  const right = parts.length === 2 ? expandSegmentList(parts[1], true) : [];
+  if (!left || !right) {
+    return withoutZone;
+  }
+
+  const totalGroups = left.length + right.length;
+  if (parts.length === 1 && totalGroups !== 8) {
+    return withoutZone;
+  }
+  if (parts.length === 2 && totalGroups >= 8) {
+    return withoutZone;
+  }
+
+  const fillCount = 8 - totalGroups;
+  const fullGroups = [...left, ...Array<number>(fillCount).fill(0), ...right];
+
+  if (
+    fullGroups[0] === 0 &&
+    fullGroups[1] === 0 &&
+    fullGroups[2] === 0 &&
+    fullGroups[3] === 0 &&
+    fullGroups[4] === 0 &&
+    fullGroups[5] === 0xffff
+  ) {
+    const hi = fullGroups[6];
+    const lo = fullGroups[7];
+    return `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+  }
+
+  return `${fullGroups
+    .slice(0, 4)
+    .map((group) => group.toString(16))
+    .join(':')}::/64`;
+}
+
+/**
+ * Extracts a clean client IP identifier from incoming request headers.
+ * On Vercel (process.env.VERCEL === '1'), trusts ONLY x-vercel-forwarded-for to prevent
+ * header spoofing; locally falls back to x-real-ip and x-forwarded-for.
  */
 export function extractClientIp(request: Request): string {
   const vercelForwarded = request.headers.get('x-vercel-forwarded-for');
@@ -363,13 +456,17 @@ export function extractClientIp(request: Request): string {
       .map((part) => part.trim())
       .filter((part) => IP_ADDRESS_PATTERN.test(part));
     if (tokens.length > 0) {
-      return tokens[tokens.length - 1];
+      return normalizeClientIp(tokens[tokens.length - 1]);
     }
+  }
+
+  if (typeof process !== 'undefined' && process.env?.VERCEL === '1') {
+    return 'unknown';
   }
 
   const realIp = request.headers.get('x-real-ip')?.trim();
   if (realIp && IP_ADDRESS_PATTERN.test(realIp)) {
-    return realIp;
+    return normalizeClientIp(realIp);
   }
 
   const forwarded = request.headers.get('x-forwarded-for');
@@ -379,7 +476,7 @@ export function extractClientIp(request: Request): string {
       .map((part) => part.trim())
       .filter((part) => IP_ADDRESS_PATTERN.test(part));
     if (tokens.length > 0) {
-      return tokens[tokens.length - 1];
+      return normalizeClientIp(tokens[tokens.length - 1]);
     }
   }
 

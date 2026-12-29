@@ -1,7 +1,9 @@
-import { createHash } from 'node:crypto';
-import { SampleIdRequestSchema, TranscribeResponseSchema } from '../../src/contracts/schemas.js';
+import {
+  SampleIdRequestSchema,
+  SupportedLanguageCodeSchema,
+  TranscribeResponseSchema,
+} from '../../src/contracts/schemas.js';
 import type { TranscribeResponse } from '../../src/contracts/types.js';
-import { detectAudioFormatFromBytes, stripMimeParams } from '../../src/lib/audioEncoder.js';
 import {
   normalizeGymTranscript,
   sanitizeUserText,
@@ -12,12 +14,15 @@ import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
   fetchWithTimeout,
-  getSarvamApiKey,
   handleOptionsRequest,
-  isBodyTooLarge,
+  hashCacheKey,
   jsonResponse,
   mediaRateLimiter,
   readBoundedJson,
+  readBoundedMultipart,
+  readConfiguredSarvamApiKey,
+  resolveUploadAudioFormat,
+  tryConsumeDailyLiveBudget,
 } from './_shared.js';
 
 const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
@@ -93,17 +98,17 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  if (isBodyTooLarge(request, MAX_MULTIPART_BYTES)) {
-    return jsonResponse({ error: 'Upload exceeds 4 MB limit' }, 413, gate.origin, gate.rateHeaders);
+  const multipart = await readBoundedMultipart(request, MAX_MULTIPART_BYTES);
+  if (!multipart.ok) {
+    return jsonResponse(
+      { error: multipart.error },
+      multipart.status,
+      gate.origin,
+      gate.rateHeaders,
+    );
   }
 
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return jsonResponse({ error: 'Unable to read audio upload' }, 400, gate.origin, gate.rateHeaders);
-  }
-
+  const formData = multipart.formData;
   const audioFile = formData.get('audio') ?? formData.get('file');
   if (!(audioFile instanceof Blob)) {
     return jsonResponse({ error: 'Missing audio file field' }, 400, gate.origin, gate.rateHeaders);
@@ -123,36 +128,59 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
 
-  const langHint = sanitizeUserText(String(formData.get('languageCode') ?? 'unknown'), 12) || 'unknown';
-  const fingerprint = `${createHash('sha256').update(bytes).digest('hex')}:${langHint}`;
+  const rawLangField = formData.get('languageCode');
+  let langHint = 'unknown';
+  if (typeof rawLangField === 'string' && rawLangField.trim().length > 0) {
+    const trimmedLang = rawLangField.trim();
+    if (trimmedLang === 'unknown') {
+      langHint = 'unknown';
+    } else {
+      const parsedLang = SupportedLanguageCodeSchema.safeParse(trimmedLang);
+      if (!parsedLang.success) {
+        return jsonResponse(
+          { error: 'Invalid languageCode parameter' },
+          400,
+          gate.origin,
+          gate.rateHeaders,
+        );
+      }
+      langHint = parsedLang.data;
+    }
+  }
+
+  const fingerprint = hashCacheKey('transcribe', bytes, langHint);
   const cached = serverCache.get(fingerprint);
   if (cached) {
     return jsonResponse({ ...cached, cached: true }, 200, gate.origin, gate.rateHeaders);
   }
 
-  const apiKey = getSarvamApiKey();
-  if (apiKey) {
-    // Derive canonical MIME & extension from magic bytes first so browser `;codecs=opus` never causes HTTP 400.
-    const magicFmt = detectAudioFormatFromBytes(bytes);
-    const cleanedType = stripMimeParams(audioFile.type);
-    const detectedMime =
-      magicFmt?.mimeType ??
-      (cleanedType.startsWith('audio/') || cleanedType === 'video/webm' ? cleanedType : 'audio/wav');
-    const ext =
-      magicFmt?.ext ??
-      (detectedMime.includes('wav')
-        ? 'wav'
-        : detectedMime.includes('ogg')
-          ? 'ogg'
-          : detectedMime.includes('mp4') || detectedMime.includes('m4a')
-            ? 'm4a'
-            : detectedMime.includes('mpeg') || detectedMime.includes('mp3')
-              ? 'mp3'
-              : 'webm');
+  const configuredApiKey = readConfiguredSarvamApiKey();
+  if (configuredApiKey) {
+    const budget = tryConsumeDailyLiveBudget();
+    if (!budget.allowed) {
+      return jsonResponse(
+        {
+          error: 'Daily live voice limit reached. Type your sets below.',
+          code: 'DAILY_CAP_REACHED',
+        },
+        503,
+        gate.origin,
+        {
+          ...gate.rateHeaders,
+          'X-Sarvam-Fallback-Reason': budget.reason ?? 'daily_cap',
+        },
+      );
+    }
 
-    const attempts: Array<{ model: 'saaras:v4' | 'saaras:v3'; includeKeyterms: boolean }> = [
-      { model: 'saaras:v4', includeKeyterms: true },
-      { model: 'saaras:v3', includeKeyterms: false },
+    const { mimeType: detectedMime, ext } = resolveUploadAudioFormat(bytes, audioFile.type);
+
+    const attempts: Array<{
+      model: 'saaras:v4' | 'saaras:v3';
+      includeKeyterms: boolean;
+      timeoutMs: number;
+    }> = [
+      { model: 'saaras:v4', includeKeyterms: true, timeoutMs: 8_000 },
+      { model: 'saaras:v3', includeKeyterms: false, timeoutMs: 6_000 },
     ];
 
     let sawValidEmptySpeech = false;
@@ -167,7 +195,7 @@ export async function POST(request: Request): Promise<Response> {
         );
         upstreamForm.append('model', attempt.model);
         upstreamForm.append('mode', 'codemix');
-        upstreamForm.append('language_code', langHint || 'unknown');
+        upstreamForm.append('language_code', langHint);
         if (attempt.includeKeyterms) {
           upstreamForm.append('keyterms', JSON.stringify(GYM_KEYTERMS));
         }
@@ -177,11 +205,12 @@ export async function POST(request: Request): Promise<Response> {
           {
             method: 'POST',
             headers: {
-              'api-subscription-key': apiKey,
+              'api-subscription-key': configuredApiKey,
             },
             body: upstreamForm,
           },
-          14_000,
+          attempt.timeoutMs,
+          request.signal,
         );
 
         if (upstream.ok) {
@@ -194,7 +223,10 @@ export async function POST(request: Request): Promise<Response> {
             const payload = TranscribeResponseSchema.parse({
               transcript: cleanText,
               detectedLanguage:
-                sanitizeUserText(String(data.language_code ?? langHint ?? 'en-IN'), 20) || 'en-IN',
+                sanitizeUserText(
+                  String(data.language_code ?? (langHint === 'unknown' ? 'en-IN' : langHint)),
+                  20,
+                ) || 'en-IN',
               latencyMs: Math.max(1, Date.now() - startedAt),
               cached: false,
               fallbackUsed: false,
@@ -218,7 +250,10 @@ export async function POST(request: Request): Promise<Response> {
         },
         422,
         gate.origin,
-        gate.rateHeaders,
+        {
+          ...gate.rateHeaders,
+          'X-Sarvam-Fallback-Reason': 'upstream_error',
+        },
       );
     }
 
@@ -229,7 +264,10 @@ export async function POST(request: Request): Promise<Response> {
       },
       502,
       gate.origin,
-      gate.rateHeaders,
+      {
+        ...gate.rateHeaders,
+        'X-Sarvam-Fallback-Reason': 'upstream_error',
+      },
     );
   }
 
@@ -241,5 +279,8 @@ export async function POST(request: Request): Promise<Response> {
     cached: false,
     fallbackUsed: true,
   });
-  return jsonResponse(fallbackPayload, 200, gate.origin, gate.rateHeaders);
+  return jsonResponse(fallbackPayload, 200, gate.origin, {
+    ...gate.rateHeaders,
+    'X-Sarvam-Fallback-Reason': 'no_key',
+  });
 }
