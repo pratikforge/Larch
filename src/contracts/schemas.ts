@@ -117,24 +117,40 @@ export const SampleIdRequestSchema = z
   })
   .strict();
 
-export const ParsedExerciseDraftSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2)
-    .max(80)
-    .refine((val) => !/[<>]/.test(val), 'Disallowed HTML brackets in exercise name'),
-  muscleGroups: z.array(MuscleGroupSchema).min(1).max(4),
-  sets: z
-    .array(
-      z.object({
-        kg: z.number().min(0).max(600),
-        reps: z.number().int().min(1).max(200),
-      }),
-    )
-    .min(1)
-    .max(12),
-});
+export const ParsedExerciseActionSchema = z.enum([
+  'log',
+  'replace',
+  'append',
+  'update_set',
+  'remove',
+]);
+
+export const ParsedExerciseDraftSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2)
+      .max(80)
+      .refine((val) => !/[<>]/.test(val), 'Disallowed HTML brackets in exercise name'),
+    muscleGroups: z.array(MuscleGroupSchema).min(1).max(4),
+    sets: z
+      .array(
+        z.object({
+          kg: z.number().min(0).max(600),
+          reps: z.number().int().min(1).max(200),
+        }),
+      )
+      .min(0)
+      .max(12),
+    action: ParsedExerciseActionSchema.optional(),
+    targetSetNumber: z.number().int().min(1).max(20).optional(),
+    removeLastSet: z.boolean().optional(),
+  })
+  .refine(
+    (draft) => draft.action === 'remove' || draft.sets.length >= 1,
+    'At least one set is required unless removing an exercise or set',
+  );
 
 export const ParseWorkoutResponseSchema = z.object({
   exercises: z.array(ParsedExerciseDraftSchema).min(1).max(12),

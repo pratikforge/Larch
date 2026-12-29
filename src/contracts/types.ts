@@ -306,10 +306,15 @@ export interface TranscribeResponse {
   fallbackUsed: boolean;
 }
 
+export type ParsedExerciseAction = 'log' | 'replace' | 'append' | 'update_set' | 'remove';
+
 export interface ParsedExerciseDraft {
   name: string;
   muscleGroups: MuscleGroup[];
   sets: Array<{ kg: number; reps: number }>;
+  action?: ParsedExerciseAction;
+  targetSetNumber?: number;
+  removeLastSet?: boolean;
 }
 
 export interface ParseWorkoutResponse {
