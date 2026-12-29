@@ -396,9 +396,14 @@ describe('Voice Logging: 16kHz WAV Encoder, Sarvam STT/Dictate/Parse Routes & Lo
     expect(mergedUnit.nextExercises[0].sets[2]).toMatchObject({ setNumber: 3, kg: 52.5, reps: 10, completed: true });
     expect(mergedUnit.nextExercises[1].trackingMode).toBe('bodyweight');
 
-    // Offline fallback single-set check
+    // Offline fallback single-set & comma-punctuated checks
     const singleFallback = parseWorkoutFallback('Lat pulldown 55 kg 10 reps');
     expect(singleFallback.exercises[0].sets).toEqual([{ kg: 55, reps: 10 }]);
+    const commaFallback = parseWorkoutFallback('Chest press, 3 kgs, 10 reps, 5 sets.');
+    expect(commaFallback.exercises).toHaveLength(1);
+    expect(commaFallback.exercises[0].name).toBe('Chest Press');
+    expect(commaFallback.exercises[0].sets).toHaveLength(5);
+    expect(commaFallback.exercises[0].sets[0]).toEqual({ kg: 3, reps: 10 });
 
     // Full LogTab UI check: voice-logging existing Incline Dumbbell Press updates existing card in place + Undo restores original kg
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
