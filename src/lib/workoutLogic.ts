@@ -306,6 +306,16 @@ function titleCaseExercise(raw: string): string {
     .slice(0, 80);
 }
 
+function isAttributeOnlyClause(clause: string): boolean {
+  const stripped = clause
+    .replace(/\b\d+(?:\.\d+)?\s*(?:kg|kgs|kilo|kilos|lbs?|reps?|sets?|secs?|seconds?|mins?|minutes?)\b/gi, ' ')
+    .replace(/\b\d{1,2}\s*[xX*]\s*\d{1,3}\b/g, ' ')
+    .replace(/\b(?:of|at|with|for|each|total|only|ke|ka|ki|pe|par)\b/gi, ' ')
+    .replace(/[^a-zA-Z]/g, '')
+    .trim();
+  return stripped.length < 2;
+}
+
 /**
  * Deterministic offline parser for English & Hinglish gym voice transcripts.
  * Never throws; always returns schema-valid exercise drafts.
@@ -315,10 +325,21 @@ export function parseWorkoutFallback(transcript: string): {
   relativeMilestoneHint: string;
 } {
   const safeTranscript = sanitizeUserText(transcript, 800);
-  const rawSegments = safeTranscript
+  const rawTokens = safeTranscript
     .split(/[,;\n]+|\b(?:and then|then|aur|phir)\b/i)
     .map((s) => s.trim())
-    .filter((s) => s.length >= 3);
+    .filter((s) => s.length >= 2);
+
+  // Merge comma-separated numeric attribute clauses (e.g. "Chest press, 3 kgs, 10 reps, 5 sets.")
+  // back into the preceding exercise instead of splitting one movement into multiple entries.
+  const rawSegments: string[] = [];
+  for (const token of rawTokens) {
+    if (rawSegments.length > 0 && isAttributeOnlyClause(token)) {
+      rawSegments[rawSegments.length - 1] = `${rawSegments[rawSegments.length - 1]} ${token}`;
+    } else {
+      rawSegments.push(token);
+    }
+  }
 
   const segments = rawSegments.length > 0 ? rawSegments : [safeTranscript || 'Strength Circuit'];
   const exercises: ParsedExerciseDraft[] = [];
@@ -334,12 +355,14 @@ export function parseWorkoutFallback(transcript: string): {
         ? 0
         : 20;
 
-    // Extract sets x reps: "3 sets of 10", "4 sets 6 reps", "3x8", "3 x 10"
+    // Extract sets x reps: "3 sets of 10", "4 sets 6 reps", "10 reps 5 sets", "3x8", "3 x 10"
     let setCount = 3;
     let reps = 10;
 
     const setsOfMatch = /(\d{1,2})\s*sets?\s*(?:of\s*)?(\d{1,3})(?:\s*reps?)?/i.exec(segment);
     const xMatch = /(\d{1,2})\s*[xX*]\s*(\d{1,3})/.exec(segment);
+    const separateSetsMatch = /(\d{1,2})\s*sets?\b/i.exec(segment);
+    const separateRepsMatch = /(\d{1,3})\s*reps?\b/i.exec(segment);
 
     if (setsOfMatch) {
       setCount = Math.max(1, Math.min(12, Number(setsOfMatch[1])));
@@ -347,12 +370,9 @@ export function parseWorkoutFallback(transcript: string): {
     } else if (xMatch) {
       setCount = Math.max(1, Math.min(12, Number(xMatch[1])));
       reps = Math.max(1, Math.min(200, Number(xMatch[2])));
-    } else {
-      const repsOnly = /(\d{1,3})\s*reps?\b/i.exec(segment);
-      if (repsOnly) {
-        setCount = 1;
-        reps = Math.max(1, Math.min(200, Number(repsOnly[1])));
-      }
+    } else if (separateSetsMatch || separateRepsMatch) {
+      setCount = separateSetsMatch ? Math.max(1, Math.min(12, Number(separateSetsMatch[1]))) : 1;
+      reps = separateRepsMatch ? Math.max(1, Math.min(200, Number(separateRepsMatch[1]))) : 10;
     }
 
     // Derive exercise name by stripping numeric weight/set/rep clauses
@@ -360,6 +380,7 @@ export function parseWorkoutFallback(transcript: string): {
       .replace(/(\d+(?:\.\d+)?)\s*(?:kg|kgs|kilo|kilos)\b/gi, ' ')
       .replace(/(\d{1,2})\s*sets?\s*(?:of\s*)?(\d{1,3})(?:\s*reps?)?/gi, ' ')
       .replace(/(\d{1,2})\s*[xX*]\s*(\d{1,3})/g, ' ')
+      .replace(/(\d{1,2})\s*sets?\b/gi, ' ')
       .replace(/(\d{1,3})\s*reps?\b/gi, ' ')
       .replace(/\b(at|with|for|of|ke|ka|ki|pe|par)\b/gi, ' ');
 
