@@ -90,7 +90,7 @@ describe('Tier 3: Larch Editorial Website, Download Subpage, Pro Logger & Connec
     expect(onNavigate).toHaveBeenCalledWith('/download');
   });
 
-  it('renders personalized DownloadPage with Android QR + direct APK FlowButton, faded iOS Coming soon, and Back callback', async () => {
+  it('renders personalized DownloadPage with Android QR + direct APK FlowButton, clickable iOS Coming soon - Try demo CTA, and Back callback', async () => {
     const onNavigate = vi.fn();
     const onGoBack = vi.fn();
     render(<DownloadPage onNavigate={onNavigate} onGoBack={onGoBack} />);
@@ -102,8 +102,14 @@ describe('Tier 3: Larch Editorial Website, Download Subpage, Pro Logger & Connec
     const androidLink = screen.getByRole('link', { name: /Download for Android/i });
     expect(androidLink).toHaveAttribute('href', '/downloads/Larch-v1.0.apk');
     expect(androidLink).toHaveAttribute('download', 'Larch-v1.1.2.apk');
-    expect(screen.getByRole('button', { name: /Download for iOS/i })).toBeDisabled();
-    expect(screen.getAllByText(/Coming soon/i).length).toBeGreaterThanOrEqual(1);
+    const iosDemoLink = screen.getByRole('link', { name: /iOS coming soon - try demo/i });
+    expect(iosDemoLink).toHaveAttribute('href', '/demo');
+    expect(screen.getByText(/Coming soon - Try demo/i)).toBeInTheDocument();
+
+    await act(async () => {
+      fireEvent.click(iosDemoLink);
+    });
+    expect(onNavigate).toHaveBeenCalledWith('/demo');
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /Back to previous page/i }));

@@ -67,6 +67,7 @@ import {
   aggregateMuscleIntensity,
   computeRelativeMilestone,
   createEmptyMuscleMap,
+  mergeParsedDraftsIntoExercises,
 } from '../../lib/workoutLogic';
 import { ModalShell } from '../common/ModalShell';
 import { FlowButton } from '../fcore';
@@ -185,24 +186,6 @@ function createDefaultExercises(): ExerciseBlock[] {
       ],
     },
   ];
-}
-
-function buildExercisesFromDrafts(drafts: ParsedExerciseDraft[]): ExerciseBlock[] {
-  const stamp = Date.now();
-  return drafts.map((draft, idx) => ({
-    id: `ex-voice-${stamp}-${idx}`,
-    name: draft.name,
-    muscleGroups: draft.muscleGroups,
-    trackingMode: 'weighted',
-    sets: draft.sets.map((s, sIdx) => ({
-      id: `s-voice-${stamp}-${idx}-${sIdx}`,
-      setNumber: sIdx + 1,
-      kg: s.kg,
-      reps: s.reps,
-      completed: true,
-      prevLabel: '-',
-    })),
-  }));
 }
 
 function renumberSets(sets: SetEntry[]): SetEntry[] {
@@ -505,19 +488,94 @@ export const LogTab: React.FC<LogTabProps> = ({
   >('idle');
   const [voiceMessage, setVoiceMessage] = useState<string | null>(null);
   const [voiceHeardTranscript, setVoiceHeardTranscript] = useState<string | null>(null);
+  const [voiceLiveTranscript, setVoiceLiveTranscript] = useState<string>('');
   const [voiceElapsedSec, setVoiceElapsedSec] = useState(0);
   const [voiceTextDraft, setVoiceTextDraft] = useState('');
   const [voiceConfirmation, setVoiceConfirmation] = useState<{
+    previousExercises: ExerciseBlock[];
     exerciseIds: string[];
     summary: string;
     heardTranscript?: string;
     latencyMs: number;
   } | null>(null);
+  const exercisesRef = useRef(exercises);
+  exercisesRef.current = exercises;
   const voiceSessionRef = useRef<VoiceCaptureSession | null>(null);
+  const speechPreviewRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
   const voiceBarRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const isMountedRef = useRef(true);
   const sampleClipInFlightRef = useRef(false);
   const sampleSplitInFlightRef = useRef(false);
+
+  const stopLiveSpeechPreview = () => {
+    const rec = speechPreviewRef.current;
+    speechPreviewRef.current = null;
+    if (!rec) return;
+    try {
+      rec.stop();
+    } catch {
+      try {
+        rec.abort();
+      } catch {
+        // Ignore teardown errors
+      }
+    }
+  };
+
+  const startLiveSpeechPreview = (langCode: string) => {
+    stopLiveSpeechPreview();
+    if (typeof window === 'undefined') return;
+    type SpeechRecEvent = {
+      results: ArrayLike<{ 0?: { transcript?: string }; isFinal?: boolean }>;
+    };
+    type SpeechRecInstance = {
+      lang: string;
+      continuous: boolean;
+      interimResults: boolean;
+      onresult: ((ev: SpeechRecEvent) => void) | null;
+      onerror: (() => void) | null;
+      onend: (() => void) | null;
+      start: () => void;
+      stop: () => void;
+      abort: () => void;
+    };
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecInstance;
+      webkitSpeechRecognition?: new () => SpeechRecInstance;
+    };
+    const Ctor = win.SpeechRecognition ?? win.webkitSpeechRecognition;
+    if (!Ctor) return;
+    try {
+      const rec = new Ctor();
+      rec.lang = langCode || 'en-IN';
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.onresult = (event) => {
+        if (!isMountedRef.current) return;
+        const parts: string[] = [];
+        for (let i = 0; i < event.results.length; i += 1) {
+          const text = event.results[i]?.[0]?.transcript?.trim();
+          if (text) parts.push(text);
+        }
+        const combined = parts.join(' ').trim();
+        if (combined) {
+          setVoiceLiveTranscript(combined);
+        }
+      };
+      rec.onerror = () => {
+        // Silent fallback: authoritative Sarvam Saaras WAV capture continues undisturbed
+      };
+      rec.onend = () => {
+        if (speechPreviewRef.current === rec) {
+          speechPreviewRef.current = null;
+        }
+      };
+      speechPreviewRef.current = rec;
+      rec.start();
+    } catch {
+      speechPreviewRef.current = null;
+    }
+  };
 
   const updateVoiceBarHeights = (level: number, active: boolean) => {
     for (let idx = 0; idx < VOICE_BAR_SHAPES.length; idx += 1) {
@@ -674,6 +732,7 @@ export const LogTab: React.FC<LogTabProps> = ({
       }
       voiceSessionRef.current?.cancel();
       voiceSessionRef.current = null;
+      stopLiveSpeechPreview();
       dictateSessionRef.current?.cancel();
       dictateSessionRef.current = null;
     };
@@ -685,8 +744,10 @@ export const LogTab: React.FC<LogTabProps> = ({
       if (event.key === 'Escape') {
         voiceSessionRef.current?.cancel();
         voiceSessionRef.current = null;
+        stopLiveSpeechPreview();
         updateVoiceBarHeights(0, false);
         setVoiceElapsedSec(0);
+        setVoiceLiveTranscript('');
         if (voicePhase === 'recording') {
           setVoicePhase('idle');
         }
@@ -761,8 +822,10 @@ export const LogTab: React.FC<LogTabProps> = ({
   const closeVoicePanel = () => {
     voiceSessionRef.current?.cancel();
     voiceSessionRef.current = null;
+    stopLiveSpeechPreview();
     updateVoiceBarHeights(0, false);
     setVoiceElapsedSec(0);
+    setVoiceLiveTranscript('');
     if (voicePhase === 'recording') {
       setVoicePhase('idle');
     }
@@ -776,30 +839,49 @@ export const LogTab: React.FC<LogTabProps> = ({
     hint: string,
     heardTranscript?: string,
   ) => {
-    const built = buildExercisesFromDrafts(drafts);
-    const addedIds = built.map((ex) => ex.id);
-    if (addedIds[0]) {
-      pendingFocusExerciseIdRef.current = addedIds[0];
+    const previousExercises = exercisesRef.current.map((ex) => ({
+      ...ex,
+      sets: ex.sets.map((s) => ({ ...s })),
+    }));
+    const { nextExercises, touchedIds, updatedCount, addedCount } = mergeParsedDraftsIntoExercises(
+      previousExercises,
+      drafts,
+    );
+    if (touchedIds.length === 0) {
+      setVoicePhase('error');
+      setVoiceMessage('Could not extract any sets from that clip. Try stating exercise, kg, and reps.');
+      return;
     }
-    setExercises((prev) => [...prev, ...built]);
-    // Keep newly voice-logged exercises expanded so sets are immediately visible and editable
+
+    if (touchedIds[0]) {
+      pendingFocusExerciseIdRef.current = touchedIds[0];
+    }
+    setExercises(nextExercises);
+    // Keep newly added or voice-updated exercises expanded so sets are immediately visible and editable
     setManuallyExpandedIds((prev) => {
       const next = { ...prev };
-      for (const id of addedIds) {
+      for (const id of touchedIds) {
         next[id] = true;
       }
       return next;
     });
-    const summary = built
-      .map((ex) => {
-        const first = ex.sets[0];
-        return first
-          ? `${ex.name} (${ex.sets.length}x${first.reps}${first.kg > 0 ? ` @ ${first.kg}kg` : ''})`
-          : ex.name;
+    const summary = drafts
+      .filter((d) => d.sets.length > 0)
+      .map((d) => {
+        const first = d.sets[0];
+        const allSame = d.sets.every((s) => s.kg === first.kg && s.reps === first.reps);
+        if (allSame) {
+          return `${d.name} (${d.sets.length}x${first.reps}${first.kg > 0 ? ` @ ${first.kg}kg` : ''})`;
+        }
+        const detail = d.sets
+          .map((s) => `${s.kg > 0 ? `${s.kg}kg` : 'BW'}x${s.reps}`)
+          .join(', ');
+        return `${d.name} (${detail})`;
       })
       .join(', ');
     setVoiceConfirmation({
-      exerciseIds: addedIds,
+      previousExercises,
+      exerciseIds: touchedIds,
       summary,
       heardTranscript,
       latencyMs,
@@ -808,13 +890,20 @@ export const LogTab: React.FC<LogTabProps> = ({
     updateVoiceBarHeights(0, false);
     setVoiceElapsedSec(0);
     setVoiceHeardTranscript(null);
+    setVoiceLiveTranscript('');
     setVoiceTextDraft('');
-    setVoiceMessage(`Added ${built.length} exercise${built.length === 1 ? '' : 's'} (${latencyMs}ms). ${hint}`);
+    const actionLabel =
+      updatedCount > 0 && addedCount > 0
+        ? `Updated ${updatedCount} & added ${addedCount}`
+        : updatedCount > 0
+          ? `Updated ${updatedCount} exercise${updatedCount === 1 ? '' : 's'}`
+          : `Added ${addedCount} exercise${addedCount === 1 ? '' : 's'}`;
+    setVoiceMessage(`${actionLabel} (${latencyMs}ms). ${hint}`);
     setAssistantPlusOpen(false);
     setVoicePanelOpen(false);
     void triggerHaptic('light');
 
-    const firstId = addedIds[0];
+    const firstId = touchedIds[0];
     if (firstId && typeof window !== 'undefined') {
       window.requestAnimationFrame(() => {
         exerciseCardRefs.current[firstId]?.scrollIntoView?.({
@@ -827,8 +916,7 @@ export const LogTab: React.FC<LogTabProps> = ({
 
   const handleUndoVoiceLog = () => {
     if (!voiceConfirmation) return;
-    const idSet = new Set(voiceConfirmation.exerciseIds);
-    setExercises((prev) => prev.filter((ex) => !idSet.has(ex.id)));
+    setExercises(voiceConfirmation.previousExercises);
     setVoiceConfirmation(null);
   };
 
@@ -895,10 +983,12 @@ export const LogTab: React.FC<LogTabProps> = ({
   const processVoiceCapture = async (capture: VoiceCaptureResult) => {
     if (!isMountedRef.current) return;
     voiceSessionRef.current = null;
+    stopLiveSpeechPreview();
     updateVoiceBarHeights(0, false);
     setVoiceElapsedSec(0);
 
     if (!capture.hasAudio || capture.isSilent || capture.blob.size < 1000) {
+      setVoiceLiveTranscript('');
       setVoicePhase('error');
       setVoiceMessage(
         'No speech heard. Speak closer to the mic, type your sets below, or tap a sample.',
@@ -915,12 +1005,13 @@ export const LogTab: React.FC<LogTabProps> = ({
       });
       if (!isMountedRef.current) return;
       setVoiceHeardTranscript(tx.transcript);
+      setVoiceLiveTranscript('');
       setVoicePhase('parsing');
       setVoiceMessage('Structuring your sets with Sarvam 105B...');
       const parsed = await parseWorkoutTranscript({
         transcript: tx.transcript,
-        languageHint: activeLanguage,
-        existingExercises: exercises.map((e) => e.name),
+        languageHint: tx.detectedLanguage || activeLanguage,
+        existingExercises: exercisesRef.current.map((e) => e.name),
       });
       if (!isMountedRef.current) return;
       applyParsedDrafts(
@@ -931,6 +1022,7 @@ export const LogTab: React.FC<LogTabProps> = ({
       );
     } catch (err) {
       if (!isMountedRef.current) return;
+      setVoiceLiveTranscript('');
       setVoicePhase('error');
       setVoiceMessage(
         err instanceof Error && err.message
@@ -948,6 +1040,7 @@ export const LogTab: React.FC<LogTabProps> = ({
     if (voicePhase === 'recording' && voiceSessionRef.current) {
       const session = voiceSessionRef.current;
       voiceSessionRef.current = null;
+      stopLiveSpeechPreview();
       try {
         const capture = await session.stop();
         await processVoiceCapture(capture);
@@ -955,6 +1048,7 @@ export const LogTab: React.FC<LogTabProps> = ({
         if (isMountedRef.current) {
           updateVoiceBarHeights(0, false);
           setVoiceElapsedSec(0);
+          setVoiceLiveTranscript('');
           setVoicePhase('error');
           setVoiceMessage('Could not stop recording cleanly. Try again or type your sets below.');
         }
@@ -964,6 +1058,7 @@ export const LogTab: React.FC<LogTabProps> = ({
 
     try {
       setVoiceHeardTranscript(null);
+      setVoiceLiveTranscript('');
       const session = await createVoiceCaptureSession({
         maxDurationMs: 30_000,
         onLevel: (lvl) => updateVoiceBarHeights(lvl, true),
@@ -979,6 +1074,7 @@ export const LogTab: React.FC<LogTabProps> = ({
         return;
       }
       voiceSessionRef.current = session;
+      startLiveSpeechPreview(activeLanguage);
       setVoicePhase('recording');
       setVoiceMessage('Listening... Speak your sets naturally, then tap Stop.');
     } catch (err) {
@@ -2818,9 +2914,15 @@ export const LogTab: React.FC<LogTabProps> = ({
                           ? 'Structuring sets with Sarvam 105B...'
                           : voiceMessage || 'Tap the red mic and speak your sets naturally'}
                   </p>
-                  {voiceHeardTranscript && (
-                    <p className="mt-1 text-[11.5px] font-medium text-[#F59E0B]">
-                      Heard: &ldquo;{voiceHeardTranscript}&rdquo;
+                  {(voiceHeardTranscript || voiceLiveTranscript) && (
+                    <p
+                      aria-live="polite"
+                      className="mt-1.5 rounded-lg bg-white/8 px-2.5 py-1.5 text-[12px] leading-snug font-medium text-[#FCD34D]"
+                    >
+                      <span className="mr-1 font-bold text-white/75">
+                        {voicePhase === 'recording' ? 'Hearing:' : 'Heard:'}
+                      </span>
+                      &ldquo;{voiceHeardTranscript || voiceLiveTranscript}&rdquo;
                     </p>
                   )}
                 </div>

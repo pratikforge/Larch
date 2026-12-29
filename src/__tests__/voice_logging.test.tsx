@@ -9,6 +9,7 @@ import {
 } from '../lib/audioEncoder';
 import { validateMagicBytes } from '../lib/sanitizer';
 import { createDemoProfile, SEED_DEMO_CHECKPOINTS } from '../lib/seedData';
+import { mergeParsedDraftsIntoExercises, parseWorkoutFallback } from '../lib/workoutLogic';
 import { LogTab } from '../components/log/LogTab';
 import { POST as transcribePost } from '../../api/sarvam/transcribe';
 import { POST as dictatePost } from '../../api/sarvam/dictate';
@@ -346,5 +347,235 @@ describe('Voice Logging: 16kHz WAV Encoder, Sarvam STT/Dictate/Parse Routes & Lo
       fireEvent.click(screen.getByRole('button', { name: /^Undo$/i }));
     });
     expect(screen.queryByRole('heading', { name: /Barbell Bench Press/i })).not.toBeInTheDocument();
+  });
+
+  it('merges voice-logged sets into existing exercises in place (no duplicate cards) and restores previous sets on Undo', async () => {
+    const profile = createDemoProfile('Aarav', 4);
+    const onFinish = vi.fn().mockResolvedValue(undefined);
+
+    // Pure merge unit checks: single-set fill, overflow append, bodyweight inference
+    const mergedUnit = mergeParsedDraftsIntoExercises(
+      [
+        {
+          id: 'ex-1',
+          name: 'Lat Pulldown',
+          muscleGroups: ['back', 'biceps'],
+          trackingMode: 'weighted',
+          sets: [
+            { id: 's-1', setNumber: 1, kg: 55, reps: 8, completed: false, prevLabel: '52.5 x 8' },
+            { id: 's-2', setNumber: 2, kg: 55, reps: 8, completed: false, prevLabel: '52.5 x 8' },
+          ],
+        },
+      ],
+      [
+        {
+          name: 'lat pulldown',
+          muscleGroups: ['back'],
+          sets: [
+            { kg: 50, reps: 12 },
+            { kg: 50, reps: 12 },
+            { kg: 52.5, reps: 10 },
+          ],
+        },
+        {
+          name: 'Push-Ups',
+          muscleGroups: ['chest', 'triceps'],
+          sets: [
+            { kg: 0, reps: 20 },
+            { kg: 0, reps: 20 },
+          ],
+        },
+      ],
+      1000,
+    );
+    expect(mergedUnit.nextExercises).toHaveLength(2);
+    expect(mergedUnit.updatedCount).toBe(1);
+    expect(mergedUnit.addedCount).toBe(1);
+    expect(mergedUnit.nextExercises[0].sets).toHaveLength(3);
+    expect(mergedUnit.nextExercises[0].sets[0]).toMatchObject({ kg: 50, reps: 12, completed: true, prevLabel: '52.5 x 8' });
+    expect(mergedUnit.nextExercises[0].sets[2]).toMatchObject({ setNumber: 3, kg: 52.5, reps: 10, completed: true });
+    expect(mergedUnit.nextExercises[1].trackingMode).toBe('bodyweight');
+
+    // Offline fallback single-set check
+    const singleFallback = parseWorkoutFallback('Lat pulldown 55 kg 10 reps');
+    expect(singleFallback.exercises[0].sets).toEqual([{ kg: 55, reps: 10 }]);
+
+    // Full LogTab UI check: voice-logging existing Incline Dumbbell Press updates existing card in place + Undo restores original kg
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (String(url).includes('/api/sarvam/parse-workout')) {
+        return new Response(
+          JSON.stringify({
+            exercises: [
+              {
+                name: 'Incline Dumbbell Press',
+                muscleGroups: ['chest', 'shoulders', 'triceps'],
+                sets: [
+                  { kg: 27.5, reps: 10 },
+                  { kg: 27.5, reps: 10 },
+                  { kg: 30, reps: 8 },
+                ],
+              },
+            ],
+            relativeMilestoneHint: 'Strong incline sets today.',
+            latencyMs: 120,
+            cached: false,
+            fallbackUsed: false,
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    });
+
+    render(
+      <LogTab
+        profile={profile}
+        checkpoints={SEED_DEMO_CHECKPOINTS}
+        onFinishCheckpoint={onFinish}
+      />,
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Speak your sets/i }));
+    });
+    const input = screen.getByRole('textbox', { name: /Type sets to log/i });
+    await act(async () => {
+      fireEvent.change(input, { target: { value: 'Incline dumbbell press 27.5kg 10, 27.5kg 10, 30kg 8' } });
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Parse typed sets/i }));
+    });
+
+    await waitFor(() => {
+      expect(screen.getByText(/Voice logged/i)).toBeInTheDocument();
+    });
+    // Still exactly 1 Incline Dumbbell Press card (no duplicate!)
+    expect(screen.getAllByRole('heading', { name: /^Incline Dumbbell Press$/i })).toHaveLength(1);
+    expect(screen.getByLabelText(/^Incline Dumbbell Press set 1 kg$/i)).toHaveValue('27.5');
+    expect(screen.getByLabelText(/^Incline Dumbbell Press set 3 kg$/i)).toHaveValue('30');
+
+    // Undo restores the original 22.5 / 25 kg sets cleanly
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Undo$/i }));
+    });
+    expect(screen.getByLabelText(/^Incline Dumbbell Press set 1 kg$/i)).toHaveValue('22.5');
+    expect(screen.getByLabelText(/^Incline Dumbbell Press set 3 kg$/i)).toHaveValue('25');
+  });
+
+  it('creates a separate new exercise card when speaking a distinct exercise (e.g. Chest Press alongside Dumbbell Press) and streams live speech preview while recording', async () => {
+    const profile = createDemoProfile('Aarav', 4);
+    const onFinish = vi.fn().mockResolvedValue(undefined);
+
+    // Pure merge verification: Chest Press must create a NEW card alongside Dumbbell Press (never append into Dumbbell Press)
+    const distinctMerge = mergeParsedDraftsIntoExercises(
+      [
+        {
+          id: 'ex-db',
+          name: 'Dumbbell Press',
+          muscleGroups: ['chest', 'triceps'],
+          trackingMode: 'weighted',
+          sets: [
+            { id: 's-1', setNumber: 1, kg: 55, reps: 10, completed: true, prevLabel: '-' },
+            { id: 's-2', setNumber: 2, kg: 55, reps: 10, completed: true, prevLabel: '-' },
+          ],
+        },
+      ],
+      [
+        {
+          name: 'Chest Press',
+          muscleGroups: ['chest', 'triceps'],
+          sets: [
+            { kg: 3, reps: 10 },
+            { kg: 3, reps: 10 },
+            { kg: 3, reps: 10 },
+            { kg: 3, reps: 10 },
+            { kg: 3, reps: 10 },
+          ],
+        },
+      ],
+      2000,
+    );
+    expect(distinctMerge.nextExercises).toHaveLength(2);
+    expect(distinctMerge.nextExercises[0].name).toBe('Dumbbell Press');
+    expect(distinctMerge.nextExercises[0].sets).toHaveLength(2);
+    expect(distinctMerge.nextExercises[1].name).toBe('Chest Press');
+    expect(distinctMerge.nextExercises[1].sets).toHaveLength(5);
+
+    // Mock browser SpeechRecognition + getUserMedia + MediaRecorder to verify live transcript display while speaking
+    const recHolder: { current: MockSpeechRecognition | null } = { current: null };
+
+    class MockSpeechRecognition {
+      lang = '';
+      continuous = false;
+      interimResults = false;
+      onresult: ((ev: { results: Array<{ 0: { transcript: string }; isFinal: boolean }> }) => void) | null = null;
+      onerror: (() => void) | null = null;
+      onend: (() => void) | null = null;
+      start = vi.fn();
+      stop = vi.fn();
+      abort = vi.fn();
+      constructor() {
+        recHolder.current = this;
+      }
+    }
+
+    Object.defineProperty(window, 'webkitSpeechRecognition', {
+      configurable: true,
+      value: MockSpeechRecognition,
+    });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: {
+        getUserMedia: vi.fn().mockResolvedValue({
+          getTracks: () => [{ stop: vi.fn() }],
+        }),
+      },
+    });
+    class MockMediaRecorder {
+      state: 'inactive' | 'recording' = 'inactive';
+      mimeType = 'audio/webm';
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() {
+        this.state = 'recording';
+      }
+      stop() {
+        this.state = 'inactive';
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal('MediaRecorder', MockMediaRecorder);
+
+    render(
+      <LogTab
+        profile={profile}
+        checkpoints={SEED_DEMO_CHECKPOINTS}
+        onFinishCheckpoint={onFinish}
+      />,
+    );
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Speak your sets/i }));
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Start voice logging/i }));
+    });
+
+    expect(recHolder.current).not.toBeNull();
+    await act(async () => {
+      recHolder.current?.onresult?.({
+        results: [{ 0: { transcript: 'Chest press 3 kgs 10 reps 5 sets' }, isFinal: false }],
+      });
+    });
+    expect(await screen.findByText(/Hearing:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Chest press 3 kgs 10 reps 5 sets/i)).toBeInTheDocument();
+
+    // Cleanly dismiss voice sheet
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /Dismiss voice sheet/i }));
+    });
+    expect(recHolder.current?.stop).toHaveBeenCalled();
+
+    delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
   });
 });

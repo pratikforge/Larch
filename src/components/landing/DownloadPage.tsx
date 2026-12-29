@@ -181,32 +181,43 @@ export const DownloadPage: React.FC<DownloadPageProps> = ({ onNavigate, onGoBack
                 </FlowButton>
               </div>
 
-              {/* iOS Column (Muted Coming Soon Tile + Disabled fCore FlowButton) */}
+              {/* iOS Column (Clickable Coming Soon Tile + Live Demo FlowButton) */}
               <div className="flex flex-col gap-3.5">
-                <div
-                  aria-hidden="true"
-                  className="flex aspect-square w-full flex-col items-center justify-center gap-2.5 rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 text-center opacity-55 select-none"
+                <a
+                  href="/demo"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    onNavigate('/demo');
+                  }}
+                  aria-label="iOS coming soon - open live demo"
+                  className="flex aspect-square w-full flex-col items-center justify-center gap-2 rounded-[22px] border border-[var(--border-subtle)] bg-[var(--bg-surface-alt)] p-4 text-center shadow-[0_8px_28px_rgba(0,0,0,0.06)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--brand-primary)]"
                 >
-                  <AppleMark className="h-10 w-10 text-[var(--ink-muted)]" />
+                  <AppleMark className="h-10 w-10 text-[var(--ink-primary)]" />
                   <span className="font-mono text-[11px] font-bold tracking-[0.08em] text-[var(--ink-muted)] uppercase">
-                    Coming soon
+                    iOS · Coming soon
                   </span>
-                </div>
+                  <span className="text-[12.5px] font-bold text-[var(--brand-primary)]">
+                    Try Demo &rarr;
+                  </span>
+                </a>
 
                 <div className="flex flex-col items-center">
                   <FlowButton
-                    disabled
+                    href="/demo"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      onNavigate('/demo');
+                    }}
                     variant="outline"
                     size="sm"
                     fullWidth
-                    ariaLabel="Download for iOS"
-                    className="border-[var(--ink-muted)]/40"
+                    ariaLabel="iOS coming soon - try demo"
                   >
                     <AppleMark className="h-4 w-4 shrink-0" />
-                    <span>iOS</span>
+                    <span>Try Demo</span>
                   </FlowButton>
                   <span className="mt-2 font-mono text-[11px] font-semibold tracking-[0.06em] text-[var(--ink-muted)]">
-                    Coming soon
+                    Coming soon - Try demo
                   </span>
                 </div>
               </div>
