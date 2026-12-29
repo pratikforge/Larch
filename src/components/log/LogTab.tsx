@@ -67,6 +67,7 @@ import {
   aggregateMuscleIntensity,
   computeRelativeMilestone,
   createEmptyMuscleMap,
+  mergeLiveSpeechResults,
   mergeParsedDraftsIntoExercises,
 } from '../../lib/workoutLogic';
 import { ModalShell } from '../common/ModalShell';
@@ -112,6 +113,31 @@ const RIR_CHOICES: Array<{ value: number | undefined; label: string }> = [
 ];
 
 const BARBELL_EQUIPMENTS = new Set(['barbell', 'ez bar', 'smith machine']);
+
+export function isMobileVoiceBrowser(
+  userAgent?: string,
+  maxTouchPoints?: number,
+): boolean {
+  const ua = userAgent ?? (typeof navigator !== 'undefined' ? navigator.userAgent : '');
+  const touchPoints =
+    maxTouchPoints ?? (typeof navigator !== 'undefined' ? (navigator.maxTouchPoints ?? 0) : 0);
+  if (/Android|iPhone|iPad|iPod/i.test(ua)) {
+    return true;
+  }
+  // iPadOS 13+ Safari reports a Macintosh user agent alongside multi-touch capability
+  if (/Macintosh/i.test(ua) && touchPoints > 1) {
+    return true;
+  }
+  // Respect User-Agent Client Hints mobile flag when UA was not explicitly overridden
+  if (
+    userAgent === undefined &&
+    typeof navigator !== 'undefined' &&
+    Boolean((navigator as unknown as { userAgentData?: { mobile?: boolean } }).userAgentData?.mobile)
+  ) {
+    return true;
+  }
+  return false;
+}
 
 function isBarbellEquipment(equipment?: string): boolean {
   if (!equipment) return false;
@@ -397,6 +423,9 @@ export const LogTab: React.FC<LogTabProps> = ({
       };
     });
     setTitle(pendingCoworkSession.focus);
+    lastTouchedExerciseIdRef.current = undefined;
+    setVoiceConfirmation(null);
+    setDeletedSetUndo(null);
     setExercises(mapped);
     setFocusedExIdx(0);
     onConsumeCoworkSession?.();
@@ -442,6 +471,9 @@ export const LogTab: React.FC<LogTabProps> = ({
     });
     setTitle(routine.name);
     setSelectedTemplateId(routine.id);
+    lastTouchedExerciseIdRef.current = undefined;
+    setVoiceConfirmation(null);
+    setDeletedSetUndo(null);
     setExercises(mapped);
     setFocusedExIdx(0);
     void triggerHaptic('light');
@@ -489,10 +521,10 @@ export const LogTab: React.FC<LogTabProps> = ({
   const [voiceMessage, setVoiceMessage] = useState<string | null>(null);
   const [voiceHeardTranscript, setVoiceHeardTranscript] = useState<string | null>(null);
   const [voiceLiveTranscript, setVoiceLiveTranscript] = useState<string>('');
-  const [voiceElapsedSec, setVoiceElapsedSec] = useState(0);
   const [voiceTextDraft, setVoiceTextDraft] = useState('');
   const [voiceConfirmation, setVoiceConfirmation] = useState<{
     previousExercises: ExerciseBlock[];
+    previousLastTouchedId?: string;
     exerciseIds: string[];
     summary: string;
     heardTranscript?: string;
@@ -500,12 +532,24 @@ export const LogTab: React.FC<LogTabProps> = ({
   } | null>(null);
   const exercisesRef = useRef(exercises);
   exercisesRef.current = exercises;
+  const lastTouchedExerciseIdRef = useRef<string | undefined>(undefined);
   const voiceSessionRef = useRef<VoiceCaptureSession | null>(null);
   const speechPreviewRef = useRef<{ stop: () => void; abort: () => void } | null>(null);
+  const liveTranscriptRef = useRef<string>('');
+  const voiceElapsedRef = useRef<HTMLSpanElement | null>(null);
   const voiceBarRefs = useRef<Array<HTMLSpanElement | null>>([]);
   const isMountedRef = useRef(true);
+  const voicePanelOpenRef = useRef(voicePanelOpen);
+  voicePanelOpenRef.current = voicePanelOpen;
+  const recordingStartingRef = useRef(false);
   const sampleClipInFlightRef = useRef(false);
   const sampleSplitInFlightRef = useRef(false);
+
+  const updateVoiceElapsedText = (sec: number) => {
+    if (voiceElapsedRef.current) {
+      voiceElapsedRef.current.textContent = `0:${String(Math.max(0, sec)).padStart(2, '0')}`;
+    }
+  };
 
   const stopLiveSpeechPreview = () => {
     const rec = speechPreviewRef.current;
@@ -524,7 +568,7 @@ export const LogTab: React.FC<LogTabProps> = ({
 
   const startLiveSpeechPreview = (langCode: string) => {
     stopLiveSpeechPreview();
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined' || isMobileVoiceBrowser()) return;
     type SpeechRecEvent = {
       results: ArrayLike<{ 0?: { transcript?: string }; isFinal?: boolean }>;
     };
@@ -552,13 +596,9 @@ export const LogTab: React.FC<LogTabProps> = ({
       rec.interimResults = true;
       rec.onresult = (event) => {
         if (!isMountedRef.current) return;
-        const parts: string[] = [];
-        for (let i = 0; i < event.results.length; i += 1) {
-          const text = event.results[i]?.[0]?.transcript?.trim();
-          if (text) parts.push(text);
-        }
-        const combined = parts.join(' ').trim();
-        if (combined) {
+        const combined = mergeLiveSpeechResults(event.results);
+        if (combined && combined !== liveTranscriptRef.current) {
+          liveTranscriptRef.current = combined;
           setVoiceLiveTranscript(combined);
         }
       };
@@ -746,7 +786,8 @@ export const LogTab: React.FC<LogTabProps> = ({
         voiceSessionRef.current = null;
         stopLiveSpeechPreview();
         updateVoiceBarHeights(0, false);
-        setVoiceElapsedSec(0);
+        updateVoiceElapsedText(0);
+        liveTranscriptRef.current = '';
         setVoiceLiveTranscript('');
         if (voicePhase === 'recording') {
           setVoicePhase('idle');
@@ -824,7 +865,8 @@ export const LogTab: React.FC<LogTabProps> = ({
     voiceSessionRef.current = null;
     stopLiveSpeechPreview();
     updateVoiceBarHeights(0, false);
-    setVoiceElapsedSec(0);
+    updateVoiceElapsedText(0);
+    liveTranscriptRef.current = '';
     setVoiceLiveTranscript('');
     if (voicePhase === 'recording') {
       setVoicePhase('idle');
@@ -843,8 +885,14 @@ export const LogTab: React.FC<LogTabProps> = ({
       ...ex,
       sets: ex.sets.map((s) => ({ ...s })),
     }));
-    const { nextExercises, touchedIds, updatedCount, addedCount, removedCount } =
-      mergeParsedDraftsIntoExercises(previousExercises, drafts);
+    const previousLastTouchedId = lastTouchedExerciseIdRef.current;
+    const { nextExercises, touchedIds, updatedCount, addedCount, removedCount, appliedSummaries } =
+      mergeParsedDraftsIntoExercises(
+        previousExercises,
+        drafts,
+        Date.now(),
+        previousLastTouchedId,
+      );
     if (touchedIds.length === 0 && removedCount === 0) {
       setVoicePhase('error');
       setVoiceMessage(
@@ -855,6 +903,12 @@ export const LogTab: React.FC<LogTabProps> = ({
 
     if (touchedIds[0]) {
       pendingFocusExerciseIdRef.current = touchedIds[0];
+      lastTouchedExerciseIdRef.current = touchedIds[touchedIds.length - 1];
+    } else if (
+      lastTouchedExerciseIdRef.current &&
+      !nextExercises.some((ex) => ex.id === lastTouchedExerciseIdRef.current)
+    ) {
+      lastTouchedExerciseIdRef.current = undefined;
     }
     setExercises(nextExercises);
     // Keep newly added or voice-updated exercises expanded so sets are immediately visible and editable
@@ -865,33 +919,10 @@ export const LogTab: React.FC<LogTabProps> = ({
       }
       return next;
     });
-    const summary = drafts
-      .map((d) => {
-        if (d.action === 'remove') {
-          if (d.removeLastSet) return `Removed last set of ${d.name}`;
-          if (d.targetSetNumber) return `Removed set #${d.targetSetNumber} of ${d.name}`;
-          return `Removed ${d.name}`;
-        }
-        if (d.sets.length === 0) return '';
-        const first = d.sets[0];
-        if (d.action === 'update_set') {
-          return `Updated ${d.name} set #${d.targetSetNumber ?? 1} (${first.kg > 0 ? `${first.kg}kg` : 'BW'}x${first.reps})`;
-        }
-        const prefix =
-          d.action === 'replace' ? 'Replaced ' : d.action === 'append' ? 'Added sets to ' : '';
-        const allSame = d.sets.every((s) => s.kg === first.kg && s.reps === first.reps);
-        if (allSame) {
-          return `${prefix}${d.name} (${d.sets.length}x${first.reps}${first.kg > 0 ? ` @ ${first.kg}kg` : ''})`;
-        }
-        const detail = d.sets
-          .map((s) => `${s.kg > 0 ? `${s.kg}kg` : 'BW'}x${s.reps}`)
-          .join(', ');
-        return `${prefix}${d.name} (${detail})`;
-      })
-      .filter(Boolean)
-      .join(', ');
+    const summary = appliedSummaries.join(', ');
     setVoiceConfirmation({
       previousExercises,
+      previousLastTouchedId,
       exerciseIds: touchedIds,
       summary,
       heardTranscript,
@@ -899,7 +930,8 @@ export const LogTab: React.FC<LogTabProps> = ({
     });
     setVoicePhase('idle');
     updateVoiceBarHeights(0, false);
-    setVoiceElapsedSec(0);
+    updateVoiceElapsedText(0);
+    liveTranscriptRef.current = '';
     setVoiceHeardTranscript(null);
     setVoiceLiveTranscript('');
     setVoiceTextDraft('');
@@ -927,7 +959,21 @@ export const LogTab: React.FC<LogTabProps> = ({
   const handleUndoVoiceLog = () => {
     if (!voiceConfirmation) return;
     setExercises(voiceConfirmation.previousExercises);
+    lastTouchedExerciseIdRef.current = voiceConfirmation.previousLastTouchedId;
     setVoiceConfirmation(null);
+  };
+
+  const handleEditHeardTranscript = () => {
+    if (!voiceConfirmation) return;
+    const textToEdit = voiceConfirmation.heardTranscript ?? '';
+    setExercises(voiceConfirmation.previousExercises);
+    lastTouchedExerciseIdRef.current = voiceConfirmation.previousLastTouchedId;
+    setVoiceConfirmation(null);
+    setVoiceTextDraft(textToEdit);
+    setVoiceHeardTranscript(null);
+    setVoiceMessage('Fix any misheard words below and tap Log.');
+    setVoicePhase('idle');
+    setVoicePanelOpen(true);
   };
 
   const handleSampleVoiceClip = async (clip: (typeof SAMPLE_VOICE_CLIPS)[number]) => {
@@ -995,9 +1041,40 @@ export const LogTab: React.FC<LogTabProps> = ({
     voiceSessionRef.current = null;
     stopLiveSpeechPreview();
     updateVoiceBarHeights(0, false);
-    setVoiceElapsedSec(0);
+    updateVoiceElapsedText(0);
+
+    const liveFallback = liveTranscriptRef.current.trim();
+    liveTranscriptRef.current = '';
+
+    const parseAndApply = async (transcriptText: string, detectedLang: string) => {
+      setVoiceHeardTranscript(transcriptText);
+      setVoiceLiveTranscript('');
+      setVoicePhase('parsing');
+      setVoiceMessage('Structuring your sets with Sarvam 105B...');
+      const parsed = await parseWorkoutTranscript({
+        transcript: transcriptText,
+        languageHint: detectedLang || activeLanguage,
+        existingExercises: exercisesRef.current.map((e) => e.name),
+      });
+      if (!isMountedRef.current) return;
+      applyParsedDrafts(
+        parsed.exercises,
+        parsed.latencyMs,
+        parsed.relativeMilestoneHint,
+        transcriptText,
+      );
+    };
 
     if (!capture.hasAudio || capture.isSilent || capture.blob.size < 1000) {
+      if (liveFallback.length >= 3) {
+        try {
+          await parseAndApply(liveFallback, activeLanguage);
+          return;
+        } catch {
+          // Fall through cleanly to error state below
+        }
+      }
+      if (!isMountedRef.current) return;
       setVoiceLiveTranscript('');
       setVoicePhase('error');
       setVoiceMessage(
@@ -1012,38 +1089,34 @@ export const LogTab: React.FC<LogTabProps> = ({
       const tx = await transcribeAudio({
         audioBlob: capture.blob,
         languageCode: activeLanguage,
-      });
-      if (!isMountedRef.current) return;
-      setVoiceHeardTranscript(tx.transcript);
-      setVoiceLiveTranscript('');
-      setVoicePhase('parsing');
-      setVoiceMessage('Structuring your sets with Sarvam 105B...');
-      const parsed = await parseWorkoutTranscript({
-        transcript: tx.transcript,
-        languageHint: tx.detectedLanguage || activeLanguage,
         existingExercises: exercisesRef.current.map((e) => e.name),
       });
       if (!isMountedRef.current) return;
-      applyParsedDrafts(
-        parsed.exercises,
-        parsed.latencyMs,
-        parsed.relativeMilestoneHint,
-        tx.transcript,
-      );
+      await parseAndApply(tx.transcript, tx.detectedLanguage || activeLanguage);
     } catch (err) {
+      if (!isMountedRef.current) return;
+      const errMsg = err instanceof Error ? err.message : '';
+      const isDailyCap = /daily/i.test(errMsg) && /limit/i.test(errMsg);
+      if (!isDailyCap && liveFallback.length >= 3) {
+        try {
+          await parseAndApply(liveFallback, activeLanguage);
+          return;
+        } catch {
+          // Fall through cleanly to error message below
+        }
+      }
       if (!isMountedRef.current) return;
       setVoiceLiveTranscript('');
       setVoicePhase('error');
       setVoiceMessage(
-        err instanceof Error && err.message
-          ? err.message
-          : 'Could not catch that cleanly. Try speaking again, type below, or pick a sample.',
+        errMsg ||
+          'Could not catch that cleanly. Try speaking again, type below, or pick a sample.',
       );
     }
   };
 
   const handleToggleRecording = async () => {
-    if (voicePhase === 'transcribing' || voicePhase === 'parsing') {
+    if (voicePhase === 'transcribing' || voicePhase === 'parsing' || recordingStartingRef.current) {
       return;
     }
 
@@ -1057,7 +1130,8 @@ export const LogTab: React.FC<LogTabProps> = ({
       } catch {
         if (isMountedRef.current) {
           updateVoiceBarHeights(0, false);
-          setVoiceElapsedSec(0);
+          updateVoiceElapsedText(0);
+          liveTranscriptRef.current = '';
           setVoiceLiveTranscript('');
           setVoicePhase('error');
           setVoiceMessage('Could not stop recording cleanly. Try again or type your sets below.');
@@ -1066,27 +1140,38 @@ export const LogTab: React.FC<LogTabProps> = ({
       return;
     }
 
+    recordingStartingRef.current = true;
     try {
       setVoiceHeardTranscript(null);
+      liveTranscriptRef.current = '';
       setVoiceLiveTranscript('');
+      updateVoiceElapsedText(0);
       const session = await createVoiceCaptureSession({
         maxDurationMs: 30_000,
         onLevel: (lvl) => updateVoiceBarHeights(lvl, true),
         onTick: (sec) => {
-          if (isMountedRef.current) setVoiceElapsedSec(sec);
+          if (isMountedRef.current) updateVoiceElapsedText(sec);
         },
         onAutoStop: (capture) => {
           void processVoiceCapture(capture);
         },
       });
-      if (!isMountedRef.current) {
+      if (!isMountedRef.current || !voicePanelOpenRef.current) {
         session.cancel();
         return;
       }
+      voiceSessionRef.current?.cancel();
       voiceSessionRef.current = session;
-      startLiveSpeechPreview(activeLanguage);
+      const mobileBrowser = isMobileVoiceBrowser();
+      if (!mobileBrowser) {
+        startLiveSpeechPreview(activeLanguage);
+      }
       setVoicePhase('recording');
-      setVoiceMessage('Listening... Speak your sets naturally, then tap Stop.');
+      setVoiceMessage(
+        mobileBrowser
+          ? 'Recording audio... Speak clearly, then tap Stop to transcribe.'
+          : 'Listening... Speak your sets naturally, then tap Stop.',
+      );
     } catch (err) {
       if (!isMountedRef.current) return;
       setVoicePhase('error');
@@ -1102,6 +1187,8 @@ export const LogTab: React.FC<LogTabProps> = ({
           'Microphone unavailable in this browser. Type your sets below or tap a sample.',
         );
       }
+    } finally {
+      recordingStartingRef.current = false;
     }
   };
 
@@ -1172,6 +1259,9 @@ export const LogTab: React.FC<LogTabProps> = ({
       };
     });
     setTitle(day.dayLabel);
+    lastTouchedExerciseIdRef.current = undefined;
+    setVoiceConfirmation(null);
+    setDeletedSetUndo(null);
     setExercises(mapped);
     setFocusedExIdx(0);
     setSplitModalOpen(false);
@@ -1185,6 +1275,7 @@ export const LogTab: React.FC<LogTabProps> = ({
     rawValue: string,
     trackingMode: TrackingMode = 'weighted',
   ) => {
+    lastTouchedExerciseIdRef.current = exId;
     const parsed = field === 'kg' ? Number.parseFloat(rawValue) : Number.parseInt(rawValue, 10);
     const safeVal = Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
     setExercises((prev) =>
@@ -1217,6 +1308,7 @@ export const LogTab: React.FC<LogTabProps> = ({
     delta: number,
     trackingMode: TrackingMode = 'weighted',
   ) => {
+    lastTouchedExerciseIdRef.current = exId;
     void triggerHaptic('light');
     setExercises((prev) =>
       prev.map((ex) =>
@@ -1244,6 +1336,7 @@ export const LogTab: React.FC<LogTabProps> = ({
   };
 
   const cycleSetType = (exId: string, setId: string) => {
+    lastTouchedExerciseIdRef.current = exId;
     void triggerHaptic('light');
     setExercises((prev) =>
       prev.map((ex) =>
@@ -1260,6 +1353,7 @@ export const LogTab: React.FC<LogTabProps> = ({
   };
 
   const updateSetRir = (exId: string, setId: string, rir: number | undefined) => {
+    lastTouchedExerciseIdRef.current = exId;
     setExercises((prev) =>
       prev.map((ex) =>
         ex.id !== exId
@@ -1274,6 +1368,7 @@ export const LogTab: React.FC<LogTabProps> = ({
   };
 
   const toggleSetCompleted = (exId: string, setId: string) => {
+    lastTouchedExerciseIdRef.current = exId;
     void triggerHaptic('light');
     setExercises((prev) =>
       prev.map((ex) =>
@@ -1288,6 +1383,7 @@ export const LogTab: React.FC<LogTabProps> = ({
   };
 
   const addSetToExercise = (exId: string) => {
+    lastTouchedExerciseIdRef.current = exId;
     setExercises((prev) =>
       prev.map((ex) => {
         if (ex.id !== exId) return ex;
@@ -1315,6 +1411,7 @@ export const LogTab: React.FC<LogTabProps> = ({
   };
 
   const copySetInExercise = (exId: string, setId: string) => {
+    lastTouchedExerciseIdRef.current = exId;
     void triggerHaptic('light');
     setExercises((prev) =>
       prev.map((ex) => {
@@ -1339,6 +1436,7 @@ export const LogTab: React.FC<LogTabProps> = ({
     const idx = ex.sets.findIndex((s) => s.id === setId);
     if (idx === -1) return;
     const removed = ex.sets[idx];
+    lastTouchedExerciseIdRef.current = exId;
 
     setExercises((prev) =>
       prev.map((item) =>
@@ -1370,6 +1468,9 @@ export const LogTab: React.FC<LogTabProps> = ({
       undoTimerRef.current = null;
     }
     const { exerciseId, index, setEntry } = deletedSetUndo;
+    if (exercisesRef.current.some((ex) => ex.id === exerciseId)) {
+      lastTouchedExerciseIdRef.current = exerciseId;
+    }
     setExercises((prev) =>
       prev.map((ex) => {
         if (ex.id !== exerciseId) return ex;
@@ -1386,6 +1487,7 @@ export const LogTab: React.FC<LogTabProps> = ({
   };
 
   const applyProgressionBump = (exId: string, bumpKg: number) => {
+    lastTouchedExerciseIdRef.current = exId;
     void triggerHaptic('light');
     setExercises((prev) =>
       prev.map((ex) =>
@@ -1428,6 +1530,7 @@ export const LogTab: React.FC<LogTabProps> = ({
 
     if (libraryModalState.mode === 'swap') {
       const targetId = libraryModalState.exerciseId;
+      lastTouchedExerciseIdRef.current = targetId;
       setExercises((prev) =>
         prev.map((ex) => {
           if (ex.id !== targetId) return ex;
@@ -1493,11 +1596,16 @@ export const LogTab: React.FC<LogTabProps> = ({
     };
 
     pendingFocusExerciseIdRef.current = added.id;
+    lastTouchedExerciseIdRef.current = added.id;
     setExercises((prev) => [...prev, added]);
     setLibraryModalState(null);
   };
 
   const removeExercise = (exId: string) => {
+    if (lastTouchedExerciseIdRef.current === exId) {
+      lastTouchedExerciseIdRef.current = undefined;
+    }
+    setDeletedSetUndo((prev) => (prev?.exerciseId === exId ? null : prev));
     setExercises((prev) => prev.filter((ex) => ex.id !== exId));
   };
 
@@ -1609,6 +1717,7 @@ export const LogTab: React.FC<LogTabProps> = ({
 
       await onFinishCheckpoint(cp, photoFile);
       persistedLogDraft = null;
+      lastTouchedExerciseIdRef.current = undefined;
     } finally {
       setFinishing(false);
     }
@@ -1998,12 +2107,21 @@ export const LogTab: React.FC<LogTabProps> = ({
                 {voiceConfirmation.summary}
               </p>
               {voiceConfirmation.heardTranscript && (
-                <p className="mt-0.5 truncate text-[11px] font-medium text-[var(--ink-muted)]">
+                <p className="mt-0.5 break-words text-[11px] leading-snug font-medium text-[var(--ink-muted)]">
                   Heard: &ldquo;{voiceConfirmation.heardTranscript}&rdquo;
                 </p>
               )}
             </div>
             <div className="flex shrink-0 items-center gap-1">
+              {voiceConfirmation.heardTranscript && (
+                <button
+                  type="button"
+                  onClick={handleEditHeardTranscript}
+                  className="flex min-h-[32px] items-center rounded-lg border border-[var(--brand-primary)] bg-[var(--bg-surface)] px-2 text-[11px] font-bold text-[var(--brand-primary)]"
+                >
+                  Fix
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleUndoVoiceLog}
@@ -2916,14 +3034,24 @@ export const LogTab: React.FC<LogTabProps> = ({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
                   <p className="text-[12.5px] font-bold text-white/95" aria-live="polite">
-                    {voicePhase === 'recording'
-                      ? `Listening (0:${String(voiceElapsedSec).padStart(2, '0')}) · Tap Stop when done`
-                      : voicePhase === 'transcribing'
-                        ? 'Transcribing with Sarvam Saaras...'
-                        : voicePhase === 'parsing'
-                          ? 'Structuring sets with Sarvam 105B...'
-                          : voiceMessage || 'Tap the red mic and speak your sets naturally'}
+                    {voicePhase === 'recording' ? (
+                      <>
+                        {isMobileVoiceBrowser() ? 'Recording' : 'Listening'} (
+                        <span ref={voiceElapsedRef}>0:00</span>) · Tap Stop when done
+                      </>
+                    ) : voicePhase === 'transcribing' ? (
+                      'Transcribing with Sarvam Saaras...'
+                    ) : voicePhase === 'parsing' ? (
+                      'Structuring sets with Sarvam 105B...'
+                    ) : (
+                      voiceMessage || 'Tap the red mic and speak your sets naturally'
+                    )}
                   </p>
+                  {voicePhase === 'recording' && isMobileVoiceBrowser() && (
+                    <p className="mt-1 text-[11.5px] leading-snug font-medium text-white/70">
+                      Capturing wideband audio for Sarvam Saaras. Transcript appears after you tap Stop.
+                    </p>
+                  )}
                   {(voiceHeardTranscript || voiceLiveTranscript) && (
                     <p
                       aria-live="polite"

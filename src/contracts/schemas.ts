@@ -100,7 +100,7 @@ export const ParseWorkoutRequestSchema = z
     transcript: z.string().trim().min(2).max(800),
     languageHint: z
       .string()
-      .regex(/^[a-z]{2,3}(-[A-Z]{2})?$/)
+      .regex(/^(?:unknown|auto|[a-z]{2,3}(?:-[A-Za-z]{2,4})?)$/)
       .optional(),
     existingExercises: z.array(z.string().max(80)).max(25).optional(),
   })
@@ -146,6 +146,9 @@ export const ParsedExerciseDraftSchema = z
     action: ParsedExerciseActionSchema.optional(),
     targetSetNumber: z.number().int().min(1).max(20).optional(),
     removeLastSet: z.boolean().optional(),
+    weightSpecified: z.boolean().optional(),
+    repsSpecified: z.boolean().optional(),
+    setsSpecified: z.boolean().optional(),
   })
   .refine(
     (draft) => draft.action === 'remove' || draft.sets.length >= 1,

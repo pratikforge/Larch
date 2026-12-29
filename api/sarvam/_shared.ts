@@ -6,6 +6,7 @@ import {
 } from '../../src/lib/sanitizer.js';
 
 export const textRateLimiter = new SlidingWindowRateLimiter(12, 60_000);
+export const transcribeRateLimiter = new SlidingWindowRateLimiter(12, 60_000);
 export const mediaRateLimiter = new SlidingWindowRateLimiter(6, 60_000);
 export const coworkRateLimiter = new SlidingWindowRateLimiter(3, 60_000);
 

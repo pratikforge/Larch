@@ -298,6 +298,7 @@ export async function transcribeAudio(input: {
   audioBlob?: Blob;
   sampleId?: string;
   languageCode?: string;
+  existingExercises?: string[];
   signal?: AbortSignal;
 }): Promise<TranscribeResponse> {
   const startedAt = performance.now();
@@ -317,6 +318,13 @@ export async function transcribeAudio(input: {
       form.append('audio', input.audioBlob, inferAudioFilename(input.audioBlob, 'voice-log'));
       if (input.languageCode) {
         form.append('languageCode', input.languageCode);
+      }
+      const cleanHints = (input.existingExercises ?? [])
+        .map((name) => sanitizeUserText(name, 64))
+        .filter((name) => name.length >= 2)
+        .slice(0, 8);
+      if (cleanHints.length > 0) {
+        form.append('existingExercises', JSON.stringify(cleanHints));
       }
       response = await fetch(apiUrl('/api/sarvam/transcribe'), {
         method: 'POST',
@@ -400,11 +408,16 @@ export async function parseWorkoutTranscript(input: {
   signal?: AbortSignal;
 }): Promise<ParseWorkoutResponse> {
   const cleanTranscript = sanitizeUserText(input.transcript, 800);
-  const existingKey = (input.existingExercises ?? [])
-    .map((e) => e.trim().toLowerCase())
+  const rawLangHint = input.languageHint?.trim() ?? '';
+  const safeLanguageHint = /^[a-z]{2,3}(?:-[A-Za-z]{2,4})?$/.test(rawLangHint)
+    ? rawLangHint
+    : 'en-IN';
+  const safeExistingExercises = (input.existingExercises ?? [])
+    .map((e) => sanitizeUserText(e, 80))
     .filter(Boolean)
-    .join(',');
-  const cacheKey = `${cleanTranscript.toLowerCase()}|${input.languageHint ?? ''}|${existingKey}`;
+    .slice(0, 25);
+  const existingKey = safeExistingExercises.map((e) => e.toLowerCase()).join(',');
+  const cacheKey = `${cleanTranscript.toLowerCase()}|${safeLanguageHint}|${existingKey}`;
   const cached = parseCache.get(cacheKey);
   if (cached) {
     return { ...cached, cached: true };
@@ -418,8 +431,8 @@ export async function parseWorkoutTranscript(input: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         transcript: cleanTranscript,
-        languageHint: input.languageHint,
-        existingExercises: input.existingExercises,
+        languageHint: safeLanguageHint,
+        ...(safeExistingExercises.length > 0 ? { existingExercises: safeExistingExercises } : {}),
       }),
       signal,
     });
