@@ -10,18 +10,18 @@ import {
   validateMagicBytes,
 } from '../../src/lib/sanitizer.js';
 import { SAMPLE_VOICE_CLIPS } from '../../src/lib/seedData.js';
-import { BoundedLruCache } from '../../src/lib/workoutLogic.js';
+import { BoundedLruCache, isInvalidUnitOnlyExerciseName } from '../../src/lib/workoutLogic.js';
 import {
   checkOriginAndRateLimit,
   fetchWithTimeout,
   handleOptionsRequest,
   hashCacheKey,
   jsonResponse,
-  mediaRateLimiter,
   readBoundedJson,
   readBoundedMultipart,
   readConfiguredSarvamApiKey,
   resolveUploadAudioFormat,
+  transcribeRateLimiter,
   tryConsumeDailyLiveBudget,
 } from './_shared.js';
 
@@ -29,27 +29,82 @@ const MAX_AUDIO_BYTES = 3 * 1024 * 1024;
 const MAX_MULTIPART_BYTES = 4_194_304;
 const serverCache = new BoundedLruCache<TranscribeResponse>(32, 30 * 60_000);
 
+// Keep keyterms focused on domain-hard lift names & gym jargon (<= 20 total).
+// Live testing against saaras:v4 showed stuffing 25-50 generic terms dilutes boosting
+// (e.g. mishearing "HYROX" as "High rock") and disables digit ITN normalization.
 const GYM_KEYTERMS = [
   'checkpoint',
-  'incline dumbbell press',
-  'lat pulldown',
-  'barbell bench press',
-  'romanian deadlift',
-  'back squat',
+  'HYROX',
   'sled push',
   'wall balls',
-  'HYROX',
-  'kilo',
-  'sets',
-  'reps',
+  'incline dumbbell press',
+  'dumbbell press',
+  'chest press',
+  'barbell bench press',
+  'lat pulldown',
+  'romanian deadlift',
+  'seated cable row',
+  'tricep pushdown',
+  'lateral raise',
+  'RIR',
 ];
+
+const MAX_SARVAM_KEYTERMS = 20;
+const MAX_ACTIVE_EXERCISE_KEYTERMS = 8;
+const BCP47_LANG_PATTERN = /^[a-z]{2,3}-[A-Z]{2}$/;
+
+function buildMergedKeyterms(rawExisting: FormDataEntryValue | null): string[] {
+  const merged: string[] = [];
+  const seen = new Set<string>();
+  const addTerm = (term: string, allowShortDomain = false) => {
+    const clean = sanitizeUserText(term, 64);
+    if (clean.length < 2) return;
+    if (!allowShortDomain && isInvalidUnitOnlyExerciseName(clean)) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key) || merged.length >= MAX_SARVAM_KEYTERMS) return;
+    seen.add(key);
+    merged.push(clean);
+  };
+
+  if (typeof rawExisting === 'string' && rawExisting.trim().length > 0) {
+    const trimmed = rawExisting.trim();
+    try {
+      const parsed: unknown = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) {
+        for (const item of parsed.slice(0, MAX_ACTIVE_EXERCISE_KEYTERMS)) {
+          if (typeof item === 'string') addTerm(item, false);
+        }
+      }
+    } catch {
+      for (const item of trimmed.split(',').slice(0, MAX_ACTIVE_EXERCISE_KEYTERMS)) {
+        addTerm(item, false);
+      }
+    }
+  }
+
+  for (const baseTerm of GYM_KEYTERMS) {
+    addTerm(baseTerm, true);
+  }
+  return merged;
+}
+
+function normalizeDetectedLanguage(rawLang: unknown, fallbackHint: string): string {
+  const cleaned = sanitizeUserText(String(rawLang ?? ''), 20);
+  const parts = cleaned.split('-');
+  if (parts.length === 2 && /^[a-zA-Z]{2,3}$/.test(parts[0]) && /^[a-zA-Z]{2}$/.test(parts[1])) {
+    return `${parts[0].toLowerCase()}-${parts[1].toUpperCase()}`;
+  }
+  return fallbackHint !== 'unknown' && BCP47_LANG_PATTERN.test(fallbackHint)
+    ? fallbackHint
+    : 'en-IN';
+}
 
 export async function OPTIONS(request: Request): Promise<Response> {
   return handleOptionsRequest(request);
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const gate = checkOriginAndRateLimit(request, mediaRateLimiter);
+  const gate = checkOriginAndRateLimit(request, transcribeRateLimiter);
   if (!gate.ok) {
     return gate.response;
   }
@@ -148,7 +203,8 @@ export async function POST(request: Request): Promise<Response> {
     }
   }
 
-  const fingerprint = hashCacheKey('transcribe', bytes, langHint);
+  const mergedKeyterms = buildMergedKeyterms(formData.get('existingExercises'));
+  const fingerprint = hashCacheKey('transcribe', bytes, langHint, mergedKeyterms.slice(0, 12));
   const cached = serverCache.get(fingerprint);
   if (cached) {
     return jsonResponse({ ...cached, cached: true }, 200, gate.origin, gate.rateHeaders);
@@ -173,6 +229,9 @@ export async function POST(request: Request): Promise<Response> {
     }
 
     const { mimeType: detectedMime, ext } = resolveUploadAudioFormat(bytes, audioFile.type);
+    // Per Sarvam Saaras v4 docs: `transcribe` applies punctuation + number normalization (digits)
+    // for English (`en-IN`), while `codemix` preserves English lift names in Indian-language speech.
+    const sttMode = langHint === 'en-IN' ? 'transcribe' : 'codemix';
 
     const attempts: Array<{
       model: 'saaras:v4' | 'saaras:v3';
@@ -194,10 +253,10 @@ export async function POST(request: Request): Promise<Response> {
           `workout.${ext}`,
         );
         upstreamForm.append('model', attempt.model);
-        upstreamForm.append('mode', 'codemix');
+        upstreamForm.append('mode', sttMode);
         upstreamForm.append('language_code', langHint);
         if (attempt.includeKeyterms) {
-          upstreamForm.append('keyterms', JSON.stringify(GYM_KEYTERMS));
+          upstreamForm.append('keyterms', JSON.stringify(mergedKeyterms));
         }
 
         const upstream = await fetchWithTimeout(
@@ -222,11 +281,7 @@ export async function POST(request: Request): Promise<Response> {
           if (cleanText.length >= 2) {
             const payload = TranscribeResponseSchema.parse({
               transcript: cleanText,
-              detectedLanguage:
-                sanitizeUserText(
-                  String(data.language_code ?? (langHint === 'unknown' ? 'en-IN' : langHint)),
-                  20,
-                ) || 'en-IN',
+              detectedLanguage: normalizeDetectedLanguage(data.language_code, langHint),
               latencyMs: Math.max(1, Date.now() - startedAt),
               cached: false,
               fallbackUsed: false,

@@ -103,8 +103,74 @@ export function inferAudioFilename(blob: Blob, baseName = 'voice-log'): string {
 }
 
 /**
- * Linearly resamples mono Float32 PCM [-1, 1] from inputRate to outputRate (default 16 kHz)
- * and quantizes to signed 16-bit PCM.
+ * Gently boosts quiet gym speech using active-speech RMS (capped at 6x gain) with
+ * soft-knee peak limiting so a single mic-button tap click cannot defeat normalization
+ * and loud consonants never hard-clip.
+ */
+export function normalizeFloat32Audio(samples: Float32Array): Float32Array {
+  if (samples.length === 0) return samples;
+  let activeSumSq = 0;
+  let activeCount = 0;
+  let peakAbs = 0;
+  for (let i = 0; i < samples.length; i += 1) {
+    const val = samples[i];
+    if (!Number.isFinite(val)) continue;
+    const abs = Math.abs(val);
+    if (abs > peakAbs) peakAbs = abs;
+    if (abs > 0.004) {
+      activeSumSq += val * val;
+      activeCount += 1;
+    }
+  }
+  if (peakAbs <= 0.005 || activeCount === 0) {
+    return samples;
+  }
+  const activeRms = Math.sqrt(activeSumSq / activeCount);
+  if (activeRms >= 0.09) {
+    return samples;
+  }
+  const gain = Math.min(6, 0.14 / activeRms);
+  if (gain <= 1.05) {
+    return samples;
+  }
+  const out = new Float32Array(samples.length);
+  for (let i = 0; i < samples.length; i += 1) {
+    const val = samples[i];
+    if (!Number.isFinite(val)) {
+      out[i] = 0;
+      continue;
+    }
+    const boosted = val * gain;
+    if (Math.abs(boosted) <= 0.85) {
+      out[i] = boosted;
+    } else {
+      // Soft-knee saturation into [-0.98, 0.98] prevents hard digital clipping on transient clicks
+      const sign = boosted < 0 ? -1 : 1;
+      const excess = Math.abs(boosted) - 0.85;
+      out[i] = sign * (0.85 + 0.13 * Math.tanh(excess / 0.13));
+    }
+  }
+  return out;
+}
+
+function padPcm16Silence(
+  pcm: Int16Array,
+  sampleRate: number,
+  leadMs = 80,
+  trailMs = 140,
+): Int16Array {
+  if (pcm.length === 0) return pcm;
+  const leadSamples = Math.max(0, Math.round((sampleRate * leadMs) / 1000));
+  const trailSamples = Math.max(0, Math.round((sampleRate * trailMs) / 1000));
+  const padded = new Int16Array(leadSamples + pcm.length + trailSamples);
+  padded.set(pcm, leadSamples);
+  return padded;
+}
+
+/**
+ * Resamples mono Float32 PCM [-1, 1] from inputRate to outputRate (default 16 kHz)
+ * with anti-aliased bin averaging when downsampling (avoiding 48kHz -> 16kHz consonant aliasing)
+ * and linear interpolation when upsampling, then quantizes to signed 16-bit PCM.
  */
 export function resampleToPcm16(
   input: Float32Array,
@@ -118,12 +184,23 @@ export function resampleToPcm16(
   const outputLength = Math.max(1, Math.floor(input.length / ratio));
   const pcm = new Int16Array(outputLength);
   for (let i = 0; i < outputLength; i += 1) {
-    const index = i * ratio;
-    const before = Math.floor(index);
-    const after = Math.min(before + 1, input.length - 1);
-    const weight = index - before;
-    const interpolated = input[before] * (1 - weight) + input[after] * weight;
-    const clamped = Math.max(-1, Math.min(1, interpolated));
+    let sampleVal: number;
+    if (ratio > 1) {
+      const start = Math.floor(i * ratio);
+      const end = Math.min(input.length, Math.max(start + 1, Math.floor((i + 1) * ratio)));
+      let sum = 0;
+      for (let j = start; j < end; j += 1) {
+        sum += input[j];
+      }
+      sampleVal = sum / (end - start);
+    } else {
+      const index = i * ratio;
+      const before = Math.floor(index);
+      const after = Math.min(before + 1, input.length - 1);
+      const weight = index - before;
+      sampleVal = input[before] * (1 - weight) + input[after] * weight;
+    }
+    const clamped = Math.max(-1, Math.min(1, sampleVal));
     pcm[i] = clamped < 0 ? Math.round(clamped * 0x8000) : Math.round(clamped * 0x7fff);
   }
   return pcm;
@@ -207,7 +284,7 @@ export async function decodeBlobToWav16k(
 ): Promise<Blob> {
   const cleanMime = stripMimeParams(blob.type);
   if (cleanMime === 'audio/wav') {
-    return blob;
+    return blob.type !== cleanMime ? new Blob([blob], { type: cleanMime }) : blob;
   }
   const AudioCtx = getAudioContextCtor();
   if (!AudioCtx || typeof blob.arrayBuffer !== 'function') {
@@ -230,8 +307,10 @@ export async function decodeBlobToWav16k(
       }
     }
 
-    const pcm16 = resampleToPcm16(mono, decoded.sampleRate, targetSampleRate);
-    return encodePcm16Wav(pcm16, targetSampleRate);
+    const normalized = normalizeFloat32Audio(mono);
+    const pcm16 = resampleToPcm16(normalized, decoded.sampleRate, targetSampleRate);
+    const paddedPcm16 = padPcm16Silence(pcm16, targetSampleRate);
+    return encodePcm16Wav(paddedPcm16, targetSampleRate);
   } catch {
     return cleanMime && cleanMime !== blob.type ? new Blob([blob], { type: cleanMime }) : blob;
   } finally {
@@ -276,13 +355,26 @@ export async function createVoiceCaptureSession(
   const maxDurationMs = options.maxDurationMs ?? 30_000;
   const targetSampleRate = options.targetSampleRate ?? DEFAULT_TARGET_SAMPLE_RATE;
 
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: {
-      echoCancellation: true,
-      noiseSuppression: true,
-      autoGainControl: true,
-    },
-  });
+  // Disable echoCancellation so Android Chrome stays on crisp wideband mic capture
+  // instead of narrowband VoIP telephony routing and avoids SpeechRecognition focus contention.
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        channelCount: 1,
+        echoCancellation: false,
+        noiseSuppression: true,
+        autoGainControl: true,
+      },
+    });
+  } catch (err) {
+    const errName = err instanceof Error ? err.name : '';
+    if (errName === 'OverconstrainedError' || errName === 'TypeError') {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } else {
+      throw err;
+    }
+  }
 
   const startedAt = Date.now();
   let finished = false;
@@ -316,8 +408,9 @@ export async function createVoiceCaptureSession(
   // Primary path: Web Audio API direct PCM16 -> 16 kHz mono WAV capture (universal across browsers)
   const AudioCtx = getAudioContextCtor();
   if (AudioCtx) {
+    let audioCtx: AudioContext | null = null;
     try {
-      const audioCtx = new AudioCtx();
+      audioCtx = new AudioCtx();
       if (audioCtx.state === 'suspended') {
         await audioCtx.resume();
       }
@@ -325,7 +418,7 @@ export async function createVoiceCaptureSession(
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 512;
 
-      const processor = audioCtx.createScriptProcessor(4096, 1, 1);
+      const processor = audioCtx.createScriptProcessor(2048, 1, 1);
       const silentGain = audioCtx.createGain();
       silentGain.gain.value = 0;
 
@@ -364,6 +457,7 @@ export async function createVoiceCaptureSession(
       processor.connect(silentGain);
       silentGain.connect(audioCtx.destination);
 
+      const activeCtx = audioCtx;
       const teardownAudio = () => {
         clearTimers();
         try {
@@ -376,7 +470,7 @@ export async function createVoiceCaptureSession(
           // Safe teardown
         }
         stopTracks();
-        void audioCtx.close().catch(() => {});
+        void activeCtx.close().catch(() => {});
         options.onLevel?.(0);
       };
 
@@ -393,12 +487,14 @@ export async function createVoiceCaptureSession(
         }
         finished = true;
         const durationMs = Math.max(0, Date.now() - startedAt);
-        const inputSampleRate = audioCtx.sampleRate || 48_000;
+        const inputSampleRate = activeCtx.sampleRate || 48_000;
         teardownAudio();
 
         const merged = mergeFloat32Chunks(pcmChunks);
-        const pcm16 = resampleToPcm16(merged, inputSampleRate, targetSampleRate);
-        const wavBlob = encodePcm16Wav(pcm16, targetSampleRate);
+        const normalized = normalizeFloat32Audio(merged);
+        const pcm16 = resampleToPcm16(normalized, inputSampleRate, targetSampleRate);
+        const paddedPcm16 = padPcm16Silence(pcm16, targetSampleRate);
+        const wavBlob = encodePcm16Wav(paddedPcm16, targetSampleRate);
         const hasAudio =
           pcm16.length > 0 && durationMs >= MIN_DURATION_MS && peakRms >= MIN_PEAK_RMS_FOR_SPEECH;
 
@@ -429,7 +525,10 @@ export async function createVoiceCaptureSession(
 
       return { stop, cancel };
     } catch {
-      // Fall through cleanly to MediaRecorder fallback if AudioContext setup fails
+      // Close leaked AudioContext before falling back cleanly to MediaRecorder
+      if (audioCtx) {
+        void audioCtx.close().catch(() => {});
+      }
     }
   }
 

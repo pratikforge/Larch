@@ -113,8 +113,18 @@ export function normalizeGymTranscript(input: string, maxLen = 800): string {
   const normalized = safe
     .replace(/\bchink\s*point\b/gi, 'checkpoint')
     .replace(/\bhigh\s*rocks?\b/gi, 'HYROX')
-    .replace(/\blat\s+pull\s+down\b/gi, 'lat pulldown')
-    .replace(/\bincline\s+dumb\s+bell\b/gi, 'incline dumbbell')
+    .replace(/\b(?:lat|let|late)\s+pull\s*downs?\b/gi, 'lat pulldown')
+    .replace(/\bincline\s+dumb\s+bells?\b/gi, 'incline dumbbell')
+    .replace(/\bdumb\s+bells?\b/gi, 'dumbbell')
+    .replace(/\bdumbl(?:e|es)\b/gi, 'dumbbell')
+    .replace(/\bdumbels?\b/gi, 'dumbbell')
+    .replace(/\bdouble\s+press\b/gi, 'dumbbell press')
+    .replace(/\bbar\s+bells?\b/gi, 'barbell')
+    .replace(/\bbarbels?\b/gi, 'barbell')
+    .replace(/\bdead\s+lifts?\b/gi, 'deadlift')
+    .replace(/\bkilo\s+grams?\b/gi, 'kilograms')
+    .replace(/\bk\.\s*g\.?s?\b/gi, 'kg')
+    .replace(/\br\.?\s+i\.?\s+r\.?\b/gi, 'RIR')
     .replace(/\s+/g, ' ')
     .trim();
   return normalized.length > maxLen ? normalized.slice(0, maxLen).trimEnd() : normalized;

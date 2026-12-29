@@ -315,6 +315,9 @@ export interface ParsedExerciseDraft {
   action?: ParsedExerciseAction;
   targetSetNumber?: number;
   removeLastSet?: boolean;
+  weightSpecified?: boolean;
+  repsSpecified?: boolean;
+  setsSpecified?: boolean;
 }
 
 export interface ParseWorkoutResponse {
